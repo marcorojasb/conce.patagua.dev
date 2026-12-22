@@ -19,12 +19,12 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { StatusDot } from '@/components/ui/status-dot';
 import { Pictogram } from '@/components/brand/pictogram';
-import { useFavorites } from '@/components/favorite-button';
+import { useFavoriteItems } from '@/hooks/use-favorite-items';
 import { LineRowContent, RouteMarks } from '@/components/line-row';
 import { RouteSymbols, routeSymbolsNode, useLineSymbols, useRouteSymbols } from '@/components/route-access-mark';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
-import { findRoute, ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
+import { ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { useMeasuredServiceToday } from '@/realtime/measured-service';
 import {
@@ -45,11 +45,10 @@ import {
   type GroupSearchResult,
   type RouteGroup,
 } from '@/lib/route-labels';
-import { findStop } from '@/lib/stop-index';
 import { linesAtStop, stopCode } from '@/lib/stop-lines';
 import { CONTACT_PAGE } from '@/lib/contact';
 import { cn } from '@/lib/utils';
-import type { Route, StopWithRoutes } from '@/types/transport';
+import type { Route } from '@/types/transport';
 import type { SidebarProps } from '@/types/ui-contracts';
 
 type ListFilter = 'all' | 'micro' | 'interurban' | 'biotren';
@@ -198,19 +197,7 @@ export function Sidebar({
 
   const offScheduleCount = onMap.filter((r) => hiddenByFilter.has(r.id)).length;
   // Favoritos que existen en el visor (las micros, recién al llegar su chunk).
-  const favorites = useFavorites();
-  const favoriteRoutes = useMemo(() => {
-    void routesVersion;
-    const found = favorites.lines.flatMap((code) => {
-      const match = findRoute(code);
-      return match ? [match.route] : [];
-    });
-    return [...new Set(found)];
-  }, [favorites.lines, routesVersion]);
-  const favoriteStops = useMemo(() => {
-    void routesVersion;
-    return favorites.stops.map((id) => findStop(id)).filter((stop): stop is StopWithRoutes => !!stop);
-  }, [favorites.stops, routesVersion]);
+  const { routes: favoriteRoutes, stops: favoriteStops } = useFavoriteItems();
   const favoritesCount = favoriteRoutes.length + favoriteStops.length;
 
   const isOpen = (group: ListGroup) => (group.match === 'open') !== expanded.has(expandKey(q, group.key));

@@ -368,14 +368,26 @@ export interface GpsModeView {
 
 // ── Controles sobre el mapa (dueño: C; los usa A) ───────────────────────────
 
+/** Las puertas del mapa vacío (src/components/start-points.tsx). */
+export interface StartActions {
+  /** Abre la barra de recorridos; sin ella, la barra ya está a la vista. */
+  onOpenLines?: () => void;
+  onShowStops: () => void;
+  onOpenPlanner: () => void;
+  /** Las micros de toda la red; sin ella, ya están puestas. */
+  onShowAll?: () => void;
+  onSelectRoute: (id: string) => void;
+  onSelectStop: (id: string) => void;
+}
+
 export interface MicrosControlProps {
   mode: MicrosMode;
   onModeChange: (mode: MicrosMode) => void;
   scope: SimulationScope;
   onScopeChange: (scope: SimulationScope) => void;
   gps: GpsModeView;
-  /** "Elegir líneas": abre la lista de recorridos. */
-  onOpenLines: () => void;
+  /** Por dónde partir mientras no hay líneas en el mapa; sin ella (una ficha o la tarjeta de inicio a la vista), la barra no va. */
+  start?: StartActions;
   /**
    * Solo la fila de las cifras, sin el resto ni los avisos: en un teléfono
    * con una ficha abierta queda poco mapa a la vista.
@@ -443,7 +455,7 @@ export interface MapLayerControlProps {
 
 export interface WelcomeCardProps {
   onSearch: () => void;
-  onShowStops: () => void;
+  start: StartActions;
   onDismiss: () => void;
 }
 

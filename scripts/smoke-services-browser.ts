@@ -4114,7 +4114,7 @@ step('N11 móvil: tres alturas, barra lateral, elegir punto y bienvenida', () =>
     await wait(1_000);
     if (await page.getByRole('region', { name: UI.welcome }).count()) fail('Welcome card came back after first use.');
     await page.getByRole('button', { name: 'Cómo empezar' }).click();
-    await visible(page.getByRole('button', { name: /Ver paraderos y llegadas en vivo/ }), 'welcome card shown again from "?"');
+    await visible(page.getByRole('region', { name: UI.welcome }).getByRole('button', { name: 'Toda la red' }), 'welcome card shown again from "?"');
   }),
 );
 
@@ -4941,12 +4941,69 @@ step('G4b móvil con una ficha abierta: el GPS que falta se dice una vez', async
     if ((await compactRow(page).count()) > 0) fail(`The compact row repeats the headline: ${await compactRow(page).innerText()}`);
   });
   await withSession({ mobile: true, url: '/?panel=avisos', detours: 'ferias', clock: FERIA_SUNDAY }, async ({ page }) => {
-    const control = page.locator(DATA.microsControl);
-    await visible(control.locator('[data-micros-status][data-state="no-lines"]'), '«Sin líneas en el mapa» headline');
-    const said = (await control.innerText()).split('Sin líneas en el mapa').length - 1;
-    if (said !== 1 || (await compactRow(page).count()) > 0) fail(`«Sin líneas en el mapa» said ${said} times on the phone with a sheet open.`);
+    await visible(surface(page).first(), 'notices sheet');
+    await wait(400);
+    if (await page.locator(DATA.microsControl).count()) fail(`Without lines on the map the bar has nothing to tell, yet it shows: ${await page.locator(DATA.microsControl).innerText()}`);
   });
 });
+
+step('G4c mapa vacío: por dónde partir en vez de «Sin líneas en el mapa», con los favoritos a un toque en el teléfono; con una ficha abierta, nada', async () => {
+  await withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    const bar = page.locator(DATA.microsControl);
+    const tiles = bar.locator('[data-start-tiles] button');
+    await visible(tiles.first(), 'start tiles');
+    if ((await tiles.allInnerTexts()).join(' ') !== 'Líneas Paraderos Planificar Toda la red') fail(`Start tiles: ${(await tiles.allInnerTexts()).join(' ')}`);
+    if (await bar.locator('[data-start-favorites]').count()) fail('Favorites show on the empty map with none saved.');
+    await tiles.filter({ hasText: 'Líneas' }).tap();
+    await visible(page.locator('aside[aria-label="Recorridos"][data-state="open"]'), 'sidebar from «Líneas»');
+    await page.goBack();
+    await tiles.filter({ hasText: 'Planificar' }).tap();
+    await visible(page.getByRole('dialog', { name: UI_DIALOG.planner }), 'planner from «Planificar»');
+    if (await bar.count()) fail('The bar stays over the map with the planner open and no lines.');
+    await page.goBack();
+    // Un favorito: su insignia (o el nombre del paradero) abre la ficha de un toque.
+    await page.evaluate(() => localStorage.setItem('conce.favoritos', JSON.stringify({ lines: ['30QE'], stops: ['gtfs-stop-37477'] })));
+    await page.reload({ waitUntil: 'load' });
+    const favorites = bar.locator('[data-start-favorites]');
+    await visible(favorites.getByRole('button', { name: 'Línea 30Q/E' }), 'favorite line on the empty map');
+    await favorites.getByRole('button', { name: /Salas/ }).tap();
+    await surfaceWith(page, /37477/, 'stop sheet from a favorite');
+    await page.goBack();
+    await tiles.filter({ hasText: 'Toda la red' }).tap();
+    await visible(bar.locator('[data-micros-status]').filter({ hasText: /con GPS|estimadas?|Sin micros/ }), 'the whole network counted');
+  });
+  // En el computador la barra de recorridos ya está a la vista: sin «Líneas» ni favoritos.
+  await withSession({ url: '/' }, async ({ page }) => {
+    const tiles = page.locator(DATA.microsControl).locator('[data-start-tiles] button');
+    await visible(tiles.first(), 'start tiles on desktop');
+    if ((await tiles.allInnerTexts()).join(' ') !== 'Paraderos Planificar Toda la red') fail(`Start tiles on desktop: ${(await tiles.allInnerTexts()).join(' ')}`);
+  });
+});
+
+step('N1c buscador: primero lo que mejor calza, sin lo que calza de casualidad, y una docena de filas a la vista en el computador', () =>
+  withSession({ url: '/' }, async ({ page }) => {
+    const input = await openPalette(page);
+    const inView = await page.locator('[cmdk-list]').evaluate((list) => {
+      const box = list.getBoundingClientRect();
+      return [...list.querySelectorAll('[cmdk-item]')].filter((el) => el.getBoundingClientRect().bottom <= box.bottom).length;
+    });
+    if (inView < 10) fail(`The search shows ${inView} whole rows on desktop (expected 10 or more).`);
+    await input.fill('colo colo');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: 'Caupolicán esq. Colo Colo' }), 'stop on Colo Colo');
+    const names = await page.locator('[cmdk-item]').allInnerTexts();
+    const stray = names.filter((name) => !/colo ?colo/i.test(name));
+    if (stray.length > 0) fail(`«colo colo» also lists: ${stray.map((n) => n.split('\n')[0]).join(', ')}.`);
+    // «Avisos de servicio» traía «desvío», que con b suena a «bio».
+    await input.fill('bio bio');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: 'Clínica Biobío' }), 'Clínica Biobío');
+    if (await page.locator('[cmdk-group]').filter({ hasText: 'Herramientas' }).count()) fail('«bio bio» offers a tool.');
+    // Un paradero que empieza con lo escrito va antes que un lugar que solo lo trae.
+    await input.fill('hospital');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: 'Hospital Las Higueras' }).first(), 'hospital');
+    const heads = await page.locator('[cmdk-group-heading]').allInnerTexts();
+    if (heads.indexOf('Lugares') > heads.indexOf('Paraderos')) fail(`With equal matches places go first: ${heads.join(', ')}.`);
+  }),
+);
 
 step('G12 pines A/B fuera del planificador: se explican, se tocan y se quitan', () =>
   withSession({ url: '/?a=-36.81423,-73.07264&b=-36.84322,-73.05376' }, async ({ page }) => {
@@ -6666,12 +6723,13 @@ step('U5 recorridos contados igual en Calidad de datos y Descargar datos; la bie
     counts.push(`${label}: ${(await scope.getByText(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/).first().textContent())?.match(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/)?.[0]}`);
   };
   await withSession({ welcome: true, url: '/' }, async ({ page }) => {
-    // La bienvenida dice qué es el visor en un renglón y ofrece dos formas de empezar: nada más.
+    // La bienvenida dice qué es el visor en un renglón y ofrece buscar y las puertas del mapa vacío: nada más, y una sola vez.
     const welcome = page.getByRole('region', { name: UI.welcome });
-    await visible(welcome.getByRole('button', { name: /Ver paraderos y llegadas en vivo/ }), 'welcome card');
+    await visible(welcome.getByRole('button', { name: 'Paraderos', exact: true }), 'welcome card');
+    if ((await page.locator('[data-start-tiles]').count()) !== 1) fail('The start tiles show twice with the welcome card open.');
     const text = (await welcome.innerText()).replace(/\s+/g, ' ');
     if (/\d|Toca |Arriba |Atrás /.test(text.replace(/Ctrl K|⌘ K/, ''))) fail(`The welcome card explains the interface or gives figures: ${text}`);
-    if ((await welcome.getByRole('button').count()) !== 3) fail('The welcome card should have its two actions and the close button.');
+    if ((await welcome.getByRole('button').count()) !== 5) fail('The welcome card should have the search, three doors (the sidebar is open) and the close button.');
     await page.getByRole('button', { name: UI.search, exact: true }).click();
     const hints = page.locator('[data-key-hint]');
     await visible(hints.first(), 'palette key hints');

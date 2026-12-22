@@ -67,6 +67,15 @@ async function startGuide(page: Page): Promise<void> {
  */
 const STATES: State[] = [
   { id: 'inicio', url: '/', ready: (page) => page.locator(DATA.microsControl).first().waitFor() },
+  {
+    id: 'inicio-favoritos',
+    url: '/',
+    async ready(page) {
+      await page.evaluate(() => localStorage.setItem('conce.favoritos', JSON.stringify({ lines: ['30QE', '201'], stops: ['gtfs-stop-37477'] })));
+      await page.reload({ waitUntil: 'load' });
+      await page.locator('[data-start-favorites]').waitFor();
+    },
+  },
   { id: 'bienvenida', url: '/', options: { welcome: true }, ready: (page) => page.getByRole('region', { name: UI.welcome }).waitFor() },
   {
     id: 'capas',

@@ -2,7 +2,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MicrosControl } from '@/components/micros-control';
-import type { GpsLineStatus, GpsModeView } from '@/types/ui-contracts';
+import type { GpsLineStatus, GpsModeView, StartActions } from '@/types/ui-contracts';
 
 afterEach(cleanup);
 
@@ -37,7 +37,6 @@ function compactBar(view: GpsModeView, selectedRouteId: string | null = null) {
       scope="visible"
       onScopeChange={() => {}}
       gps={view}
-      onOpenLines={() => {}}
       compact
       selectedRouteId={selectedRouteId}
     />,
@@ -52,11 +51,9 @@ function compactBar(view: GpsModeView, selectedRouteId: string | null = null) {
 }
 
 describe('la barra «Ahora en el mapa» con una ficha abierta en el teléfono', () => {
-  it('sin líneas en el mapa: lo dice una vez, con «Elegir líneas», sin aviso', () => {
+  it('sin líneas en el mapa no hay qué contar: la barra no va', () => {
     const bar = compactBar(gps([]));
-    expect(bar.times('Sin líneas en el mapa')).toBe(1);
-    expect(bar.text).toContain('Elegir líneas');
-    expect(bar.row).toBeNull();
+    expect(bar.text).toBe('');
   });
 
   it('sin GPS en la fuente: «Sin GPS ahora» una vez, también con la ficha de una línea', () => {
@@ -93,5 +90,33 @@ describe('la barra «Ahora en el mapa» con una ficha abierta en el teléfono', 
     expect(failed.row?.textContent).toBe('421no se pudo consultar · 3 estimadas');
     cleanup();
     expect(compactBar(gps(lines), 'id-24MF').row).toBeNull();
+  });
+});
+
+describe('la barra con el mapa vacío', () => {
+  const start: StartActions = {
+    onOpenLines: () => {},
+    onShowStops: () => {},
+    onOpenPlanner: () => {},
+    onShowAll: () => {},
+    onSelectRoute: () => {},
+    onSelectStop: () => {},
+  };
+  const empty = (actions: StartActions) =>
+    render(<MicrosControl mode="on" onModeChange={() => {}} scope="visible" onScopeChange={() => {}} gps={gps([])} start={actions} />).container;
+
+  it('dice por dónde partir; con la barra de recorridos a la vista, sin «Líneas»', () => {
+    const labels = (box: HTMLElement) => [...box.querySelectorAll('[data-start-tiles] button')].map((b) => b.textContent);
+    expect(labels(empty(start))).toEqual(['Líneas', 'Paraderos', 'Planificar', 'Toda la red']);
+    cleanup();
+    expect(labels(empty({ ...start, onOpenLines: undefined }))).toEqual(['Paraderos', 'Planificar', 'Toda la red']);
+  });
+
+  it('con líneas en el mapa vuelve a contar las micros', () => {
+    const { container } = render(
+      <MicrosControl mode="on" onModeChange={() => {}} scope="visible" onScopeChange={() => {}} gps={gps([line('24MF', 'live', 5)])} start={start} />,
+    );
+    expect(container.querySelector('[data-start-tiles]')).toBeNull();
+    expect(container.textContent).toContain('5 con GPS');
   });
 });

@@ -58,6 +58,7 @@ import type {
   SimulationScope,
   SurfaceChrome,
   ToolId,
+  StartActions,
 } from '@/types/ui-contracts';
 
 const EMPTY_IDS = new Set<string>();
@@ -456,6 +457,22 @@ export default function App() {
   // Sola aparece sin nada abierto; pedida con "?" aparece igual sobre una ficha.
   // Con "Cerca de ti" ya hay una tarjeta abierta: sola, no se suma la de inicio.
   const showWelcome = welcome.visible && !overlay && (welcome.requested || (!surfaceOpen && !locationOn));
+  const start = useMemo<StartActions>(() => {
+    // Cada puerta deja atrás la tarjeta de inicio, como elegir algo.
+    const then = (action: () => void) => () => {
+      hideWelcome();
+      action();
+    };
+    return {
+      // Con la barra a la vista, sus líneas y favoritos ya están al lado.
+      onOpenLines: sidebarOpen ? undefined : then(onOpenLines),
+      onShowStops,
+      onOpenPlanner: then(onOpenPlanner),
+      onShowAll: prefs.scope === 'all' ? undefined : then(() => setPrefs({ scope: 'all', micros: 'on' })),
+      onSelectRoute: onSelectRouteFromList,
+      onSelectStop: onSelectStopFromList,
+    };
+  }, [hideWelcome, sidebarOpen, onOpenLines, onShowStops, onOpenPlanner, prefs.scope, setPrefs, onSelectRouteFromList, onSelectStopFromList]);
   // El detalle GPS por línea (largo) se pliega si debajo hay avisos o la
   // tarjeta de inicio, o si una ficha ocupa la derecha: taparía lo encuadrado.
   const gpsDetailCollapsed =
@@ -572,7 +589,8 @@ export default function App() {
                 routes={gpsRoutes}
                 selectedRouteId={selectedRouteId}
                 stopLive={liveSource ? live : null}
-                onOpenLines={onOpenLines}
+                // Con una ficha abierta o la tarjeta de inicio (que trae las mismas puertas), sin líneas la barra no va.
+                start={surfaceOpen || showWelcome ? undefined : start}
                 compact={surfaceOpen && !isDesktop}
                 detailCollapsed={gpsDetailCollapsed}
                 onRetrySchedule={onRetrySchedule}
@@ -605,7 +623,7 @@ export default function App() {
               <OverlayItem className="animate-fade-in">
                 <WelcomeCard
                   onSearch={onSearch}
-                  onShowStops={onShowStops}
+                  start={start}
                   onDismiss={hideWelcome}
                 />
               </OverlayItem>

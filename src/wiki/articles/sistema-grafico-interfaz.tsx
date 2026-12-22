@@ -19,6 +19,11 @@ import { CompareBars } from '@/components/ui/compare-bars';
 import { DataRows, SourceChip, TermList } from '@/components/ui/data-rows';
 import { FigureRow } from '@/components/ui/figure-row';
 import { FilterField } from '@/components/ui/filter-field';
+import { LayerSwatch } from '@/components/map/layer-swatches';
+import { BareSwatches } from '@/components/map/map-swatches';
+import { StartPoints } from '@/components/start-points';
+import type { StartActions } from '@/types/ui-contracts';
+import { MAP_LAYER_BY_KEY, type MapLayerKey } from '@/lib/map-layers';
 import { HeadwayTicks } from '@/components/ui/headway-ticks';
 import { ScheduleGrid } from '@/components/ui/schedule-grid';
 import { StageSteps } from '@/components/ui/stage-steps';
@@ -429,6 +434,20 @@ function SegmentedSample() {
 }
 
 /** Los filtros del planificador: uno como viene y otro cambiado. */
+const noop = () => {};
+/** Las del teléfono, con «Líneas»: en el computador la barra de recorridos ya está a la vista. */
+const START_SAMPLE: StartActions = {
+  onOpenLines: noop,
+  onShowStops: noop,
+  onOpenPlanner: noop,
+  onShowAll: noop,
+  onSelectRoute: noop,
+  onSelectStop: noop,
+};
+
+/** Una de cada forma: punto, pin, trazo, escala, puntos por tipo y áreas. */
+const LAYER_SAMPLES: readonly MapLayerKey[] = ['paraderos', 'terminals', 'rural', 'speeds', 'health', 'greenspace'];
+
 function FilterFieldSample() {
   const [query, setQuery] = useState('62');
   return (
@@ -960,6 +979,16 @@ export default function SistemaGraficoInterfaz() {
           </Specimen>
 
           <Specimen
+            name="Puertas del mapa vacío"
+            rule="El visor abre sin líneas: en vez de decir que no hay nada, la barra del mapa ofrece por dónde partir, con ícono y una o dos palabras. En el teléfono, debajo, los favoritos a un toque. Con líneas en el mapa vuelve a contar micros, y con una ficha abierta y nada que contar no va."
+            className="items-stretch"
+          >
+            <div className="surface-control w-full max-w-xs p-1">
+              <StartPoints actions={START_SAMPLE} />
+            </div>
+          </Specimen>
+
+          <Specimen
             name="Filtro de una lista"
             rule="Busca dentro de lo que ya está a la vista: la barra de recorridos, un paradero con 12 líneas o más. Lupa a la izquierda, «×» a la derecha. En una ficha se abre desde la lupa de su cabecera, con el foco puesto, y no ocupa lugar mientras no se usa."
             className="items-stretch"
@@ -988,6 +1017,22 @@ export default function SistemaGraficoInterfaz() {
               <Kbd>K</Kbd>
               <span className="ml-1 text-muted-foreground">Buscar recorrido o paradero</span>
             </span>
+          </Specimen>
+
+          <Specimen
+            name="Muestra de capa"
+            rule="Lo que una capa va a dibujar, con el mismo trazo, punto, pin o escala del mapa. Va delante de su nombre en Capas, prendida o apagada, y es la misma de la leyenda. No se arma otra a mano ni se cambia por un ícono gris."
+          >
+            <BareSwatches>
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
+                {LAYER_SAMPLES.map((key) => (
+                  <li key={key} className="flex items-center gap-2">
+                    <LayerSwatch layer={key} />
+                    {MAP_LAYER_BY_KEY[key].label}
+                  </li>
+                ))}
+              </ul>
+            </BareSwatches>
           </Specimen>
 
           <Specimen

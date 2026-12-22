@@ -590,7 +590,7 @@ export function ServiceNoticeRow({ onOpen }: { onOpen: () => void }) {
       type="button"
       onClick={onOpen}
       data-service-notice-chip={new Set(shown.map(noticeGroup)).size}
-      className="flex min-h-11 w-full items-center gap-1.5 rounded-b-lg border-t py-1 pl-2.5 pr-2 text-left text-cuerpo font-medium animate-fade-in transition-colors hover:bg-accent focus-ring md:min-h-9"
+      className="flex min-h-11 w-full items-center gap-1.5 rounded-b-lg border-t py-1 pl-2.5 pr-2 text-left text-cuerpo first:rounded-t-lg first:border-t-0 font-medium animate-fade-in transition-colors hover:bg-accent focus-ring md:min-h-9"
     >
       <AlertTriangle className="size-3.5 shrink-0 text-stale" aria-hidden />
       <span className="min-w-0 flex-1">{label}</span>
