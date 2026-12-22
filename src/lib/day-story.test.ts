@@ -119,7 +119,7 @@ describe('dayVideoTexts', () => {
   it('texto alternativo: dice qué se ve y lo que dicen las frases, sin pasarse del largo', () => {
     const { alt } = dayVideoTexts(input);
     expect(alt.length).toBeLessThanOrEqual(ALT_MAX);
-    expect(alt).toContain('cuadrados verdes');
+    expect(alt).toContain('puntos verdes');
     for (const scene of story.scenes) expect(alt).toContain(scene.text);
     expect(alt.endsWith(story.closing)).toBe(true);
     expect(alt).not.toContain('…');

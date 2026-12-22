@@ -262,7 +262,7 @@ function DayVideoPreview() {
         width={DAY_VIDEO_WIDTH}
         height={DAY_VIDEO_HEIGHT}
         role="img"
-        aria-label="Un cuadro del video de ejemplo: arriba, la hora y cuántas micros hay en la calle; al medio, el mapa con las micros como cuadrados verdes; abajo, una frase, la curva del rato y la fuente."
+        aria-label="Un cuadro del video de ejemplo: arriba, la hora y cuántas micros hay en la calle; al medio, el mapa con las micros como puntos verdes; abajo, una frase, la curva del rato y la fuente."
         className="h-auto w-full rounded-md border bg-white"
       />
       <div
@@ -295,7 +295,7 @@ const EXAMPLE_CAROUSEL_COMMON = { source: 'datos de ejemplo', link: 'conce.patag
 const EXAMPLE_CAROUSEL_POINTS = EXAMPLE_VIDEO_PATHS.flat();
 const EXAMPLE_CAROUSEL_SLIDES: ReadonlyArray<{ alt: string; slide: DayCarouselSlide }> = [
   {
-    alt: 'Portada de ejemplo: el título, 678 micros en la calle a las 12:55 en verde y el mapa con las micros como cuadrados verdes.',
+    alt: 'Portada de ejemplo: el título, 678 micros en la calle a las 12:55 en verde y el mapa con las micros como puntos verdes.',
     slide: {
       kind: 'portada',
       ...EXAMPLE_CAROUSEL_COMMON,
@@ -798,7 +798,7 @@ export default function SistemaGraficoPiezas() {
               El mapa:
               <ul className="mt-1 ml-4 list-disc space-y-0.5">
                 <li>
-                  Cada micro, un cuadrado verde con borde blanco, como las micros con GPS del visor, con su rastro de los
+                  Cada micro, un punto verde con borde blanco, con su rastro de los
                   últimos 3 minutos por su calle.
                 </li>
                 <li>Debajo, los recorridos del rato en verde muy claro; encima, los nombres de ciudades, localidades y bahías.</li>

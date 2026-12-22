@@ -1,5 +1,5 @@
-// Muestras de la leyenda y de "Micros en el mapa": pintadas con map-paint.ts,
-// el mismo código que dibuja el mapa, y nítidas con devicePixelRatio. La
+// Muestras de la leyenda y de "Micros en el mapa": pintadas con
+// vehicle-symbol.ts y map-paint.ts, el mismo código que dibuja el mapa, y nítidas con devicePixelRatio. La
 // muestra es el símbolo: si cambia el dibujo del mapa, cambia la leyenda.
 // Van sobre la tierra del mapa base del tema («Micros en el mapa», el
 // manual) o, dentro de `BareSwatches`, sin fondo: en la leyenda el símbolo va
@@ -15,13 +15,10 @@ import {
   paintLineSample,
   paintStopSymbol,
   paintTrail,
-  paintVehicleDot,
-  paintVehicleSymbol,
-  vehicleSymbolRadius,
-  type VehicleSymbolKind,
 } from '@/components/map/map-paint';
+import { paintVehicleSymbol, vehicleEdgeColor, vehicleRouteColor } from '@/components/map/vehicle-symbol';
 import { useCurrentTheme } from '@/hooks/use-theme';
-import { MAP_SAMPLE_INK, MAP_THEME } from '@/lib/map-theme';
+import { MAP_THEME } from '@/lib/map-theme';
 import { cn } from '@/lib/utils';
 import type { Theme } from '@/types/transport';
 
@@ -33,13 +30,16 @@ const SAMPLE_BUCKET = 2;
 const SAMPLE_STOP_ZOOM = 15;
 
 /**
- * Insignia más grande que cabe en una muestra de `size` px: Ø(size − 6) la
- * estimada; el GPS, con su anillo exterior, algo menor.
+ * Gota más grande que cabe en una muestra de `size` px con la punta al
+ * noreste. Para eso el disco va corrido hacia el suroeste (swatchShift).
  */
-export function swatchDiameter(kind: VehicleSymbolKind, size: number): number {
-  let diameter = size - 6;
-  while (diameter > 4 && vehicleSymbolRadius(kind, diameter) > size / 2 - 0.5) diameter -= 1;
-  return diameter;
+export function swatchDiameter(size: number): number {
+  return Math.floor((size - 1.5) / 1.13);
+}
+
+/** Cuánto se corre el centro del disco para que la gota entera, con su punta, quede centrada. */
+function swatchShift(diameter: number): number {
+  return (diameter / 2) * 0.13;
 }
 
 const images = new Map<string, string>();
@@ -97,19 +97,33 @@ function swatchImage(
   return url;
 }
 
-/** Micro como la dibuja el mapa, con tinta de ejemplo gris y rumbo noreste. */
-export function VehicleSwatch({ kind, size = 20, className }: { kind: VehicleSymbol; size?: number; className?: string }) {
+/**
+ * Micro como la dibuja el mapa, con rumbo noreste: en el gris de ejemplo o, con
+ * `line`, en el color de una línea y con su código si cabe.
+ */
+export function VehicleSwatch({
+  kind,
+  line,
+  size = 20,
+  className,
+}: {
+  kind: VehicleSymbol;
+  line?: { code: string; color: string };
+  size?: number;
+  className?: string;
+}) {
   const theme = useCurrentTheme();
-  const symbol: VehicleSymbolKind = kind === 'estimate' ? 'estimate' : 'gps';
-  const diameter = swatchDiameter(symbol, size);
-  const src = useSwatchImage(size, size, theme, `${kind}|${diameter}`, (ctx) =>
-    paintVehicleSymbol(ctx, size / 2, size / 2, {
-      kind: symbol,
+  const diameter = swatchDiameter(size);
+  const shift = swatchShift(diameter);
+  const src = useSwatchImage(size, size, theme, line ? `${kind}|${line.code}|${line.color}` : kind, (ctx) =>
+    paintVehicleSymbol(ctx, size / 2 - shift, size / 2 + shift, {
+      kind: kind === 'estimate' ? 'estimate' : 'gps',
       stale: kind === 'gpsStale',
-      ink: MAP_SAMPLE_INK,
+      ink: line ? vehicleRouteColor(line.color, theme, diameter) : MAP_THEME[theme].sample,
       diameter,
       bucket: SAMPLE_BUCKET,
       theme,
+      code: line?.code,
     }),
   );
   return (
@@ -137,7 +151,7 @@ export function TrailSwatch({ width = 26, height = 10, className }: { width?: nu
         ctx.lineTo(width - 3, height / 2);
       },
       3,
-      MAP_SAMPLE_INK,
+      { dash: vehicleEdgeColor(theme), ring: MAP_THEME[theme].sample },
     ),
   );
   return (
@@ -148,30 +162,6 @@ export function TrailSwatch({ width = 26, height = 10, className }: { width?: nu
       aria-hidden
       className={cn('block shrink-0', className)}
       style={{ width, height }}
-    />
-  );
-}
-
-/** Micro como se ve de lejos (zoom ≤ 12): punto redondo, cuadrado verde lleno o cuadrado hueco ámbar. */
-export function VehicleDotSwatch({ kind, size = 12, className }: { kind: VehicleSymbol; size?: number; className?: string }) {
-  const theme = useCurrentTheme();
-  const src = useSwatchImage(size, size, theme, `dot|${kind}`, (ctx) =>
-    paintVehicleDot(ctx, size / 2, size / 2, {
-      kind: kind === 'estimate' ? 'estimate' : 'gps',
-      stale: kind === 'gpsStale',
-      ink: MAP_SAMPLE_INK,
-      theme,
-    }),
-  );
-  return (
-    <img
-      src={src}
-      alt=""
-      draggable={false}
-      aria-hidden
-      data-vehicle-dot={kind}
-      className={cn('block shrink-0 rounded-sm', className)}
-      style={{ width: size, height: size }}
     />
   );
 }

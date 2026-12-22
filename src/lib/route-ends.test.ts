@@ -22,7 +22,9 @@ describe('routeEnds', () => {
     const path = route.directions!.find((d) => d.directionId === 0)!.path;
     expect(from.at).toEqual(path[0]);
     expect(to.at).toEqual(path[path.length - 1]);
-    expect(from.inward).not.toEqual(from.at);
+    // El trazado desde cada punta hacia adentro.
+    expect(from.path).toEqual(path);
+    expect(to.path).toEqual([...path].reverse());
   });
 
   it('sin sentidos salen del nombre, sin el paréntesis', () => {

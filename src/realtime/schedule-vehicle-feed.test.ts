@@ -69,6 +69,7 @@ describe('toMapVehicles', () => {
     expect(v).toEqual({
       id: 'gtfs-30qe#1|480',
       kind: 'estimate',
+      mode: 'micro',
       routeId: 'gtfs-30qe',
       directionId: 1,
       lat: -36.82,

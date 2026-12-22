@@ -27,6 +27,7 @@ import { routeReportMailto } from '../src/lib/contact.ts';
 import { stopIdFromLink, stopLinkRef } from '../src/lib/stop-link.ts';
 import { BASE_TITLE } from '../src/lib/view-state.ts';
 import { gotoApp, launchBrowser, MORNING, openSession, startDevServer, wait, type OpenOptions, type Session } from './lib/smoke-harness.ts';
+import { MAP_PROBE_SCRIPT } from './lib/map-probe.ts';
 import { DATA, UI, UI_DIALOG } from './lib/ui-contract.ts';
 
 const PORT = Number(process.env.SMOKE_PORT ?? 5175);
@@ -433,6 +434,13 @@ async function emptyMapPoint(page: Page, fx: number, fy: number): Promise<{ x: n
 const steps: Array<[string, () => Promise<void>]> = [];
 function step(name: string, run: () => Promise<void>): void {
   steps.push([name, run]);
+}
+
+/** Deja el mapa de Leaflet en window.__map, para encuadrar un lugar sin gestos. */
+async function useMapProbe(page: Page): Promise<void> {
+  await page.evaluate(MAP_PROBE_SCRIPT);
+  const problem = await page.evaluate<string>('window.__probe.init()');
+  if (problem) fail(`Map probe: ${problem}`);
 }
 
 async function withSession(options: OpenOptions, run: (s: Session) => Promise<void>): Promise<void> {
@@ -2565,10 +2573,12 @@ step('D8 desvío del GPS que se repite otros días a la misma hora: las fichas l
     if ((await page.locator('[data-service-notice-chip]').count()) > 0) fail('The notices chip counts a GPS detour that repeats as news.');
     await goto(page, '/?route=20VA');
     await visible(page.locator('[data-route-detour] [data-gps-repeats]').filter({ hasText: /^Se repite · ayer$/ }), 'the 20VA sheet says its detour repeats');
-    // La ficha de avisos lo tiene como vigente, con su resumen: la etiqueta del tramo, no una cuenta.
+    // La ficha de avisos lo tiene como vigente y abierto: la etiqueta va en su lugar, una sola vez.
     await goto(page, '/?panel=avisos');
-    await visible(surface(page).first().locator('[data-service-notice="gps"]'), 'notices sheet with a detour in force');
-    await surfaceWith(page, /6 líneas dejan su recorrido\.\s*Se repite · ayer/, 'summary of a GPS detour that repeats');
+    const notice = surface(page).first().locator('[data-service-notice="gps"][open]');
+    await visible(notice.locator('summary').filter({ hasText: '6 líneas dejan su recorrido.' }), 'notices sheet with a detour in force');
+    await visible(notice.locator('[data-gps-detour] [data-gps-repeats]').filter({ hasText: /^Se repite · ayer$/ }), 'the notices sheet says the detour repeats');
+    if ((await notice.innerText()).split('Se repite').length !== 2) fail('The notices sheet says more than once that the detour repeats.');
   }),
 );
 
@@ -2775,8 +2785,10 @@ step('D11 desvío del GPS que a esta hora es lo de siempre: las fichas dicen des
       'the 20VA sheet says its detour is the usual one',
     );
     await goto(page, '/?panel=avisos');
-    await visible(surface(page).first().locator('[data-service-notice="gps"]'), 'notices sheet with a detour in force');
-    await surfaceWith(page, /6 líneas dejan su recorrido\.\s*Lo de siempre · días hábiles · 07:00–09:00/, 'summary of a usual GPS detour');
+    const notice = surface(page).first().locator('[data-service-notice="gps"][open]');
+    await visible(notice.locator('summary').filter({ hasText: '6 líneas dejan su recorrido.' }), 'notices sheet with a detour in force');
+    await visible(notice.locator('[data-gps-detour] [data-gps-habit]').filter({ hasText: /^Lo de siempre · días hábiles · 07:00–09:00$/ }), 'the notices sheet says the detour is the usual one');
+    if ((await notice.innerText()).split('Lo de siempre').length !== 2) fail('The notices sheet says more than once that the detour is the usual one.');
   }),
 );
 
@@ -4890,6 +4902,10 @@ step('G3 un solo mapa con datos: conteos, estimadas solo donde no hay GPS y esta
     if (data.stale !== '1') fail(`Expected 1 stale GPS vehicle, got ${JSON.stringify(data)}`);
     // Con las velocidades de ejemplo avanzan desde su último GPS las que van por su trazado
     // (PRUE52, PRUE53 y PRUE55); PRUE51 y PRUE56 reportan lejos de él y quedan donde reportaron.
+    // De lejos la estela mide menos que la micro: se dibuja al acercarse.
+    if (data.ahead !== '0') fail(`${data.ahead} trails drawn with the whole city in view.`);
+    await useMapProbe(page);
+    await page.evaluate("void window.__map.setView([-36.8355, -73.0795], 14, { animate: false })");
     await waitForCanvas(page, (d) => d.ahead === '3', 'three GPS vehicles drawn ahead with a trail');
     const legend = page.getByRole('region', { name: UI.legendRegion });
     await visible(legend.locator('[data-legend-symbol="gps-ahead"]').filter({ hasText: 'avance estimado' }), 'legend explains the dotted trail');
@@ -5019,6 +5035,12 @@ step('G4c mapa vacío: por dónde partir en vez de «Sin líneas en el mapa», c
     await favorites.getByRole('button', { name: /Salas/ }).tap();
     await surfaceWith(page, /37477/, 'stop sheet from a favorite');
     await page.goBack();
+    // Con más de los que caben, la misma fila se desliza: ni un renglón más ni nada cortado sin aviso.
+    await page.evaluate(() => localStorage.setItem('conce.favoritos', JSON.stringify({ lines: ['30QE', '201', '24MF', '10AN', '62M'], stops: ['gtfs-stop-37477'] })));
+    await page.reload({ waitUntil: 'load' });
+    await visible(page.locator('[data-start-favorites][data-more="end"]'), 'the row of favorites fades where it goes on');
+    const high = await bar.evaluate((el) => el.getBoundingClientRect().height);
+    if (high > 112) fail(`The start card is ${Math.round(high)} px high on the phone (at most 112).`);
     await tiles.filter({ hasText: 'Toda la red' }).tap();
     await visible(bar.locator('[data-micros-status]').filter({ hasText: /con GPS|estimadas?|Sin micros/ }), 'the whole network counted');
   });
@@ -5028,7 +5050,53 @@ step('G4c mapa vacío: por dónde partir en vez de «Sin líneas en el mapa», c
     await visible(tiles.first(), 'start tiles on desktop');
     if ((await tiles.allInnerTexts()).join(' ') !== 'Paraderos Planificar Toda la red') fail(`Start tiles on desktop: ${(await tiles.allInnerTexts()).join(' ')}`);
   });
+  // Con favoritos, los avisos van al final de su fila, solo con sus íconos: el nombre queda en el botón.
+  await withSession({ mobile: true, url: '/', anomalies: 'fixtures', gpsAlerts: 'fixtures', speeds: 'fixtures' }, async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('conce.favoritos', JSON.stringify({ lines: ['30QE'], stops: [] })));
+    await page.reload({ waitUntil: 'load' });
+    const chip = page.locator(DATA.microsControl).getByRole('button', { name: '2 avisos', exact: true });
+    await visible(chip, 'notices next to the favorites');
+    const high = await page.locator(DATA.microsControl).evaluate((el) => el.getBoundingClientRect().height);
+    if (high > 112) fail(`The start card with notices is ${Math.round(high)} px high on the phone (at most 112).`);
+    await chip.tap();
+    await surfaceWith(page, /2 tacos fuera de lo común/, 'notices sheet from the start card');
+  });
 });
+
+step('G19 pellizco: con los dedos puestos, líneas, paraderos y micros se redibujan a su tamaño, sin estirarse', () =>
+  withSession({ mobile: true, url: '/?lineas=24MF' }, async ({ page }) => {
+    await waitForCanvas(page, (d) => Number(d.gps) > 0, 'GPS vehicles before the pinch');
+    await wait(900);
+    const cdp = await page.context().newCDPSession(page);
+    const { x, y } = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight * 0.45 }));
+    const fingers = (half: number) => [
+      { x: x - half, y, id: 0 },
+      { x: x + half, y, id: 1 },
+    ];
+    /** Cuánto estira el CSS cada canvas del mapa respecto de lo que se dibujó en él. */
+    const stretch = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLCanvasElement>('.leaflet-overlay-pane canvas, canvas[data-vehicles]')].map(
+          (canvas) => canvas.getBoundingClientRect().width / canvas.offsetWidth,
+        ),
+      );
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(45) });
+    for (let i = 1; i <= 12; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(45 + i * 6) });
+      await wait(16);
+    }
+    // Sin soltar: el último cuadro del gesto queda dibujado (en un aparato lento, un momento después).
+    const deadline = Date.now() + 3000;
+    let now = await stretch();
+    while (now.some((scale) => Math.abs(scale - 1) > 0.01) && Date.now() < deadline) {
+      await wait(100);
+      now = await stretch();
+    }
+    if (now.length < 2) fail(`Expected the lines and the vehicles canvas, found ${now.length}.`);
+    if (now.some((scale) => Math.abs(scale - 1) > 0.01)) fail(`The map stays stretched with the fingers down: ${now.map((n) => n.toFixed(2)).join(', ')}.`);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }),
+);
 
 step('N1c buscador: primero lo que mejor calza, sin lo que calza de casualidad, y una docena de filas a la vista en el computador', () =>
   withSession({ url: '/' }, async ({ page }) => {

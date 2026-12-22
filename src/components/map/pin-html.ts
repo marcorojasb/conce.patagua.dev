@@ -101,14 +101,15 @@ export function journeyLinePinHtml(code: string, color: string): string {
   return `<div class="journey-line-pin" style="${vars}" data-planner-journey-line="${name}">${name}</div>`;
 }
 
-/**
- * Cabecera de la línea abierta: el anillo de una estación en el color del
- * trazado y, al lado que la línea deja libre, el nombre del letrero en una
- * placa del color del fondo.
- */
-export function lineEndHtml(name: string, color: string, side: EndSide): string {
+/** Cabecera de la línea abierta: el anillo de una estación en el color del trazado. */
+export function lineEndDotHtml(color: string): string {
+  return `<div class="line-end" style="--line:${color}"><span class="line-end-dot"></span></div>`;
+}
+
+/** Y su nombre, el del letrero, en una placa del color del fondo al lado que la línea deja libre. */
+export function lineEndNameHtml(name: string, color: string, side: EndSide): string {
   const text = name.replace(/[<>&"]/g, '');
-  return `<div class="line-end" data-line-end="${text}" data-side="${side}" style="--line:${color}"><span class="line-end-dot"></span><span class="line-end-name">${text}</span></div>`;
+  return `<div class="line-end" data-line-end="${text}" data-side="${side}" style="--line:${color}"><span class="line-end-name">${text}</span></div>`;
 }
 
 /** Ancho de la placa del nombre (Inter 600 de 12 px, ~6,6 px por letra, y sus márgenes): solo para ver si cabe. */

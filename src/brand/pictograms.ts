@@ -22,6 +22,7 @@ export type PictogramId =
   | 'paradero'
   | 'terminal'
   | 'aeropuerto'
+  | 'red'
   | 'tarjeta'
   | 'recarga'
   | 'efectivo'
@@ -167,6 +168,19 @@ export const PICTOGRAMS: Record<PictogramId, Pictogram> = {
     reference: 'ISO 7001 PI TF 001 (aeropuerto, avión visto desde arriba)',
     fill:
       'M19.64 4.36C20.32 5.05 19.87 6.12 19.1 6.88L15.05 10.93L17.88 20.63L16.51 22L12.08 13.91L8.11 17.88L8.64 21.16L7.57 22.23L5.43 18.57L1.77 16.43L2.84 15.36L6.12 15.89L10.09 11.92L2 7.49L3.37 6.12L13.07 8.95L17.12 4.9C17.88 4.13 18.95 3.68 19.64 4.36Z',
+  },
+  red: {
+    id: 'red',
+    group: 'lugar',
+    label: 'Toda la red',
+    use: 'Todas las líneas a la vez: la puerta «Toda la red» del mapa vacío. El plano de la ciudad con sus líneas en blanco, que se juntan en el centro.',
+    reference: 'Planos esquemáticos de red (líneas a 45° y nudo de combinación)',
+    fill:
+      'M2.5 6.5H7.91L10.11 8.7A3.8 3.8 0 0 1 13.89 8.7L19.79 2.79A3 3 0 0 0 18.5 2.5H5.5A3 3 0 0 0 2.5 5.5Z' +
+      'M21.21 4.21L15.3 10.11A3.8 3.8 0 0 1 15.3 13.89L21.21 19.79A3 3 0 0 0 21.5 18.5V5.5A3 3 0 0 0 21.21 4.21Z' +
+      'M19.79 21.21L13.89 15.3A3.8 3.8 0 0 1 10.11 15.3L8.5 16.91V21.5H18.5A3 3 0 0 0 19.79 21.21Z' +
+      'M2.5 8.5H7.09L8.7 10.11A3.8 3.8 0 0 0 8.7 13.89L6.5 16.09V21.5H5.5A3 3 0 0 1 2.5 18.5Z' +
+      'M14 12A2 2 0 1 1 10 12A2 2 0 1 1 14 12Z',
   },
   tarjeta: {
     id: 'tarjeta',

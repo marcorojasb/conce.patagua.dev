@@ -12,7 +12,7 @@
 // useGpsMode publica aquí y map-vehicle-feed.ts se suscribe sin pasar por React.
 
 import type { BusSpeeds } from '@/lib/bus-speeds';
-import { directionCode } from '@/lib/route-labels';
+import { directionCode, routeMode } from '@/lib/route-labels';
 import { gpsTooltip } from '@/lib/vehicle-labels';
 import {
   departureLabel,
@@ -41,7 +41,7 @@ export interface StopGpsArrivals {
    * trae la posición de la última vez que lo hizo (`seenAt`), más vieja.
    */
   fetchedAt: number;
-  /** Dato de más de GPS_STALE_AFTER_MS: se dibujan con anillo ámbar. */
+  /** Dato de más de GPS_STALE_AFTER_MS: se dibuja desteñida, con un punto ámbar. */
   stale: boolean;
 }
 
@@ -119,6 +119,7 @@ function toMapVehicle(
     ...(ahead ? { aheadM: ahead.aheadM, trail: ahead.trail } : {}),
     color: route.color,
     code,
+    mode: routeMode(route),
     stale: v.ageMs > GPS_STALE_AFTER_MS,
     universalAccess,
     electric,

@@ -7,9 +7,10 @@
 // y la estimada: «[24F] a Hualpén» / «(reloj) Estimada según el programa» o, si
 // sale al intervalo que midió el GPS, «Estimada con la frecuencia medida». El reloj
 // es el pictograma «Según horario» (nunca GPS) y la de GPS lleva el de en vivo.
-// Las formas (estimada redonda y punteada; con GPS cuadrada con anillo verde,
-// ámbar si el dato es viejo) las dibuja el canvas de micros con VEHICLE_STYLE
-// de src/types/ui-contracts.ts, el mismo que usa la leyenda.
+// La gota (llena con GPS, hueca la estimada, desteñida con un punto ámbar si el
+// dato es viejo) la dibuja src/components/map/vehicle-symbol.ts, igual en el
+// mapa y en la leyenda; sus nombres están en VEHICLE_STYLE de
+// src/types/ui-contracts.ts.
 
 import { STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
 import { formatAge } from '@/realtime/live-arrivals';
