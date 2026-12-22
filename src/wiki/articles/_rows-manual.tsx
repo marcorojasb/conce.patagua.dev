@@ -8,7 +8,7 @@ import { ChevronRight } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { MicroPictogram } from '@/components/brand/pictogram';
 import { LineLabel, LineRow } from '@/components/line-row';
-import { OnMapMark } from '@/components/on-map-mark';
+import { OnMapMark, UnlistedMark } from '@/components/on-map-mark';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow, type StopLine } from '@/components/stop-row';
 import { List } from '@/components/ui/list';
@@ -208,7 +208,7 @@ export function RowsSection() {
         ]}
       />
       <div className="grid gap-2">
-        <Sample label="Llegadas en vivo (ficha del paradero). En vivo en verde, con los minutos que estima el visor desde el GPS de cada micro y lo que le falta por el recorrido según esos minutos; la marca del mapa, en las que el mapa dibuja; sin GPS, con «~»; en la cabecera, la hora de salida; una que la app no anuncia y su GPS ve venir, marcada así.">
+        <Sample label="Llegadas en vivo (ficha del paradero). En vivo en verde, con los minutos que estima el visor desde el GPS de cada micro y lo que le falta por el recorrido según esos minutos; la marca del mapa, en las que el mapa dibuja; sin GPS, con «~»; en la cabecera, la hora de salida; una que la app no anuncia y su GPS ve venir, con la campana tachada, y cuántas son en el título de la lista.">
           <List lines>
             <LineRow
               code="24T"
@@ -271,12 +271,10 @@ export function RowsSection() {
               livery={['Santa', 'Juana']}
               marks={<AccessSymbol />}
               detail={
-                <>
-                  <StatusChip tone="muted">no la anuncia la app</StatusChip>
-                  <span>
-                    <OnMapMark />a unos 3,8 km · patente PRUE50
-                  </span>
-                </>
+                <span>
+                  <OnMapMark />a unos 3,8 km · patente PRUE50
+                  <UnlistedMark />
+                </span>
               }
               arrival={{ minutes: 11, live: true, byVisor: true }}
             />
