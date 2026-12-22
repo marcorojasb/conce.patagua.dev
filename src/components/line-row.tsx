@@ -5,11 +5,12 @@
 // recorrido, el buscador, el planificador, la ficha de un lugar y el wiki.
 
 import type { MouseEvent, ReactNode } from 'react';
+import { PlacePair } from '@/components/place-pair';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
 import { ListRow, ListRowText, useInLineList } from '@/components/ui/list';
 import { cn } from '@/lib/utils';
-import { keepArrow, type LiveryName } from '@/lib/route-labels';
+import type { LiveryName } from '@/lib/route-labels';
 
 export interface LineIdentity {
   /** Lo que se lee en la insignia: routePillCode para la línea, directionCode para un sentido. */
@@ -99,7 +100,9 @@ function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination'
     );
   if (name != null)
     return (
-      <span className={fit}>{keepArrow(name)}</span>
+      <span className={fit}>
+        <PlacePair>{name}</PlacePair>
+      </span>
     );
   return null;
 }

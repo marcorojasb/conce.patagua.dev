@@ -1,14 +1,15 @@
 import { useMemo, type MouseEvent } from 'react';
-import { AlertTriangle, MapPinned, WifiOff } from 'lucide-react';
+import { AlertTriangle, BellOff, MapPinned, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RouteBadge } from '@/components/route-badge';
 import { LineRow } from '@/components/line-row';
 import { AccessSymbol } from '@/components/access-symbol';
-import { OnMapMark } from '@/components/on-map-mark';
+import { OnMapMark, UnlistedMark } from '@/components/on-map-mark';
 import { List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DetailText } from '@/components/ui/detail-text';
 import { StatusChip } from '@/components/ui/status-chip';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
@@ -215,6 +216,7 @@ function TrackedLiveArrivals({
   };
   const filtering = query.trim() !== '';
   const groups = filtering ? all.filter((group) => matches(group.next.route)) : all;
+  const unlisted = groups.filter((group) => group.next.unlisted).length;
   const ageIsOld = view.ageMs != null && view.ageMs > STALE_AFTER_MS;
   // Las alertas "Servicio X no está enviando información en tiempo real" ya
   // quedan como nota "sin datos en vivo" en su línea: no se repiten.
@@ -279,7 +281,18 @@ function TrackedLiveArrivals({
           ) : view.ageMs == null ? undefined : ageIsOld ? (
             <StatusChip tone="stale">{formatAge(view.ageMs)}</StatusChip>
           ) : (
-            formatAge(view.ageMs)
+            <span className="flex items-center gap-2">
+              {unlisted > 0 && (
+                <span data-unlisted-count={unlisted}>
+                  <StatusChip tone="muted" icon={<BellOff aria-hidden />} title="La app no las anuncia; su GPS las ve venir.">
+                    {unlisted}
+                    <span className="max-[359px]:sr-only"> sin anunciar</span>
+                    <span className="sr-only"> en la app</span>
+                  </StatusChip>
+                </span>
+              )}
+              {formatAge(view.ageMs)}
+            </span>
           )
         }
       >
@@ -427,9 +440,6 @@ function gpsDistanceNow(meters: number): string {
   return `a unos ${formatDistance(meters < 1000 ? Math.round(meters / 10) * 10 : meters)}`;
 }
 
-/** Lo que se dice de una micro que la fuente no anuncia y el GPS ve venir (stop-gps.ts). */
-const UNLISTED_TITLE = 'La app no la anuncia; su GPS la ve venir y el visor estima los minutos.';
-
 /**
  * La próxima micro de una línea y sentido: arriba la insignia, el destino y
  * sus minutos; abajo su distancia y patente y, bajo los minutos, los de las
@@ -440,8 +450,8 @@ const UNLISTED_TITLE = 'La app no la anuncia; su GPS la ve venir y el visor esti
  * el recorrido y, si la mayor parte del camino tiene velocidad medida, los
  * minutos que estima el visor («Minutos con el GPS», live-arrivals.ts) y la
  * distancia que le falta ahora según esos minutos («a unos 250 m»,
- * gpsMetersNow); una que la fuente no anuncia, además con «no la anuncia la
- * app» (sin velocidad medida, la distancia en lugar de los minutos). Una
+ * gpsMetersNow); una que la fuente no anuncia, además con su marca,
+ * UnlistedMark (sin velocidad medida, la distancia en lugar de los minutos). Una
  * línea que no pasa por el paradero (un desvío de hoy, o sus micros van por
  * otra calle) lo dice primero: la fuente la anuncia igual.
  */
@@ -533,11 +543,6 @@ export function ArrivalRow({
             </StatusChip>
           )}
           {!arrival.realtime && <StatusChip tone="estimate">estimado, sin GPS</StatusChip>}
-          {arrival.unlisted && (
-            <StatusChip tone="muted" title={UNLISTED_TITLE}>
-              no la anuncia la app
-            </StatusChip>
-          )}
           {departure && (
             <StatusChip
               tone="muted"
@@ -547,18 +552,13 @@ export function ArrivalRow({
             </StatusChip>
           )}
           {/* La micro que el mapa dibuja lleva su marca dentro del primer dato. */}
-          {onShowOnMap && details.length === 0 && (
+          {details.length === 0 && (onShowOnMap || arrival.unlisted) && (
             <span>
-              <OnMapMark />
+              {onShowOnMap && <OnMapMark />}
+              {arrival.unlisted && <UnlistedMark />}
             </span>
           )}
-          {details.map((text, i) => (
-            <span key={text} className="whitespace-nowrap">
-              {i === 0 && onShowOnMap && <OnMapMark />}
-              {text}
-              {i < details.length - 1 && ' ·'}
-            </span>
-          ))}
+          {details.length > 0 && <DetailText parts={details} lead={onShowOnMap && <OnMapMark />} tail={arrival.unlisted && <UnlistedMark />} />}
         </>
         )
       }

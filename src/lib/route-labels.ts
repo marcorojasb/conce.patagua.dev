@@ -70,11 +70,6 @@ export function placePair(from: string, to: string): string {
   return `${from} ↔ ${to}`;
 }
 
-/** Para pintarlo: la «↔» va pegada al primer lugar. Si parte de renglón, el corte es siempre después de la flecha. */
-export function keepArrow(text: string): string {
-  return text.replaceAll(' ↔ ', '\u00a0↔ ');
-}
-
 /** Lo que trae `operator` cuando ninguna fuente dice quién opera el recorrido (routes.ts). */
 export const UNKNOWN_OPERATOR = 'Operador sin confirmar';
 

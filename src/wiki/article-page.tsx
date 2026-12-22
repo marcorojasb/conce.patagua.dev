@@ -9,6 +9,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, History, Pencil } from 'lucide-react';
 import { Pictogram } from '@/components/brand/pictogram';
+import { PlacePair } from '@/components/place-pair';
 import { Notice } from '@/components/ui/notice';
 import { cn } from '@/lib/utils';
 import { ArticleTitle, readableDate } from './article-context';
@@ -252,22 +253,25 @@ function ArticleHeader({ article }: { article: ArticleMeta }) {
           </li>
         </ol>
       </nav>
-      <h1 className="text-[28px] font-bold leading-[1.15] tracking-tight md:text-[34px]">{article.title}</h1>
+      <h1 className="text-[28px] font-bold leading-[1.15] tracking-tight md:text-[34px]">
+        <PlacePair>{article.title}</PlacePair>
+      </h1>
       <p className="mt-2 text-[16px] leading-normal text-muted-foreground md:text-[17px]">{article.summary}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 text-[12px] text-muted-foreground">
+      {/* Los dos enlaces van juntos: si no caben al lado de la fecha, bajan los dos. Su ícono los separa. */}
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 text-[12px] text-muted-foreground md:mt-3">
         <span className="whitespace-nowrap">Actualizado el {readableDate(article.updated)}</span>
-        <span aria-hidden>·</span>
-        <EditLink slug={article.slug} />
-        <span aria-hidden>·</span>
-        <a
-          href={`${REPO_BASE}/commits/main/src/wiki/articles/${article.slug}.tsx`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(LINK, 'inline-flex min-h-10 items-center gap-1 hover:text-foreground md:min-h-0')}
-        >
-          <History className="size-3" aria-hidden />
-          Historial
-        </a>
+        <span className="flex items-center gap-x-4 whitespace-nowrap">
+          <EditLink slug={article.slug} />
+          <a
+            href={`${REPO_BASE}/commits/main/src/wiki/articles/${article.slug}.tsx`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(LINK, 'inline-flex min-h-10 items-center gap-1 hover:text-foreground md:min-h-0')}
+          >
+            <History className="size-3" aria-hidden />
+            Historial
+          </a>
+        </span>
       </div>
     </header>
   );

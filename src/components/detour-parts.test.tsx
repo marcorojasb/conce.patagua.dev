@@ -20,12 +20,16 @@ describe('el tramo dibujado de un desvío', () => {
     expect([...document.querySelectorAll('[data-strip-row]')].map((r) => r.getAttribute('data-strip-row'))).toEqual(['end', 'skipped', 'skipped', 'skipped', 'end']);
   });
 
-  it('con más, o si la lista va aparte, solo cuántos', () => {
+  it('con más, solo cuántos; si la lista va aparte, lo que se le pase entre las dos puntas', () => {
     render(<DetourStrip from="Inicio" to="Fin" skipped={STOPS} plural />);
     expect(shown()).toEqual(['Inicio', '6 paraderos', 'Fin']);
     cleanup();
-    render(<DetourStrip from="Inicio" to="Fin" skipped={['A']} countOnly plural partial />);
-    expect(spoken()).toEqual(['Dejan el recorrido después de Inicio', 'Pasan menos micros por un paradero', 'Lo retoman en Fin']);
+    render(<DetourStrip from="Inicio" to="Fin" skipped={['A']} middle={<button type="button">No pasan por 6 paraderos</button>} plural />);
+    expect([...document.querySelectorAll('[data-strip-row]')].map((r) => r.textContent)).toEqual([
+      'Dejan el recorrido después de InicioInicio',
+      'No pasan por 6 paraderos',
+      'Lo retoman en FinFin',
+    ]);
   });
 
   it('el paradero de la ficha va con su nombre aunque los demás vayan contados', () => {

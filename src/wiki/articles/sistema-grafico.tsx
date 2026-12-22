@@ -238,6 +238,7 @@ const GROUP_LABEL: Record<PictogramGroup, string> = {
   pago: 'Pago',
   atributo: 'Atributos de la micro',
   dato: 'Estado del dato',
+  aviso: 'Avisos',
 };
 const GROUPS = Object.keys(GROUP_LABEL) as PictogramGroup[];
 /** La escala de letras del visor, cada tamaño escrito en sí mismo. */
@@ -768,8 +769,8 @@ export default function SistemaGrafico() {
         <p>
           Hay dos familias de íconos y cada una tiene su trabajo. Los de <strong>acción</strong> (buscar,
           cerrar, centrar el mapa, compartir) son de Lucide, de trazo. Los de <strong>transporte</strong>{' '}
-          (modos, lugares, pago, atributos de la micro y estado del dato) son pictogramas propios, rellenos,
-          para que se distingan de un botón y se lean chicos sobre el mapa.
+          (modos, lugares, pago, atributos de la micro, estado del dato y avisos) son pictogramas propios,
+          rellenos, para que se distingan de un botón y se lean chicos sobre el mapa.
         </p>
         <PictogramGrid />
         <KeyValueList

@@ -22,6 +22,7 @@ import { Pictogram } from '@/components/brand/pictogram';
 import { useFavoriteItems } from '@/hooks/use-favorite-items';
 import { LineRowContent, RouteMarks } from '@/components/line-row';
 import { RouteSymbols, routeSymbolsNode, useLineSymbols, useRouteSymbols } from '@/components/route-access-mark';
+import { PlacePair } from '@/components/place-pair';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
 import { ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
@@ -31,7 +32,6 @@ import {
   groupByCorridor,
   groupByLine,
   groupDetail,
-  keepArrow,
   isInterurban,
   lineLiveryName,
   rankRoutes,
@@ -82,9 +82,6 @@ const routeCount = (catalog: Catalog) =>
   catalog.biotren.length + [...catalog.interurban, ...catalog.micro].reduce((n, g) => n + g.routes.length, 0);
 
 const recorridos = (n: number) => `${n} ${n === 1 ? 'recorrido' : 'recorridos'}`;
-
-/** "Centinela ↔ / Los Bloques": la flecha va pegada al primer destino. */
-const shortName = (route: Route) => keepArrow(routeShortName(route));
 
 // En el teléfono el texto queda dentro de un objetivo táctil de 40 px.
 const TEXT_BUTTON =
@@ -592,7 +589,7 @@ const RouteItem = memo(function RouteItem({ route, visible, selected, detail, in
           color={route.color}
           // Un solo sentido: «a Concepción», como junto a cualquier insignia; dos: sus puntas.
           destination={routeOneWayDestination(route) ?? undefined}
-          name={routeOneWayDestination(route) ? undefined : shortName(route)}
+          name={routeOneWayDestination(route) ? undefined : routeShortName(route)}
           livery={inLine ? [] : routeLiveryName(route)}
           routeMarks={routeSymbolsNode(symbols)}
           // Sobre el fondo de la fila elegida el gris secundario no llega a 4,5:1.
@@ -630,7 +627,6 @@ interface LineGroupItemProps {
 function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetVisible, children }: LineGroupItemProps) {
   const total = group.routes.length;
   const state: CheckboxState = visibleCount === 0 ? false : visibleCount === total ? true : 'mixed';
-  const detail = keepArrow(groupDetail(group));
   const symbols = useLineSymbols(group.routes);
   return (
     <li className={ROW_ITEM}>
@@ -657,23 +653,26 @@ function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetV
             <span className="min-w-0">
               <span className="line-clamp-3 break-words text-balance text-cuerpo font-medium leading-5">
                 <span className="sr-only">, </span>
-                {detail}
-              </span>
-              <span className="block text-detalle leading-4 tabular-nums text-muted-foreground">
-                <span className="sr-only">, </span>
-                {recorridos(total)}
-                {visibleCount > 0 && <span className="sr-only">, {visibleCount} en el mapa</span>}
+                <PlacePair>{groupDetail(group)}</PlacePair>
               </span>
             </span>
           </span>
-          {/* En la columna del estado de los recorridos: la insignia y el texto quedan alineados con los de ellos. */}
-          <ChevronRight
-            aria-hidden
-            className={cn(
-              'size-4 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none',
-              expanded && 'rotate-90',
-            )}
-          />
+          {/* En la columna del estado de los recorridos: la insignia y el texto quedan alineados con los de ellos.
+              La cuenta va en número, como la de cada sección; el lector dice de qué es. */}
+          <span className="flex items-center gap-0.5 text-detalle tabular-nums text-muted-foreground">
+            <span aria-hidden>{total}</span>
+            <span className="sr-only">
+              , {recorridos(total)}
+              {visibleCount > 0 && `, ${visibleCount} en el mapa`}
+            </span>
+            <ChevronRight
+              aria-hidden
+              className={cn(
+                'size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none',
+                expanded && 'rotate-90',
+              )}
+            />
+          </span>
         </button>
         <Checkbox
           checked={state}

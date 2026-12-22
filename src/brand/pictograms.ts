@@ -28,9 +28,12 @@ export type PictogramId =
   | 'electrica'
   | 'en-vivo'
   | 'dato-viejo'
-  | 'horario';
+  | 'horario'
+  | 'desvio'
+  | 'taco'
+  | 'no-pasa';
 
-export type PictogramGroup = 'modo' | 'lugar' | 'pago' | 'atributo' | 'dato';
+export type PictogramGroup = 'modo' | 'lugar' | 'pago' | 'atributo' | 'dato' | 'aviso';
 
 export interface Pictogram {
   id: PictogramId;
@@ -44,6 +47,13 @@ export interface Pictogram {
   fill?: string;
   stroke?: string;
 }
+
+/** Un auto de frente, de 14 × 9,25, con su borde de arriba en `y`: la fila del taco son dos. */
+const carAt = (y: number) =>
+  `M8.6 ${y}H15.4A1.25 1.25 0 0 1 16.6 ${y + 0.85}L17.6 ${y + 3.6}A1.75 1.75 0 0 1 19 ${y + 5.3}V${y + 8.25}A1 1 0 0 1 18 ${y + 9.25}H6A1 1 0 0 1 5 ${y + 8.25}V${y + 5.3}A1.75 1.75 0 0 1 6.4 ${y + 3.6}L7.4 ${y + 0.85}A1.25 1.25 0 0 1 8.6 ${y}Z` +
+  `M9 ${y + 1.4}H15L15.8 ${y + 3.6}H8.2Z` +
+  `M9.1 ${y + 6.4}A1.1 1.1 0 1 1 6.9 ${y + 6.4}A1.1 1.1 0 1 1 9.1 ${y + 6.4}Z` +
+  `M17.1 ${y + 6.4}A1.1 1.1 0 1 1 14.9 ${y + 6.4}A1.1 1.1 0 1 1 17.1 ${y + 6.4}Z`;
 
 export const PICTOGRAMS: Record<PictogramId, Pictogram> = {
   micro: {
@@ -225,6 +235,37 @@ export const PICTOGRAMS: Record<PictogramId, Pictogram> = {
     use: 'Estimación según el programa o el itinerario, nunca GPS.',
     reference: 'Reloj (sin norma propia)',
     stroke: 'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 6.75V12L15.5 14.25',
+  },
+  desvio: {
+    id: 'desvio',
+    group: 'aviso',
+    label: 'Desvío',
+    use: 'Micros que dejan su recorrido y se saltan paraderos: ficha de avisos, notas de línea y de paradero.',
+    reference: 'Flecha de desvío de las señales de obras (sin norma propia)',
+    // Los dos puntos son los paraderos por donde siguen de largo.
+    fill: 'M6.75 8A1.75 1.75 0 1 1 3.25 8A1.75 1.75 0 1 1 6.75 8ZM6.75 3.5A1.75 1.75 0 1 1 3.25 3.5A1.75 1.75 0 1 1 6.75 3.5Z',
+    stroke: 'M5 21.5V18C5 15.8 6.8 14.5 9 14.5H15C17.2 14.5 19 13.2 19 11V3.25M16 6L19 3L22 6',
+  },
+  taco: {
+    id: 'taco',
+    group: 'aviso',
+    label: 'Taco',
+    use: 'Taco fuera de lo común: ficha de avisos, notas de línea y de paradero.',
+    reference: 'Señal de congestión de la Convención de Viena (A, 31), con dos autos',
+    fill: carAt(1.75) + carAt(13),
+  },
+  'no-pasa': {
+    id: 'no-pasa',
+    group: 'aviso',
+    label: 'No pasa',
+    use: 'Línea que lleva mucho más que su intervalo común sin pasar: ficha de avisos, notas de línea y de paradero.',
+    reference: 'La micro con la equis de lo que falta',
+    fill:
+      'M5 2H14A3 3 0 0 1 17 5V11.2A6.6 6.6 0 0 0 12.2 18.5H6.5V20.5A1 1 0 0 1 5.5 21.5H4.5A1 1 0 0 1 3.5 20.5V18.5A1.5 1.5 0 0 1 2 17V5A3 3 0 0 1 5 2Z' +
+      'M5 3.5H14V5.5H5Z' +
+      'M5 7H14A1 1 0 0 1 15 8V11.6A8 8 0 0 0 12.4 13.5H5A1 1 0 0 1 4 12.5V8A1 1 0 0 1 5 7Z' +
+      'M6.75 16A1.25 1.25 0 1 1 4.25 16A1.25 1.25 0 1 1 6.75 16Z',
+    stroke: 'M15.5 14.5L21.5 20.5M21.5 14.5L15.5 20.5',
   },
 };
 
