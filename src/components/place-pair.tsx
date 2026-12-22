@@ -14,7 +14,7 @@ export function PlacePair({ children }: { children: string }) {
   return places.map((place, i) => {
     const last = i === places.length - 1;
     return (
-      <Fragment key={place}>
+      <Fragment key={`${i}-${place}`}>
         <span className="inline-block max-w-full">
           {place}
           {!last && '\u00a0↔'}
