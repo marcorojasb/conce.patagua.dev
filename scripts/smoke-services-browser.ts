@@ -6423,7 +6423,7 @@ step('U13 el dato primero: con la hoja a media altura en el teléfono, al menos 
       ['línea', '/?route=30QE'],
       ['línea con su corredor', '/?route=201'],
       ['paradero', '/?stop=gtfs-stop-37477'],
-      ['estación', '/?stop=bt-concepcion'],
+      ['estación', '/?stop=osm-4593412639'],
       ['lugar', '/?poi=osm-way-264669448'],
       ['terminal', '/?terminal=osm-way-135488014'],
       ['corredor', '/?corredor=concepcion-florida'],

@@ -256,7 +256,12 @@ function SheetTabs({
   useEffect(() => {
     if (shownTab.current === value) return;
     shownTab.current = value;
-    reveal(rootRef.current?.querySelector('[role="tabpanel"][data-state="active"]') ?? null);
+    // Un cuadro después: en este, la pestaña que se va todavía ocupa su alto y
+    // la nueva mediría la mitad.
+    const frame = requestAnimationFrame(() =>
+      reveal(rootRef.current?.querySelector('[role="tabpanel"][data-state="active"]') ?? null),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [value, reveal]);
   return (
     <Tabs
