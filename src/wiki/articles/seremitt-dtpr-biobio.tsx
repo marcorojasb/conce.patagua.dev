@@ -346,6 +346,7 @@ export default function SeremittDtprBiobio() {
           <li><strong>OIRS MTT</strong>: consultas y reclamos presenciales en Concepción y por formulario en mtt.gob.cl.</li>
           <li><strong>Subtrans</strong>: comunicados centrales y licitaciones grandes que afectan al Biobío.</li>
           <li><strong>Cortes de tránsito</strong>: la SEREMITT y la UOCT avisan los cortes por obras y eventos en Transporte Informa Biobío, sin licencia de datos declarada. El visor los lee cada hora (ver <a href="/wiki/ferias-libres" className="underline underline-offset-2">Ferias libres y desvíos</a>).</li>
+          <li><strong>Avisos al momento</strong>: la UOCT publica en X como @TTIBiobio choques, cortes y semáforos apagados, de 10 a 20 por día hábil, y la SEREMITT como @MTTBiobio los cambios de recorrido, muchas veces en una imagen. Desde diciembre de 2026 el visor los lee cada 5 min y los pone junto a los desvíos y tacos que ve el GPS.</li>
         </ul>
         <PendingBanner>
           <strong>Dirección física y teléfono de la sede en Concepción sin cotejar.</strong>{' '}
@@ -367,6 +368,8 @@ export default function SeremittDtprBiobio() {
           <SourceLink href="https://biobio.transporteinforma.cl/estado-de-la-movilidad/">
             Transporte Informa Biobío · Estado de la movilidad
           </SourceLink>
+          <SourceLink href="https://x.com/TTIBiobio">@TTIBiobio en X · UOCT Biobío</SourceLink>
+          <SourceLink href="https://x.com/MTTBiobio">@MTTBiobio en X · SEREMITT Biobío</SourceLink>
         </Sources>
       </CollapsibleSection>
 
