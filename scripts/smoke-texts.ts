@@ -91,6 +91,15 @@ const STATES: State[] = [
   { id: 'linea-401-flota', url: '/?route=401', options: { fleet: 'fixtures' }, ready: surfaceShows(/Flota/) },
   { id: 'paradero-en-vivo', url: '/?stop=gtfs-stop-37477', options: { live: 'withBuses' }, ready: (page) => page.locator('[data-live-state="live"]').first().waitFor({ timeout: 15_000 }) },
   { id: 'paradero-medido', url: '/?stop=gtfs-stop-37520', options: { frequency: 'fixtures' }, ready: surfaceShows(/Más tarde|Próximas pasadas/) },
+  {
+    id: 'paradero-buscar',
+    url: '/?stop=gtfs-stop-37477',
+    options: { live: 'withBuses' },
+    async ready(page) {
+      await page.locator('[data-stop-search]').click();
+      await page.locator('[data-stop-search-field] input').fill('hualqui');
+    },
+  },
   { id: 'paradero-desvio-repite', url: '/?stop=gtfs-stop-39547', options: { detours: 'repeating' }, ready: surfaceShows(/GPS/) },
   { id: 'paradero-desvio-habitual', url: '/?stop=gtfs-stop-39547', options: { detours: 'habitual' }, ready: surfaceShows(/GPS/) },
   { id: 'paradero-otra-calle', url: '/?stop=gtfs-stop-42315', options: { bypassed: 'fixtures', live: 'bypassed' }, ready: surfaceShows(/otra calle/) },

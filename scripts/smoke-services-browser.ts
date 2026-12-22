@@ -1902,8 +1902,12 @@ step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios co
     const rows = surface(page).first().locator('[data-measured-headway="gps"]');
     await visible(rows.first(), 'stop rows with the measured frequency');
     for (const text of await rows.allInnerTexts()) {
-      if (!/cada ~\d+ min[\s\S]*con GPS · espera ~\d+ min/.test(text)) fail(`Stop row without its measured wait: ${text}`);
+      if (!/cada ~\d+ min[\s\S]*espera ~\d+ min/.test(text)) fail(`Stop row without its measured wait: ${text}`);
+      if (/con GPS/.test(text)) fail(`«con GPS» goes once in the section title, not in each row: ${text}`);
     }
+    if ((await rows.locator('[data-headway-ticks]').count()) !== (await rows.count())) fail('A measured row lacks its frequency ticks.');
+    const said = await page.locator(DATA.stopLines).getByText('con GPS', { exact: true }).count();
+    if (said !== 1) fail(`The section title says «con GPS» ${said} times (expected 1).`);
   });
   await withSession({ mobile: true, viewport: { width: 360, height: 740 }, url: '/?route=30QE', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
     await surfaceWith(page, /cada 13–14 min\s+espera ~9–10 min/, '30QE measured tile on a phone');
@@ -1961,7 +1965,8 @@ step('S27 primera y última pasada medidas en la ficha del paradero', async () =
   await withSession({ url: '/?stop=gtfs-stop-37520', clock: '2026-12-09T21:15:00-03:00', frequency: 'fixtures' }, async ({ page }) => {
     const { gps, program } = await edges(page, 'Últimas de hoy');
     if (gps.length < 4) fail(`Only ${gps.length} measured last passes at 37520: ${gps.join(' | ')}`);
-    for (const text of gps) if (!/aprox\. \d\d:\d\d[\s\S]*con GPS/.test(text)) fail(`Measured last pass without «aprox.» and «con GPS»: ${text}`);
+    for (const text of gps) if (!/aprox\. \d\d:\d\d/.test(text)) fail(`Measured last pass without «aprox.»: ${text}`);
+    await visible(surface(page).first().getByRole('region', { name: 'Últimas de hoy' }).getByText('con GPS', { exact: true }), '«con GPS» in the title of «Últimas de hoy»');
     const e22 = gps.find((text) => /^22E/.test(text));
     if (!e22 || !/aprox\. 21:29/.test(e22)) fail(`22E should take the last pass of the micro seen at the next stops (aprox. 21:29), not its stray 20:53: GPS ${gps.join(' | ')} · program ${program.join(' | ')}`);
     for (const text of program) if (/con GPS|aprox\./.test(text)) fail(`Program last pass labelled as measured: ${text}`);
@@ -1970,11 +1975,49 @@ step('S27 primera y última pasada medidas en la ficha del paradero', async () =
     const { gps } = await edges(page, 'lines');
     if (gps.length < 4) fail(`Only ${gps.length} measured first passes at 37520: ${gps.join(' | ')}`);
     if (gps.some((text) => /^20N/.test(text))) fail(`20N, measured a single day at every stop, should not have a measured first pass: ${gps.join(' | ')}`);
-    for (const text of gps) if (!/primera pasada del día · con GPS/.test(text)) fail(`Measured first pass without its label: ${text}`);
+    for (const text of gps) if (!/primera pasada del día/.test(text)) fail(`Measured first pass without its label: ${text}`);
   });
   await withSession({ url: '/?stop=gtfs-stop-37520', clock: '2026-12-09T21:15:00-03:00', frequency: 'empty' }, async ({ page }) => {
     const { gps } = await edges(page, 'Últimas de hoy');
     if (gps.length > 0) fail(`Without a measurement, last passes say «con GPS»: ${gps.join(' | ')}`);
+  });
+});
+
+// Con 53 recorridos, encontrar el propio era bajar por toda la lista.
+step('S28 buscar una línea en un paradero grande: la lupa de la cabecera filtra las llegadas y el resto, por código o por el destino con que para ahí', async () => {
+  await withSession({ mobile: true, url: '/?stop=gtfs-stop-37477', live: 'withBuses' }, async ({ page }) => {
+    const sheet = surface(page).first();
+    await visible(sheet.locator('[data-live-state="live"]'), 'live arrivals');
+    const open = sheet.getByRole('button', { name: 'Buscar una línea en este paradero' });
+    await open.tap();
+    const field = sheet.getByRole('textbox', { name: 'Buscar una línea en este paradero' });
+    await visible(field, 'search field');
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'full');
+    if (!(await field.evaluate((el) => el === document.activeElement))) fail('The search field opens without focus.');
+    const codes = () =>
+      sheet.locator('[data-live-state] [data-livery], [data-stop-schedule] [data-livery]').evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim()));
+    await field.fill('62');
+    await wait(400);
+    let shown = await codes();
+    if (shown.length < 2 || shown.some((code) => !code.startsWith('62'))) fail(`Searching «62» lists ${shown.join(', ')}.`);
+    // «penco» no trae la 30Q: en este paradero va a Higueras.
+    await field.fill('higueras');
+    await wait(400);
+    shown = await codes();
+    if (!shown.some((code) => code.startsWith('30Q'))) fail(`Searching «higueras» misses the 30Q: ${shown.join(', ')}.`);
+    await field.fill('penco');
+    await wait(400);
+    if ((await codes()).some((code) => code.startsWith('30Q'))) fail('Searching «penco» lists the 30Q, which goes the other way at this stop.');
+    await field.fill('zzz');
+    await visible(sheet.getByText('Ninguna línea de este paradero con «zzz».'), 'no line matches');
+    await field.press('Escape');
+    await gone(field, 'search field after Escape');
+    await visible(sheet.locator('[data-live-state="live"]'), 'live arrivals back');
+  });
+  // Con pocas líneas no hay lupa: caben casi a la vista.
+  await withSession({ url: '/?stop=gtfs-stop-37520' }, async ({ page }) => {
+    await stopLines(page);
+    if ((await surface(page).first().locator('[data-stop-search]').count()) > 0) fail('A stop with 11 lines offers the search.');
   });
 });
 

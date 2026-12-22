@@ -18,6 +18,8 @@ import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { CompareBars } from '@/components/ui/compare-bars';
 import { DataRows, SourceChip, TermList } from '@/components/ui/data-rows';
 import { FigureRow } from '@/components/ui/figure-row';
+import { FilterField } from '@/components/ui/filter-field';
+import { HeadwayTicks } from '@/components/ui/headway-ticks';
 import { ScheduleGrid } from '@/components/ui/schedule-grid';
 import { StageSteps } from '@/components/ui/stage-steps';
 import { StopStrip } from '@/components/ui/stop-strip';
@@ -427,6 +429,15 @@ function SegmentedSample() {
 }
 
 /** Los filtros del planificador: uno como viene y otro cambiado. */
+function FilterFieldSample() {
+  const [query, setQuery] = useState('62');
+  return (
+    <div className="flex w-full max-w-xs">
+      <FilterField value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder="Línea o destino" aria-label="Filtro (muestra)" />
+    </div>
+  );
+}
+
 function SelectChipSample() {
   const [when, setWhen] = useState<'now' | 'arrive'>('now');
   const [kind, setKind] = useState<'adult' | 'student'>('student');
@@ -949,6 +960,14 @@ export default function SistemaGraficoInterfaz() {
           </Specimen>
 
           <Specimen
+            name="Filtro de una lista"
+            rule="Busca dentro de lo que ya está a la vista: la barra de recorridos, un paradero con 12 líneas o más. Lupa a la izquierda, «×» a la derecha. En una ficha se abre desde la lupa de su cabecera, con el foco puesto, y no ocupa lugar mientras no se usa."
+            className="items-stretch"
+          >
+            <FilterFieldSample />
+          </Specimen>
+
+          <Specimen
             name="Casilla"
             rule="Elegir varias cosas de una lista: qué líneas van en el mapa, en la barra de recorridos. La casilla de un grupo queda a medias si solo algunas de sus filas están marcadas, y marcarla marca todas. Marcada en el color del texto, con el visto: nunca en el color de la línea ni en el de la marca. Va a la derecha de la fila, siempre en la misma columna; tocar el resto de la fila hace otra cosa (abre la ficha)."
             className="items-start"
@@ -976,6 +995,20 @@ export default function SistemaGraficoInterfaz() {
             rule="Una escala de datos en la leyenda del mapa (velocidad, tráfico, distancia al paradero): un paso de color por nivel, en el orden del eje, y debajo los cortes entre un paso y el siguiente. Reemplaza a una fila por nivel. Los colores salen de la escala de severidad, nunca de otra."
           >
             <ScaleRampSample theme={theme} />
+          </Specimen>
+
+          <Specimen
+            name="Rayas de frecuencia"
+            rule="Cada cuánto pasa una línea: una hora de largo y una raya por micro, separadas como las micros. Junto a la cifra, que es la que se lee: en una lista se ve de un vistazo cuál pasa más seguido. Solo con lo que midió el GPS, nunca con el programa."
+          >
+            <div className="flex flex-wrap gap-x-6 gap-y-3 text-[13px]">
+              {[5, 13, 23].map((minutes) => (
+                <span key={minutes} className="flex flex-col items-end gap-1">
+                  <span className="font-semibold tabular-nums">cada ~{minutes} min</span>
+                  <HeadwayTicks minutes={minutes} />
+                </span>
+              ))}
+            </div>
           </Specimen>
 
           <Specimen

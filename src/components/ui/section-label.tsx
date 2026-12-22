@@ -23,7 +23,8 @@ export function SectionLabel({ children, icon, aside, className }: Props) {
         className,
       )}
     >
-      <span className="flex min-w-0 items-center gap-1.5 [&_svg]:size-3.5 [&_svg]:shrink-0">
+      {/* Con ícono, la línea base es la del texto y no la del ícono: así el dato de la derecha queda a su altura. */}
+      <span className="flex min-w-0 items-baseline gap-1.5 [&_svg]:size-3.5 [&_svg]:shrink-0 [&>svg:first-child]:self-center">
         {icon}
         {/* Pasa de renglón en vez de cortarse: «Recorridos que paran cerca» no cabe junto a su conteo en 320 px. */}
         <span className="min-w-0 text-balance">{children}</span>

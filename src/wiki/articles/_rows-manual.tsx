@@ -12,6 +12,7 @@ import { OnMapMark } from '@/components/on-map-mark';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow, type StopLine } from '@/components/stop-row';
 import { List } from '@/components/ui/list';
+import { HeadwayTicks } from '@/components/ui/headway-ticks';
 import { StatusChip } from '@/components/ui/status-chip';
 import { StatusDot } from '@/components/ui/status-dot';
 import { cn } from '@/lib/utils';
@@ -189,7 +190,7 @@ export function RowsSection() {
               <li>Si no, los de la app, corregidos con lo que suele errar a esa hora, en esa línea y en ese paradero.</li>
               <li>Sin GPS, con «~» delante; en la cabecera, su hora de salida («sale 12:30»).</li>
               <li>Una que la app no anuncia y va por un trecho sin velocidad medida, con la distancia por el recorrido («4,2 km»).</li>
-              <li>Del horario, la hora («aprox.» delante si la calcula el visor) o «cada ~5 min» dentro de una ventana del programa.</li>
+              <li>Del horario, la hora («aprox.» delante si la calcula el visor) o «cada ~13 min» si pasa a intervalos.</li>
             </ul>,
           ],
           [
@@ -198,7 +199,7 @@ export function RowsSection() {
           ],
           [
             '4. Abajo',
-            'A todo el ancho de la fila, a 12 px y en gris: el detalle (estimado sin GPS, en cabecera, distancia y patente, de dónde sale) y, a la derecha, lo que sigue a la hora («luego 8 y 15 min», «en 12 min»). Cada dato entero: si no caben, baja el que sigue, nunca una cifra lejos de su unidad. Sin detalle, lo que sigue a la hora va justo bajo ella.',
+            'A todo el ancho de la fila, a 12 px y en gris: el detalle (estimado sin GPS, en cabecera, distancia y patente, de dónde sale) y, bajo la hora, lo que la sigue («luego 8 y 15 min», «en 12 min») o las rayas de cada cuánto pasa. Cada dato entero: si no caben, baja el que sigue, nunca una cifra lejos de su unidad. Lo que vale para casi todas las filas («con GPS», «frecuencia programada») va una vez en el título de la sección; la excepción lo dice en su fila.',
           ],
           [
             '5. Tocarla',
@@ -281,14 +282,16 @@ export function RowsSection() {
             />
           </List>
         </Sample>
-        <Sample label="Próximas pasadas y últimas de hoy (horario): la hora, o cada cuánto pasa dentro de una ventana del programa.">
+        <Sample label="Próximas pasadas y últimas de hoy: la hora o cada cuánto pasa, con sus rayas si lo midió el GPS.">
           <List lines>
             <LineRow
               code="10N"
               color="#b10086"
               destination="Los Bloques"
               livery={['Vía', 'Láctea']}
-              time={<span className="text-sm font-semibold tabular-nums">cada ~5 min</span>}
+              detail="espera ~9 min"
+              time={<span className="text-sm font-semibold tabular-nums">cada ~13 min</span>}
+              timeNote={<HeadwayTicks minutes={13} className="inline-block" />}
             />
             <LineRow
               code="201"

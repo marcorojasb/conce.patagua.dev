@@ -50,9 +50,9 @@ export function followingDetail(service: NextStopService): string {
 export function nextServiceDetail(service: NextStopService): string {
   if (service.source !== 'gtfs-window') return staticDetail(service);
   const passes = service.passesInDay ?? 0;
-  const gps = service.measured ? ' · con GPS' : '';
-  if (service.windowEdge === 'first') return `${passes > 1 ? 'primera pasada del día' : 'única pasada del día'}${gps}`;
-  if (service.windowEdge === 'last') return `última pasada del día${gps}`;
+  // Que la midió el GPS lo dice el título de la sección («con GPS»); la fila, su «aprox.».
+  if (service.windowEdge === 'first') return passes > 1 ? 'primera pasada del día' : 'única pasada del día';
+  if (service.windowEdge === 'last') return 'última pasada del día';
   // En servicio, la fila dice «cada ~N min» a la derecha y no necesita más.
   return service.headwayMin ? '' : 'aprox.';
 }
@@ -75,10 +75,9 @@ export function plannerNextLabel(service: NextStopService, routeType: RouteTypeI
   return `${clock} · ${publishedSource(service, routeType)}${isApproxPass(service) ? ', paso aprox.' : ''}`;
 }
 
-/** Segunda línea de «Últimas de hoy»: solo si sale de otra parte o la midió el GPS. */
+/** Segunda línea de «Últimas de hoy»: solo si sale de otra parte. Las que midió el GPS van con «aprox.» y el título de la sección lo dice. */
 export function lastServiceDetail(service: NextStopService): string {
-  if (service.source === 'gtfs-window') return service.measured ? 'con GPS' : '';
-  return staticDetail(service);
+  return service.source === 'gtfs-window' ? '' : staticDetail(service);
 }
 
 /**
