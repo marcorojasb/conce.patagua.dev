@@ -9,7 +9,7 @@ import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
 import { ListRow, ListRowText, useInLineList } from '@/components/ui/list';
 import { cn } from '@/lib/utils';
-import type { LiveryName } from '@/lib/route-labels';
+import { keepArrow, type LiveryName } from '@/lib/route-labels';
 
 export interface LineIdentity {
   /** Lo que se lee en la insignia: routePillCode para la línea, directionCode para un sentido. */
@@ -99,7 +99,7 @@ function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination'
     );
   if (name != null)
     return (
-      <span className={fit}>{name}</span>
+      <span className={fit}>{keepArrow(name)}</span>
     );
   return null;
 }

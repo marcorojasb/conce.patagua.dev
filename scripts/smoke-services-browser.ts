@@ -9,6 +9,8 @@
 //
 //   npm run smoke:services                  # puerto 5175
 //   SMOKE_PORT=5285 SMOKE_ONLY=N1,G3 npm run smoke:services
+// En partes, para correrlas a la vez (cada una con su puerto): 1/3, 2/3 y 3/3.
+//   SMOKE_PORT=5286 SMOKE_SHARD=2/3 npm run smoke:services
 
 import { register } from 'node:module';
 import { devices, type Browser, type Locator, type Page } from 'playwright';
@@ -32,6 +34,9 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 /** Los paraderos con el nombre que muestra la interfaz (src/data/gtfs-stops.ts). */
 const GTFS_STOPS = SOURCE_STOPS.map((stop) => (stop.name ? { ...stop, name: tidyStopName(stop.name) } : stop));
 const ONLY = (process.env.SMOKE_ONLY ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
+/** «2/3»: de los pasos, uno de cada tres desde el segundo. */
+const [SHARD, SHARDS] = (process.env.SMOKE_SHARD ?? '1/1').split('/').map(Number);
 
 const NIGHT = '2026-05-18T02:30:00-04:00';
 
@@ -2200,9 +2205,9 @@ step('D3 tablero en escritorio: sentidos en una columna, horas sin partir y tram
   }),
 );
 
-// Teléfono plegable de 280 px: las dos acciones («Agregar al mapa» y
-// «Centrar», que se llama «Centrar en el mapa») y los íconos junto a la "×"
-// se ven enteros. Bajo 360 px los íconos se dibujan de 36 px (SHEET_TOOL):
+// Teléfono plegable de 280 px: las dos acciones junto al título («Agregar»,
+// que se llama «Agregar al mapa», y «Centrar en el mapa», su ícono), los íconos
+// junto a la "×" y el enlace de reportar, al pie de Info, se ven enteros. Bajo 360 px los íconos se dibujan de 36 px (SHEET_TOOL):
 // la zona para el dedo sigue de 44 × 44 px (la regla de index.css, U7).
 step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombre', () =>
   withSession({ mobile: true, viewport: { width: 280, height: 653 }, url: '/?route=30QE' }, async ({ page }) => {
@@ -2210,11 +2215,13 @@ step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombr
     for (const [role, name] of [
       ['button', UI.addToMap],
       ['button', 'Centrar en el mapa'],
+      ['button', 'Compartir'],
       ['link', 'Reportar un problema con este recorrido (abre el correo)'],
       ['button', UI.close],
     ] as const) {
       const button = sheet.getByRole(role, { name, exact: true });
       await visible(button, `"${name}" at 280 px`);
+      if (role === 'link') await button.scrollIntoViewIfNeeded();
       const fit = await button.evaluate((el) => {
         const box = el.getBoundingClientRect();
         let clip = el.parentElement;
@@ -2228,7 +2235,7 @@ step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombr
         };
       });
       if (!fit.inside) fail(`"${name}" is cut at 280 px.`);
-      const icon = role === 'link' || name === UI.close;
+      const icon = name === 'Compartir' || name === UI.close;
       const min = icon ? 36 : 40;
       if (fit.width < min) fail(`"${name}" is ${fit.width} px wide at 280 px (expected ≥ ${min}).`);
       if (Math.max(fit.width, fit.zone) < 44) fail(`"${name}" has a ${Math.max(fit.width, fit.zone)} px touch zone at 280 px (expected ≥ 44).`);
@@ -5058,7 +5065,7 @@ step('G17 Cerca de ti: la cifra no suma las micros que el mapa no dibuja y «Tod
 );
 
 step('G18 con un sentido elegido, la cifra no cuenta las del otro sentido, que el mapa no dibuja', () =>
-  withSession({ url: '/?lineas=30QE&route=30QE', playwrightClock: true, vehicles: 'unconfigured' }, async ({ page }) => {
+  withSession({ url: '/?lineas=30QE&route=30QE&tab=recorrido', playwrightClock: true, vehicles: 'unconfigured' }, async ({ page }) => {
     const status = page.locator(DATA.microsControl).locator('[data-micros-status]');
     await visible(status.filter({ hasText: /\d+ estimadas?/ }), 'estimate count');
     await page.clock.pauseAt(new Date('2026-05-18T08:31:30-04:00'));
@@ -5426,7 +5433,7 @@ async function keyboardFocusRing(page: Page, locator: Locator): Promise<string> 
 }
 
 step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida a la vista en oscuro', () =>
-  withSession({ mobile: true, url: '/?route=401' }, async ({ page }) => {
+  withSession({ mobile: true, url: '/?route=401&tab=recorrido' }, async ({ page }) => {
     // Un teléfono no tiene hover: las clases hover: no aplican (future.hoverOnlyWhenSupported).
     if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
       fail('The touch context reports a hover-capable fine pointer.');
@@ -5441,7 +5448,7 @@ step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida 
     await page.getByRole('tab', { name: UI.tabSchedule }).tap();
     await visible(page.getByRole('group', { name: UI.weekday }), 'day selector in Horarios');
     short.push(...(await shortControls(page)));
-    await page.getByRole('tab', { name: UI.tabInfo }).tap();
+    await page.getByRole('tab', { name: UI.tabRoute }).tap();
 
     // Tocar un sentido y volver a "Ambos": el sentido tocado no queda marcado
     // (el dedo sobre él deja el :hover, como en un teléfono).
@@ -5458,14 +5465,14 @@ step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida 
     const lightSelected = await computed(both);
     if (lightSelected.background !== 'rgb(255, 255, 255)') fail(`Light chosen segment is ${lightSelected.background}, not white.`);
     // El anillo de foco se ve sobre la elegida: la sombra de la pestaña activa no lo tapa.
-    const activeTab = page.getByRole('tab', { name: UI.tabInfo });
+    const activeTab = page.getByRole('tab', { name: UI.tabRoute });
     for (const theme of ['light', 'dark'] as const) {
       if (theme === 'dark') {
         await page.emulateMedia({ colorScheme: 'dark' });
         await page.reload({ waitUntil: 'load' });
         await visible(both, '401 direction group in dark');
       }
-      for (const [name, control] of [['active tab "Info"', activeTab], ['chosen segment "Ambos"', both]] as const) {
+      for (const [name, control] of [['active tab "Recorrido"', activeTab], ['chosen segment "Ambos"', both]] as const) {
         const wrong = await keyboardFocusRing(page, control);
         if (wrong) fail(`Keyboard focus ring missing on the ${name} in ${theme}: ${wrong}`);
       }
@@ -5520,7 +5527,7 @@ const scrollEdge = (page: Page) =>
   });
 
 step('H1 hoja móvil: el sentido en una fila de 44 px, borde de la zona fija al desplazar y la atribución a la vista', () =>
-  withSession({ mobile: true, url: '/?route=30QE' }, async ({ page }) => {
+  withSession({ mobile: true, url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
     const sentido = page.getByRole('group', { name: UI.direction });
     await visible(sentido.getByRole('button', { name: /^30E / }), '30E direction');
     const boxes = await sentido.getByRole('button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
@@ -5528,6 +5535,10 @@ step('H1 hoja móvil: el sentido en una fila de 44 px, borde de la zona fija al 
     if (new Set(boxes.map((b) => Math.round(b.top))).size !== 1) fail(`Direction buttons are not in one row: tops ${boxes.map((b) => b.top).join(', ')}.`);
     const short = boxes.filter((b) => b.height < 44);
     if (short.length > 0) fail(`Direction buttons under 44 px: ${boxes.map((b) => b.height).join(', ')}.`);
+    // En Info los dos sentidos son filas que se tocan, sin el selector encima.
+    await page.getByRole('tab', { name: UI.tabInfo }).click();
+    await gone(sentido, 'the direction picker in Info');
+    await visible(surface(page).getByRole('button', { name: /^30E / }), '30E row in Info');
 
     // Sin desplazar: sin borde y, con contenido debajo, el degradado de abajo (data-at-end="false").
     await page.waitForFunction(() => document.querySelector('[data-surface] [data-scroll-edge]')?.getAttribute('data-scrolled') === 'false');
@@ -5621,7 +5632,7 @@ step('H2 Capas en el teléfono: sin manija que no se arrastra y sobre la atribuc
 
 step('H3 teléfono plegado de 280 px: la atribución entera, aunque ocupe dos líneas, y la hoja y Capas sobre ella', () =>
   withSession({ mobile: true, viewport: { width: 280, height: 653 }, url: '/?route=30QE' }, async ({ page }) => {
-    await visible(page.getByRole('group', { name: UI.direction }), 'route sheet at 280 px');
+    await visible(page.getByRole('tab', { name: UI.tabInfo }), 'route sheet at 280 px');
     const box = await page.locator('.leaflet-control-attribution').evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, height: r.height, overflow: el.scrollWidth - el.clientWidth };
@@ -6224,7 +6235,7 @@ step('U7 táctil: todo lo que se toca mide 44 × 44 px o más en el teléfono (b
   if (found.length > 0) fail(`Touch targets under 44 px on the phone:\n${found.join('\n')}`);
 });
 
-step('U8 ficha única: hasta tres acciones iguales en una fila, wiki y OSM junto a la ×, «Sobre estos datos» al pie y cabecera que se encoge al bajar', () =>
+step('U8 ficha única: hasta tres acciones iguales en una fila (la línea, dos junto al título), wiki y OSM junto a la ×, «Sobre estos datos» al pie y cabecera que se encoge al bajar', () =>
   withSession({ mobile: true, url: '/' }, async ({ page }) => {
     for (const [what, path, count, about] of [
       ['paradero', '/?stop=gtfs-stop-37477', 3, false],
@@ -6256,7 +6267,9 @@ step('U8 ficha única: hasta tres acciones iguales en una fila, wiki y OSM junto
       if (row.length !== count) fail(`${what}: expected ${count} actions, got ${row.length} (${row.map((b) => b.name).join(', ')}).`);
       if (row.length > 3) fail(`${what}: more than three actions.`);
       if (new Set(row.map((b) => b.top)).size > 1) fail(`${what}: the actions wrap to a second row.`);
-      if (new Set(row.map((b) => `${b.width}x${b.height}`)).size > 1) fail(`${what}: the actions are not the same size (${row.map((b) => `${b.width}x${b.height}`).join(', ')}).`);
+      // Las de una línea van junto al título: «Agregar» con su texto y «Centrar» con su ícono, del mismo alto.
+      const sizes = row.map((b) => (what === 'línea' ? `${b.height}` : `${b.width}x${b.height}`));
+      if (new Set(sizes).size > 1) fail(`${what}: the actions are not the same size (${row.map((b) => `${b.width}x${b.height}`).join(', ')}).`);
       const cut = row.filter((b) => b.cut).map((b) => b.name);
       if (cut.length > 0) fail(`${what}: cut action labels at 390 px: ${cut.join(', ')}.`);
       // Lo que no es una acción del viaje (wiki, OSM, reportar) va junto a la «×», nunca en la fila.
@@ -6270,10 +6283,10 @@ step('U8 ficha única: hasta tres acciones iguales en una fila, wiki y OSM junto
     }
 
     // Al bajar por la ficha la cabecera deja el eyebrow y el título; arriba del todo vuelven la descripción y las acciones.
-    await goto(page, '/?route=201');
+    await goto(page, '/?stop=gtfs-stop-37477');
     const sheet = surface(page).first();
     const collapsible = sheet.locator('[data-sheet-collapsible]');
-    await visible(collapsible, 'route sheet header');
+    await visible(collapsible, 'stop sheet header');
     const scrollTo = (top: number) =>
       sheet.evaluate((el, y) => {
         const viewport = [...el.querySelectorAll<HTMLElement>('[data-radix-scroll-area-viewport]')]
@@ -6291,7 +6304,7 @@ step('U8 ficha única: hasta tres acciones iguales en una fila, wiki y OSM junto
       .locator('[data-sheet-collapsible][data-compact="false"]')
       .waitFor({ timeout: 5_000 })
       .catch(() => fail('The sheet header did not open again back at the top.'));
-    await visible(sheet.getByRole('button', { name: UI.addToMap, exact: true }), '«Agregar al mapa» back at the top');
+    await visible(sheet.locator('[data-sheet-actions]'), 'the actions back at the top');
   }).then(() =>
     // A 320 px cada botón mide lo que su texto: los tres del paradero y del lugar caben enteros en una fila.
     withSession({ mobile: true, viewport: { width: 320, height: 568 }, url: '/' }, async ({ page }) => {
@@ -6403,6 +6416,71 @@ async function noClippedText(scope: Locator, label: string): Promise<void> {
   if (cut.length > 0) fail(`${label}: texts cut with «…» → ${cut.slice(0, 6).join(' | ')}`);
 }
 
+step('U13 el dato primero: con la hoja a media altura en el teléfono, al menos cuatro décimas son contenido', () =>
+  withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    const short: string[] = [];
+    for (const [what, path] of [
+      ['línea', '/?route=30QE'],
+      ['línea con su corredor', '/?route=201'],
+      ['paradero', '/?stop=gtfs-stop-37477'],
+      ['estación', '/?stop=bt-concepcion'],
+      ['lugar', '/?poi=osm-way-264669448'],
+      ['terminal', '/?terminal=osm-way-135488014'],
+      ['corredor', '/?corredor=concepcion-florida'],
+      ['bus rural', `/?rural=${RURAL.code}`],
+      ['proyecto', `/?proyecto=${FUTURE_PROJECT.id}`],
+    ] as const) {
+      await goto(page, path);
+      await visible(surface(page).first().locator('[data-sheet-actions]'), `${what}: sheet`);
+      await wait(450);
+      const sizes = await surface(page).first().evaluate((el) => {
+        const sheet = el.getBoundingClientRect();
+        const bottom = Math.min(sheet.bottom, innerHeight);
+        const area = [...el.querySelectorAll<HTMLElement>('[data-radix-scroll-area-viewport]')].filter((v) => v.checkVisibility())[0]?.getBoundingClientRect();
+        return { snap: el.getAttribute('data-snap'), sheet: bottom - sheet.top, content: area ? Math.min(area.bottom, bottom) - area.top : 0 };
+      });
+      if (sizes.snap !== 'half') fail(`${what}: the sheet opens at ${sizes.snap}, not at half height.`);
+      const share = sizes.content / sizes.sheet;
+      if (share < 0.4) short.push(`${what} ${Math.round(share * 100)} %`);
+    }
+    if (short.length > 0) fail(`Sheets that open at half height with less than 40 % of content: ${short.join(', ')}.`);
+  }),
+);
+
+step('U14 cabeceras: la línea abierta muestra sus dos puntas con nombre, enteras y sin tapar los botones; con un paradero de muchas líneas, ninguna', async () => {
+  for (const mobile of [true, false]) {
+    await withSession({ mobile, url: '/' }, async ({ page }) => {
+      for (const [path, names] of [
+        ['/?route=201', ['Santa Juana', 'Concepción']],
+        ['/?route=30QE&dir=1&tab=recorrido', ['Higueras', 'Penco Chico']],
+        ['/?route=L1', ['Hualqui', 'Mercado Talcahuano']],
+      ] as const) {
+        await goto(page, path);
+        for (const name of names) await visible(page.locator(`[data-line-end="${name}"] .line-end-name`), `${path}: end «${name}»`);
+        await wait(900);
+        const found = await page.locator('[data-line-end]').count();
+        if (found !== names.length) fail(`${path}: ${found} ends on the map, expected ${names.length}.`);
+        const covered = await page.evaluate(() => {
+          const box = (el: Element) => el.getBoundingClientRect();
+          const labels = [...document.querySelectorAll('.line-end-name')];
+          const over = [...document.querySelectorAll('[data-surface], [data-map-rail], [data-map-overlay="top-left"]')].map(box);
+          const cross = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          return labels.flatMap((label, i) => {
+            const at = box(label);
+            const out = at.left < 0 || at.right > innerWidth;
+            return out || over.some((o) => cross(at, o)) || labels.slice(i + 1).some((other) => cross(at, box(other))) ? [label.textContent] : [];
+          });
+        });
+        if (covered.length > 0) fail(`${path} (${mobile ? 'phone' : 'desktop'}): the name of an end is covered or cut: ${covered.join(', ')}.`);
+      }
+      await goto(page, '/?stop=gtfs-stop-37477');
+      await visible(surface(page).first(), 'stop sheet');
+      await wait(600);
+      if ((await page.locator('[data-line-end]').count()) > 0) fail('A stop with many lines names the ends of its lines.');
+    });
+  }
+});
+
 step('U10 teléfono de 320 px y tableta: nada cortado con «…», insignias sin nombre en el teléfono chico y la barra plegada en tableta con una ficha abierta', async () => {
   // iPhone SE (1.ª generación) y los Android más angostos: 320 px.
   const small = { mobile: true, viewport: { width: 320, height: 568 } } as const;
@@ -6474,7 +6552,7 @@ step('U10 teléfono de 320 px y tableta: nada cortado con «…», insignias sin
     };
     await until(true, 'The tablet starts with the sidebar folded.');
     await sidebar.locator('li > button').filter({ hasText: 'Santa Juana' }).first().click();
-    await surfaceWith(page, /Concepción ↔ Santa Juana/, 'route sheet on the tablet');
+    await surfaceWith(page, /Concepción\s↔ Santa Juana/, 'route sheet on the tablet');
     await until(false, 'The sidebar stays open next to the sheet on the tablet.');
     const actions = await surface(page).locator('[data-sheet-actions] > *').evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
     if (actions > 1) fail('The sheet actions break into two rows on the tablet.');
@@ -6584,7 +6662,8 @@ const passed: string[] = [];
 try {
   await server.ready();
   browser = await launchBrowser();
-  for (const [name, run] of steps) {
+  for (const [index, [name, run]] of steps.entries()) {
+    if (index % SHARDS !== SHARD - 1) continue;
     if (ONLY.length > 0 && !ONLY.some((prefix) => name.startsWith(prefix))) continue;
     const started = Date.now();
     try {

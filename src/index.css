@@ -651,6 +651,55 @@
   color: var(--route-fg-dark);
 }
 
+/* Cabecera de la línea abierta (src/components/map/line-ends-layer.tsx): el
+   anillo y el nombre al lado que deja libre el trazado. Sin eventos: debajo
+   se sigue tocando el paradero. */
+.line-end-wrap,
+.line-end {
+  pointer-events: none;
+}
+.line-end-dot,
+.line-end-name {
+  position: absolute;
+}
+.line-end-dot {
+  width: 16px;
+  height: 16px;
+  margin: -8px;
+  border: 4px solid var(--line);
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 0 2px hsl(var(--background));
+}
+.line-end-name {
+  padding: 3px 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.line-end[data-side='right'] .line-end-name {
+  left: 14px;
+  transform: translateY(-50%);
+}
+.line-end[data-side='left'] .line-end-name {
+  right: 14px;
+  transform: translateY(-50%);
+}
+.line-end[data-side='top'] .line-end-name {
+  bottom: 14px;
+  transform: translateX(-50%);
+}
+.line-end[data-side='bottom'] .line-end-name {
+  top: 14px;
+  transform: translateX(-50%);
+}
+
 /* Micros: se dibujan en un canvas propio (src/components/map/vehicle-canvas-layer.ts),
    sin eventos de puntero; el clic y el tooltip los resuelve map-interaction.ts. */
 .vehicle-canvas {

@@ -31,6 +31,7 @@ import {
   groupByCorridor,
   groupByLine,
   groupDetail,
+  keepArrow,
   isInterurban,
   lineLiveryName,
   rankRoutes,
@@ -83,8 +84,8 @@ const routeCount = (catalog: Catalog) =>
 
 const recorridos = (n: number) => `${n} ${n === 1 ? 'recorrido' : 'recorridos'}`;
 
-/** "Centinela ↔ / Los Bloques" y no "Centinela ↔ Los / Bloques": la flecha va pegada al primer destino. */
-const shortName = (route: Route) => routeShortName(route).replace(' ↔ ', ' ↔ ');
+/** "Centinela ↔ / Los Bloques": la flecha va pegada al primer destino. */
+const shortName = (route: Route) => keepArrow(routeShortName(route));
 
 // En el teléfono el texto queda dentro de un objetivo táctil de 40 px.
 const TEXT_BUTTON =
@@ -655,7 +656,7 @@ interface LineGroupItemProps {
 function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded, onSetVisible, children }: LineGroupItemProps) {
   const total = group.routes.length;
   const state: CheckboxState = visibleCount === 0 ? false : visibleCount === total ? true : 'mixed';
-  const detail = groupDetail(group);
+  const detail = keepArrow(groupDetail(group));
   const symbols = useLineSymbols(group.routes);
   return (
     <li className={ROW_ITEM}>

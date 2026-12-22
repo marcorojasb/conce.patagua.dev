@@ -5,14 +5,14 @@
 // la red están en sistema-grafico.tsx. Sin datos GTFS.
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Clock, Info, Navigation2, Radio, Ticket } from 'lucide-react';
+import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Clock, Info, Navigation2, Plus, Radio, Ticket } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { SymbolStack } from '@/components/symbol-stack';
 import { JourneyBar, JourneyBarLegend } from '@/components/journey-bar';
 import { ServiceDayAxis, ServiceDayStrip } from '@/components/route-detail/service-day-strip';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
-import { SheetActions } from '@/components/sheet-actions';
+import { CenterOnMapButton, SheetActions, TitleActions } from '@/components/sheet-actions';
 import { Button } from '@/components/ui/button';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { CompareBars } from '@/components/ui/compare-bars';
@@ -58,6 +58,7 @@ import {
   type SeverityLevel,
 } from '@/lib/map-theme';
 import { blendOver, COLOR_VISION_LABEL, COLOR_VISIONS, colorDistance, minStepDistance, simulateColorVision } from '@/lib/color-vision';
+import { keepArrow } from '@/lib/route-labels';
 import { SPEED_BREAKS, SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds';
 import { categorize } from '@/hooks/use-air-quality';
 import type { PoiCategory, Theme } from '@/types/transport';
@@ -906,6 +907,18 @@ export default function SistemaGraficoInterfaz() {
                 </Button>
               </SheetActions>
             </div>
+            <div className="flex w-[21rem] max-w-full items-center gap-3">
+              <span className="min-w-0 flex-1 text-balance text-titulo font-semibold leading-tight tracking-tight">
+                {keepArrow('Las Higueras ↔ Quiñenco')}
+              </span>
+              <TitleActions>
+                <Button type="button" size="sm" variant="outline" className="px-2.5">
+                  <Plus className="size-3.5 shrink-0" />
+                  Agregar
+                </Button>
+                <CenterOnMapButton iconOnly onClick={() => {}} />
+              </TitleActions>
+            </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm">
                 <Navigation2 className="size-3.5 shrink-0 fill-current" />
@@ -1167,12 +1180,13 @@ export default function SistemaGraficoInterfaz() {
           <li>
             Acciones: lo que se hace con el mapa o el viaje («Seguir», «Desde aquí», «Hasta aquí», «Agregar al mapa»,
             «Centrar»), hasta tres botones con borde, iguales y en una sola fila; uno solo ocupa la mitad. Bajo 390 px
-            cada uno mide lo que su texto y, bajo 300, van sin ícono: nunca se parten en dos filas ni se cortan.
+            cada uno mide lo que su texto y, bajo 300, van sin ícono: nunca se parten en dos filas ni se cortan. En una
+            ficha con pestañas (la de una línea) son dos y van al lado del título: «Agregar» y el ícono de centrar.
           </li>
           <li>
             Junto a la «×», lo que no es una acción del viaje, en íconos: la estrella de favoritos (en la ficha de una
-            línea y en la de un paradero; llena cuando está guardada), Compartir, el wiki, OpenStreetMap y, en una
-            línea, reportar.
+            línea y en la de un paradero; llena cuando está guardada), Compartir, el wiki y OpenStreetMap. Reportar un
+            problema va al pie, como enlace.
             <ul className="mt-1 ml-4 list-disc space-y-0.5">
               <li>Miden lo mismo que la «×»: 40 px en el teléfono, 36 en el computador y 44 con el dedo.</li>
               <li>Van uno junto al otro, centrados en la primera línea de la cabecera: el eyebrow, la insignia o «Volver».</li>
@@ -1190,6 +1204,12 @@ export default function SistemaGraficoInterfaz() {
             explicación técnica va ahí, nunca arriba.
           </li>
         </ol>
+        <p>
+          El dato primero: en el teléfono, con la hoja a media altura, al menos cuatro décimas de la hoja son contenido. La
+          manija va sobre el borde y no en un renglón propio, y un control que repite lo que ya está más abajo sobra: en
+          Info los sentidos de una línea son filas que se tocan, así que el selector de sentido va solo en Recorrido y
+          Horarios.
+        </p>
         <p>
           En el teléfono, al bajar por la ficha la cabecera se encoge al sobretítulo y el título; la descripción y las
           acciones vuelven al subir hasta arriba. Así el contenido gana el alto que ocupaban.

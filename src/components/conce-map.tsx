@@ -48,6 +48,7 @@ import { matchesMedia, REDUCED_MOTION_QUERY } from '@/lib/breakpoints';
 import { AnomalyLayer } from '@/components/map/anomaly-layer';
 import { DetourLayer } from '@/components/map/detour-layer';
 import { JourneyLayer } from '@/components/map/journey-layer';
+import { LineEndsLayer } from '@/components/map/line-ends-layer';
 import { setMapViewport } from '@/lib/map-viewport';
 import { selectionKey } from '@/lib/view-state';
 import type { Approach } from '@/lib/nearby-approach';
@@ -463,6 +464,7 @@ function MapContent(props: ConceMapProps) {
       <AnomalyLayer view={tacoMapView} theme={theme} />
       <DetourLayer view={detourView} theme={theme} />
       <JourneyLayer journey={planner.journey} walkPaths={planner.walkPaths} a={planner.a} b={planner.b} theme={theme} />
+      <LineEndsLayer focus={focus} theme={theme} surfaceOpen={surfaceOpen} />
       <MapMarkers selection={selection} layers={layers} airQuality={airQuality} planner={plannerPoints} actions={actions} />
       {nearby && <NearbyStopPins nearby={nearby} actions={actions} />}
       <Vehicles
