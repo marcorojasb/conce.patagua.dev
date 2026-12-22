@@ -396,6 +396,7 @@ export function FloatingInfoPanel({
               )}
               {eyebrow && (
                 <div
+                  data-sheet-eyebrow
                   className={cn(
                     'mb-1 flex min-w-0 items-center gap-1.5 text-detalle leading-4 text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
                     peekHidden,
