@@ -74,7 +74,7 @@ export function ServiceNoticesSheet({
     >
       <OutageNotice anomalies={anomalies} className="mb-3" />
       {rows > 0 && (
-        <div className="divide-y border-y" data-service-notices>
+        <div className="divide-y border-b [&>:first-child]:pt-0" data-service-notices>
           {notices.map((notice) => (
             <details key={notice.id} className="group py-2" open={single} data-service-notice={notice.id}>
               <NoticeSummary icon={<NoticeKindIcon kind={GPS_ID} />} title={notice.title} lead={`${noticeWhenLabel(notice, now)}.`} detail={notice.summary} />
@@ -88,6 +88,7 @@ export function ServiceNoticesSheet({
                 title={cortesTitle(cortes.length)}
                 lead={cortesLead(cortes)}
                 causes={cortes.length === 1 ? <OfficialChip notice={cortes[0].notice} now={now} /> : undefined}
+                causesInDetails
               />
               <CortesDetails cortes={cortes} now={now} onSelectRoute={onSelectRoute} />
             </details>
@@ -100,6 +101,7 @@ export function ServiceNoticesSheet({
                 lead={summary.lead}
                 detail={summary.detail}
                 causes={summary.causes.length > 0 ? <GpsSummaryCauses causes={summary.causes} now={now} /> : undefined}
+                causesInDetails={summary.causes[0]?.section != null}
               />
               <GpsDetourDetails sections={gps} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
             </details>

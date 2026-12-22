@@ -285,7 +285,8 @@ function TrackedLiveArrivals({
               {unlisted > 0 && (
                 <span data-unlisted-count={unlisted}>
                   <StatusChip tone="muted" icon={<BellOff aria-hidden />} title="La app no las anuncia; su GPS las ve venir.">
-                    {unlisted} sin anunciar
+                    {unlisted}
+                    <span className="max-[359px]:sr-only"> sin anunciar</span>
                     <span className="sr-only"> en la app</span>
                   </StatusChip>
                 </span>

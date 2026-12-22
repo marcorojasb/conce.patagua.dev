@@ -738,6 +738,7 @@ export function NoticeSummary({
   lead,
   detail,
   causes,
+  causesInDetails = false,
 }: {
   /** Qué aviso es, de un vistazo: el pictograma del desvío, del taco o de la línea que no pasa, o el ícono del corte. */
   icon: ReactNode;
@@ -745,6 +746,8 @@ export function NoticeSummary({
   lead: string;
   detail?: string | null;
   causes?: ReactNode;
+  /** Las etiquetas son las mismas que lleva cada lugar del detalle (no cuántos hay de cada causa): abierto, se dicen solo ahí. */
+  causesInDetails?: boolean;
 }) {
   return (
     <DisclosureSummary className="min-h-10 py-1 [&>svg]:mt-1">
@@ -757,7 +760,7 @@ export function NoticeSummary({
         </span>
         <span className="mt-0.5 block font-medium">{lead}</span>
         {detail && <span className="block text-muted-foreground">{detail}</span>}
-        {causes && <span className="mt-1 block">{causes}</span>}
+        {causes && <span className={cn('mt-1 block', causesInDetails && 'group-open:hidden')}>{causes}</span>}
       </span>
     </DisclosureSummary>
   );
