@@ -41,19 +41,19 @@ function compactBar(view: GpsModeView, selectedRouteId: string | null = null) {
       selectedRouteId={selectedRouteId}
     />,
   );
-  const bar = container.querySelector('[data-micros-control]') as HTMLElement;
-  const text = bar.textContent ?? '';
+  const bar = container.querySelector<HTMLElement>('[data-micros-control]');
+  const text = bar?.textContent ?? '';
   return {
+    bar,
     text,
     times: (phrase: string) => text.split(phrase).length - 1,
-    row: bar.querySelector<HTMLElement>('[data-state="compact"]'),
+    row: bar?.querySelector<HTMLElement>('[data-state="compact"]') ?? null,
   };
 }
 
 describe('la barra «Ahora en el mapa» con una ficha abierta en el teléfono', () => {
   it('sin líneas en el mapa no hay qué contar: la barra no va', () => {
-    const bar = compactBar(gps([]));
-    expect(bar.text).toBe('');
+    expect(compactBar(gps([])).bar).toBeNull();
   });
 
   it('sin GPS en la fuente: «Sin GPS ahora» una vez, también con la ficha de una línea', () => {
