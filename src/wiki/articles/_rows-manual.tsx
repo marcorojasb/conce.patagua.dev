@@ -199,7 +199,7 @@ export function RowsSection() {
           ],
           [
             '4. Abajo',
-            'A todo el ancho de la fila, a 12 px y en gris: el detalle (estimado sin GPS, en cabecera, distancia y patente, de dónde sale) y, bajo la hora, lo que la sigue («luego 8 y 15 min», «en 12 min») o las rayas de cada cuánto pasa. Cada dato entero: si no caben, baja el que sigue, nunca una cifra lejos de su unidad. Lo que vale para casi todas las filas («con GPS», «frecuencia programada») va una vez en el título de la sección; la excepción lo dice en su fila.',
+            'A todo el ancho, a 12 px y en gris: el detalle (en cabecera, distancia y patente, de dónde sale) y, bajo la hora, lo que la sigue («luego 8 y 15 min») o las rayas de cada cuánto pasa. Si no caben, baja un dato entero, nunca una cifra lejos de su unidad. Lo que vale para casi todas las filas («con GPS») va una vez en el título de la sección; la excepción, en su fila.',
           ],
           [
             '5. Tocarla',
