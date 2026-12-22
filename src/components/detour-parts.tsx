@@ -99,7 +99,7 @@ export const NOTICE_ICONS = { obra: Construction, evento: Flag, otro: Megaphone 
 /**
  * «Aviso oficial · Abdón Cifuentes · 09:00–16:00», con el ícono de lo que es
  * (obras, un evento u otro corte). Con `link`, es el enlace a su ficha en
- * Transporte Informa Biobío, que abre otra pestaña; sin él, solo la etiqueta
+ * Transporte Informa Biobío o a su post en X, que abre otra pestaña; sin él, solo la etiqueta
  * (dentro del resumen plegable, que es un botón, no va un enlace).
  */
 export function OfficialChip({
@@ -109,7 +109,7 @@ export function OfficialChip({
   className,
   ...data
 }: {
-  notice: Pick<OfficialNoticeItem, 'url' | 'kind' | 'streets' | 'comuna' | 'from' | 'to'>;
+  notice: Pick<OfficialNoticeItem, 'url' | 'kind' | 'streets' | 'comuna' | 'from' | 'to'> & Partial<Pick<OfficialNoticeItem, 'source' | 'estimatedEnd'>>;
   now: number;
   link?: boolean;
   className?: string;
@@ -133,6 +133,7 @@ export function OfficialChip({
       href={notice.url}
       target="_blank"
       rel="noopener noreferrer"
+      title={notice.source === 'x' ? 'Ver el post en X' : 'Ver el aviso en Transporte Informa'}
       className={cn('group block w-fit max-w-full rounded-md focus-ring', className)}
     >
       {chip}
