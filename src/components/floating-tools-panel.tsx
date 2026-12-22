@@ -45,11 +45,13 @@ export function FloatingToolsPanel({
     <FloatingInfoPanel
       chrome={chrome}
       title={meta.label}
-      eyebrow={
-        <>
-          <meta.Icon />
-          Herramienta
-        </>
+      titleIcon={<meta.Icon />}
+      headerTools={
+        tool === 'planner' && (planner.a || planner.b) ? (
+          <Button type="button" size="sm" variant="ghost" className="px-2 text-muted-foreground hover:text-foreground coarse:h-11" onClick={planner.onClear}>
+            Limpiar
+          </Button>
+        ) : undefined
       }
       closeLabel="Cerrar herramienta"
       // Las herramientas cortas no ocupan toda la altura en escritorio (con

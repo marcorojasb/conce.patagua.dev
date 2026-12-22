@@ -3643,7 +3643,7 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     if (!/(\d+ m a pie|\d+,\d km a pie|sin caminar) ?espera ~\d+ min ?micro \d+ min/.test(rowText)) fail(`Trip row lacks walk, wait and ride minutes: ${rowText}`);
     await visible(row.locator(DATA.plannerBar), 'time bar on a measured trip');
     // Una sola lista, con y sin cambios; por «Tiempo», de la más rápida a la más lenta (al abrir va la recomendada, N18).
-    await planner.getByRole('radiogroup', { name: 'Ordenar por' }).getByRole('radio', { name: 'Tiempo' }).click();
+    await planner.getByRole('combobox', { name: 'Ordenar por' }).selectOption({ label: 'Tiempo' });
     const totals = await planner.locator(DATA.plannerTotal).allInnerTexts();
     const firsts = totals.map((text) => Number(/^\d+/.exec(text)?.[0]));
     if (firsts.length < 2 || firsts.some((n, i) => !Number.isFinite(n) || (i > 0 && n < firsts[i - 1]))) {
@@ -3675,7 +3675,7 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
   }),
 );
 
-step('N16 planificador sin líneas en el mapa: busca en todas sin «Solo las del mapa»; con líneas, solo en esas', () =>
+step('N16 planificador sin líneas en el mapa: busca en todas sin «Mis líneas»; con líneas, solo en esas', () =>
   withSession({}, async ({ page }) => {
     // El visor abre sin líneas: buscar solo en las del mapa respondería siempre «Ninguno va».
     const trip = plannerTrip(ROUTE_30QE, 0, 3, -4);
@@ -3683,15 +3683,15 @@ step('N16 planificador sin líneas en el mapa: busca en todas sin «Solo las del
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     await visible(planner.locator(DATA.plannerTrip).first(), 'trips without lines on the map');
     await visible(planner.getByText(/\d+ opci(ón|ones) en todas las líneas/), 'pool is every line without lines on the map');
-    if ((await planner.getByRole('button', { name: 'Solo las del mapa' }).count()) > 0) {
-      fail('«Solo las del mapa» offered with no lines on the map.');
-    }
-    // Con líneas elegidas busca en esas, y «Buscar en todas» amplía.
+    const pool = planner.getByRole('combobox', { name: 'Buscar en' });
+    if ((await pool.count()) > 0) fail('«Mis líneas» offered with no lines on the map.');
+    // Con líneas elegidas busca en esas, y «Toda la red» amplía.
     await goto(page, trip.url);
     await visible(planner.getByText(/\d+ opci(ón|ones) en la única línea del mapa/), 'pool is the map line');
-    await planner.getByRole('button', { name: 'Buscar en todas' }).click();
-    await visible(planner.getByText(/\d+ opci(ón|ones) en todas las líneas/), 'pool is every line after «Buscar en todas»');
-    await visible(planner.getByRole('button', { name: 'Solo las del mapa' }), 'toggle back to the map lines');
+    await pool.selectOption({ label: 'Toda la red' });
+    await visible(planner.getByText(/\d+ opci(ón|ones) en todas las líneas/), 'pool is every line after «Toda la red»');
+    await pool.selectOption({ label: 'Mis líneas' });
+    await visible(planner.getByText(/\d+ opci(ón|ones) en la única línea del mapa/), 'back to the map lines');
   }),
 );
 
@@ -3737,10 +3737,10 @@ step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo
     const rows = planner.locator('[data-planner-journey]');
     await visible(rows.first(), 'options from Talcahuano to the UdeC');
     if ((await rows.count()) < 2) fail('Expected several options from Talcahuano to the UdeC.');
-    const order = planner.getByRole('radiogroup', { name: 'Ordenar por' });
-    const kind = planner.getByRole('radiogroup', { name: 'Pasaje de' });
-    await visible(order.getByRole('radio', { name: 'Mejor', checked: true }), 'the recommended order by default');
-    await visible(kind.getByRole('radio', { name: 'Adulto', checked: true }), 'adult fare by default');
+    const order = planner.getByRole('combobox', { name: 'Ordenar por' });
+    const kind = planner.getByRole('combobox', { name: 'Pasaje de' });
+    if ((await order.inputValue()) !== 'recomendada') fail(`The recommended order is not the default: ${await order.inputValue()}`);
+    if ((await kind.inputValue()) !== 'adult') fail(`The adult fare is not the default: ${await kind.inputValue()}`);
     // Con dos opciones medidas o más, la recomendada va primero; si no es la más rápida, dice por qué en esa fila.
     const recommended = planner.locator(`${DATA.plannerLabel}[data-planner-label="recomendada"]`);
     await visible(rows.first().locator(`${DATA.plannerLabel}[data-planner-label="recomendada"]`), '«Recomendada» on the first option');
@@ -3756,7 +3756,7 @@ step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo
     const labels = await planner.locator(DATA.plannerLabel).evaluateAll((els) => els.map((el) => el.getAttribute('data-planner-label')));
     if (new Set(labels).size !== labels.length) fail(`A label is on more than one option: ${labels.join(', ')}`);
     // Por «Tiempo», la recomendada queda donde le toca y la primera es la que llega antes.
-    await order.getByRole('radio', { name: 'Tiempo' }).click();
+    await order.selectOption({ label: 'Tiempo' });
     const totals = (await planner.locator(DATA.plannerTotal).allInnerTexts()).map((text) => Number(/^\d+/.exec(text)?.[0]));
     if (totals.some((n, i) => !Number.isFinite(n) || (i > 0 && n < totals[i - 1]))) fail(`Options are not sorted by time: ${totals.join(' | ')}`);
     if ((await recommended.count()) !== 1) fail('«Recomendada» is lost when sorting by time.');
@@ -3767,7 +3767,7 @@ step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo
         const m = /(\d+) m a pie/.exec(text);
         return m ? Number(m[1]) : /sin caminar/.test(text) ? 0 : NaN;
       });
-    await order.getByRole('radio', { name: 'A pie' }).click();
+    await order.selectOption({ label: 'A pie' });
     const walked = await meters();
     if (walked.some((n, i) => !Number.isFinite(n) || (i > 0 && n < walked[i - 1] - 100))) fail(`Options are not sorted by walking: ${walked.join(' | ')}`);
     const fares = async () =>
@@ -3777,13 +3777,13 @@ step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo
           return text ? Number(text.replace(/\D/g, '')) : null;
         }),
       );
-    await order.getByRole('radio', { name: 'Precio' }).click();
+    await order.selectOption({ label: 'Precio' });
     const adult = await fares();
     const known = adult.filter((n): n is number => n != null);
     if (known.length === 0 || known.some((n, i) => i > 0 && n < known[i - 1]) || adult.indexOf(null) >= 0 && adult.slice(adult.indexOf(null)).some((n) => n != null)) {
       fail(`Options are not sorted by fare: ${adult.join(' | ')}`);
     }
-    await kind.getByRole('radio', { name: 'Estudiante (TNE)' }).click();
+    await kind.selectOption({ label: 'Estudiante (TNE)' });
     const student = await fares();
     if (!student.some((n) => n === 190)) fail(`No urban option shows the TNE fare: ${student.join(' | ')}`);
     // La caminata por calles se pide a routing.openstreetmap.de solo al apretar su botón: aquí responde una calle de mentira.
@@ -3846,7 +3846,7 @@ step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo
     if (!/estudiante con TNE|\$190/.test(passFare)) fail(`The fare is not the student one: ${passFare}`);
     await rows.first().locator('button').first().click();
     await drawn.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => fail('The option stays on the map after its pass closes.'));
-    await order.getByRole('radio', { name: 'Cambios' }).click();
+    await order.selectOption({ label: 'Cambios' });
     const firstIsDirect = (await rows.first().getAttribute('data-planner-match')) != null;
     if ((await planner.locator(DATA.plannerTrip).count()) > 0 && !firstIsDirect) fail('Sorted by changes, a direct option is not first.');
   }),
@@ -3904,11 +3904,11 @@ step('N20 planificador: salir ahora, salir a las o llegar a las, con día y hora
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     const rows = planner.locator('[data-planner-journey]');
     await visible(rows.first(), 'options from Talcahuano to the UdeC');
-    const when = planner.getByRole('radiogroup', { name: 'Cuándo' });
-    await visible(when.getByRole('radio', { name: 'Salir ahora', checked: true }), '«Ahora» by default');
+    const when = planner.getByRole('combobox', { name: 'Cuándo' });
+    if ((await when.inputValue()) !== 'now') fail(`«Ahora» is not the default: ${await when.inputValue()}`);
     if ((await planner.locator(DATA.plannerWhenDay).count()) > 0) fail('«Ahora» should not show a day or a time.');
     // Lunes 08:30 (el reloj avanza): «Llegar a las» propone en una hora, al paso de 5 min; se pide 09:00.
-    await when.getByRole('radio', { name: 'Llegar a las' }).click();
+    await when.selectOption({ label: 'Llegar a las' });
     const time = planner.locator(DATA.plannerWhenTime);
     await visible(time, 'the time field');
     if (!/^09:(30|35)$/.test(await time.inputValue())) fail(`Expected about 09:30 as the proposed arrival, got ${await time.inputValue()}`);
@@ -3926,7 +3926,7 @@ step('N20 planificador: salir ahora, salir a las o llegar a las, con día y hora
     if (!last || Number(last[1]) * 60 + Number(last[2]) > 9 * 60) fail(`Arrives after 09:00 on a slow day: ${await arrive.innerText()}`);
     await visible(planner.locator('[data-planner-pass-leave]').first(), 'the pass says when to leave');
     // Mañana a las 02:00 no corre nada: lo dice y nombra las que irían directo.
-    await when.getByRole('radio', { name: 'Salir a las' }).click();
+    await when.selectOption({ label: 'Salir a las' });
     await planner.locator(DATA.plannerWhenDay).selectOption({ label: 'Mañana' });
     await time.fill('02:00');
     const none = planner.locator('[data-planner-none]');
@@ -3935,7 +3935,7 @@ step('N20 planificador: salir ahora, salir a las o llegar a las, con día y hora
       fail(`The direct lines that do not run at 02:00 are not shown: ${await none.innerText()}`);
     }
     // De vuelta a «Ahora»: sin día ni hora, y las filas sin reloj.
-    await when.getByRole('radio', { name: 'Salir ahora' }).click();
+    await when.selectOption({ label: 'Salir ahora' });
     await visible(rows.first(), 'options again');
     if (/sal a las|llegas \d/.test(await rows.first().innerText())) fail('«Ahora» rows should not show clock times.');
     const keys = [...new URL(page.url()).searchParams.keys()].sort().join(',');
@@ -3962,7 +3962,7 @@ step('N21 planificador en vivo: con «Ahora», la espera de las primeras es hast
       if (!/30Q\s*pasa en \d+ min/.test(await passLive.innerText())) fail(`Unexpected live wait: ${await passLive.innerText()}`);
       if ((await planner.locator('[data-planner-next]').count()) > 0) fail('With a live bus, the pass should not repeat the program’s next pass.');
       // Con otra hora no hay nada en vivo.
-      await planner.getByRole('radiogroup', { name: 'Cuándo' }).getByRole('radio', { name: 'Salir a las' }).click();
+      await planner.getByRole('combobox', { name: 'Cuándo' }).selectOption({ label: 'Salir a las' });
       await visible(rows.first().getByText(/llegas \d\d:\d\d/), 'rows with a clock');
       if ((await planner.locator(DATA.plannerLive).count()) > 0) fail('«Salir a las» should not use live arrivals.');
     },

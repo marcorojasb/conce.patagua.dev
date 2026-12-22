@@ -5,7 +5,7 @@
 // la red están en sistema-grafico.tsx. Sin datos GTFS.
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Info, Navigation2, Radio } from 'lucide-react';
+import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Clock, Info, Navigation2, Radio, Ticket } from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { SymbolStack } from '@/components/symbol-stack';
 import { JourneyBar, JourneyBarLegend } from '@/components/journey-bar';
@@ -30,6 +30,7 @@ import { LineRow } from '@/components/line-row';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SelectChip } from '@/components/ui/select-chip';
 import { StatTile } from '@/components/ui/stat-tile';
 import { StatusChip } from '@/components/ui/status-chip';
 import { StatusDot } from '@/components/ui/status-dot';
@@ -421,6 +422,38 @@ function SegmentedSample() {
         { value: 'all', label: 'Toda la red' },
       ]}
     />
+  );
+}
+
+/** Los filtros del planificador: uno como viene y otro cambiado. */
+function SelectChipSample() {
+  const [when, setWhen] = useState<'now' | 'arrive'>('now');
+  const [kind, setKind] = useState<'adult' | 'student'>('student');
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <SelectChip
+        label="Cuándo (muestra)"
+        icon={<Clock />}
+        value={when}
+        onChange={setWhen}
+        changed={when !== 'now'}
+        options={[
+          { value: 'now', label: 'Ahora', option: 'Salir ahora' },
+          { value: 'arrive', label: 'Llegar a las' },
+        ]}
+      />
+      <SelectChip
+        label="Pasaje de (muestra)"
+        icon={<Ticket />}
+        value={kind}
+        onChange={setKind}
+        changed={kind !== 'adult'}
+        options={[
+          { value: 'adult', label: 'Adulto' },
+          { value: 'student', label: 'Estudiante', option: 'Estudiante (TNE)' },
+        ]}
+      />
+    </div>
   );
 }
 
@@ -893,6 +926,13 @@ export default function SistemaGraficoInterfaz() {
             rule="Opciones que se excluyen en un riel gris; la elegida en el color de control, con sombra y negrita. Se maneja con las flechas."
           >
             <SegmentedSample />
+          </Specimen>
+
+          <Specimen
+            name="Botón de menú"
+            rule="Una elección que se cambia poco: muestra lo elegido y abre sus opciones en la lista del teléfono. Varios van en una fila. Con borde oscuro y fondo si no es lo de siempre. Si las opciones se comparan entre sí, va el selector."
+          >
+            <SelectChipSample />
           </Specimen>
 
           <Specimen
