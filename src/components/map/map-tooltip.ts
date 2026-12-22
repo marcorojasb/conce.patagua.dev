@@ -128,14 +128,15 @@ function stateFor(map: L.Map): TooltipState {
     },
     true,
   );
-  // Mientras el zoom se anima (250 ms tras un doble toque o una rueda), lo
-  // dibujado se ve escalado pero Leaflet lo busca donde estaba antes: un toque
-  // sobre la micro del globo no la encuentra y caía en el mapa, que lo cerraba
-  // (un tercer toque rápido). Lo que hay bajo el dedo no se sabe: se deja.
-  map.on('zoomanim', () => {
+  // Mientras dura un zoom (250 ms tras un doble toque o una rueda) todo se
+  // mueve y no se busca qué hay bajo el dedo: un toque sobre la micro del globo
+  // no la encontraba y caía en el mapa, que lo cerraba (un tercer toque
+  // rápido). Se deja.
+  map.on('zoomstart', () => {
     created.zooming = true;
   });
-  map.on('zoomend', () => {
+  // moveend: un vuelo que se corta con el dedo termina sin zoomend.
+  map.on('zoomend moveend', () => {
     created.zooming = false;
   });
   map.on('preclick', () => {

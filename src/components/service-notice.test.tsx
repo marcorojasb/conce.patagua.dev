@@ -87,6 +87,19 @@ describe('desvíos del GPS que se repiten otros días a la misma hora', () => {
     expect(fresh[0].querySelector('[data-gps-new]')?.textContent).toBe('Nuevo');
     expect(notes[0].closest('[data-gps-detour]')?.querySelector('[data-gps-new]')).toBeNull();
   });
+
+  it('con un solo tramo, el detalle lleva su etiqueta: el resumen abierto no la muestra', () => {
+    const active = sections().filter((s) => s.endedAt == null);
+    const only = (section: (typeof active)[number]) => {
+      cleanup();
+      render(<GpsDetourDetails sections={[section]} now={NOW} onSelectRoute={() => {}} onSelectStop={() => {}} />);
+      return document.querySelector('[data-gps-detour="active"]')!;
+    };
+    expect(only(active.find((s) => s.repeats.length > 0)!).querySelector('[data-gps-repeats]')?.textContent).toBe('Se repite · ayer');
+    // Uno nuevo dice ahí mismo que puede no haber aviso oficial, no en una línea aparte.
+    expect(only(active.find((s) => s.repeats.length === 0)!).querySelector('[data-gps-new]')?.textContent).toMatch(/aviso oficial/);
+    expect(document.querySelector('[data-service-notice-details] > p')).toBeNull();
+  });
 });
 
 describe('desvíos del GPS que a esta hora son lo de siempre', () => {

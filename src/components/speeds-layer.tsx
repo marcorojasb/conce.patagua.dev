@@ -23,6 +23,7 @@ import L from 'leaflet';
 import { GTFS_STOPS } from '@/data/gtfs-stops';
 import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { useCurrentTheme } from '@/hooks/use-theme';
+import { ZOOM_ARRIVE_EVENT, type ZoomArriveEvent } from '@/components/map/live-zoom';
 import { bindMapTooltip } from '@/components/map/map-tooltip';
 import {
   decodePolyline,
@@ -304,9 +305,9 @@ export function SpeedsLayer({ enabled, retryKey, loadStatus }: Props) {
       void refresh(false).finally(schedule);
     };
     // El corrimiento y el ancho dependen del zoom. Con zoom animado se dejan
-    // listos al empezar (zoomanim, sin dibujar): el canvas proyecta y redibuja
-    // todo al terminar, y así cada tramo se proyecta una sola vez. Un zoom sin
-    // animación, o uno que terminó en otro nivel, se corrige en zoomend.
+    // listos al llegar (ZOOM_ARRIVE_EVENT, sin dibujar): el canvas proyecta y
+    // redibuja todo enseguida, y así cada tramo se proyecta una sola vez. Un
+    // zoom sin animación, o uno que terminó en otro nivel, se corrige en zoomend.
     const placeAt = (zoom: number, quiet: boolean) => {
       if (zoom === placedZoom) return;
       placedZoom = zoom;
@@ -320,19 +321,30 @@ export function SpeedsLayer({ enabled, retryKey, loadStatus }: Props) {
         else line.setLatLngs(latlngs);
       }
     };
-    const onZoomAnim = (e: L.ZoomAnimEvent) => placeAt(e.zoom, true);
+    const onArrive = (e: L.LeafletEvent) => placeAt((e as ZoomArriveEvent).zoom, true);
     const onZoom = () => placeAt(map.getZoom(), false);
+    // En medio de un pellizco, al pasar de un nivel a otro: si no, el ancho y la
+    // separación de los sentidos eran los del nivel de antes hasta soltar.
+    const onZoomFrame = () => {
+      const zoom = map.getZoom();
+      if (placed.length === 0 || Math.floor(zoom) === Math.floor(placedZoom)) return;
+      placeAt(zoom, true);
+      // Avisa al canvas que lo proyectado cambió: en el próximo cuadro proyecta todo una vez.
+      placed[0][0].redraw();
+    };
 
     void refresh(true).finally(schedule);
     document.addEventListener('visibilitychange', onVisibility);
-    map.on('zoomanim', onZoomAnim);
+    map.on(ZOOM_ARRIVE_EVENT, onArrive);
+    map.on('zoom', onZoomFrame);
     map.on('zoomend', onZoom);
 
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
-      map.off('zoomanim', onZoomAnim);
+      map.off(ZOOM_ARRIVE_EVENT, onArrive);
+      map.off('zoom', onZoomFrame);
       map.off('zoomend', onZoom);
       group.off();
       placed = [];

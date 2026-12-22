@@ -50,6 +50,7 @@ import { WeekDays } from '@/components/ui/week-days';
 import { Kbd } from '@/components/ui/kbd';
 import { List } from '@/components/ui/list';
 import { ScaleRamp } from '@/components/ui/scale-ramp';
+import { ScrollRow } from '@/components/ui/scroll-row';
 import { LineBadges, type BadgeLine } from '@/components/line-badges';
 import { LineRow } from '@/components/line-row';
 import { Notice } from '@/components/ui/notice';
@@ -1014,11 +1015,25 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Puertas del mapa vacío"
-            rule="El visor abre sin líneas: en vez de decir que no hay nada, la barra del mapa ofrece por dónde partir, con ícono y una o dos palabras. En el teléfono, debajo, los favoritos a un toque. Con líneas en el mapa vuelve a contar micros, y con una ficha abierta y nada que contar no va."
+            rule="El visor abre sin líneas: en vez de decir que no hay nada, la barra del mapa ofrece por dónde partir, con ícono y una o dos palabras. En el teléfono, debajo, los favoritos en una sola fila y los avisos al final. Dos filas bajas como máximo: lo que mida de más se le quita al mapa. Con líneas en el mapa vuelve a contar micros, y con una ficha abierta y nada que contar no va."
             className="items-stretch"
           >
             <div className="surface-control w-full max-w-xs p-1">
               <StartPoints actions={START_SAMPLE} />
+            </div>
+          </Specimen>
+
+          <Specimen
+            name="Fila que se desliza"
+            rule="Cosas cortas que no caben a lo ancho y que en varios renglones taparían el mapa, como los favoritos en el teléfono. El borde por donde sigue se difumina; si cabe entera, nada. Nunca para lo que hay que ver completo, como una lista de paraderos."
+            className="items-stretch"
+          >
+            <div className="surface-control w-full max-w-xs">
+              <ScrollRow className="gap-2 px-2 py-1.5" role="group" aria-label="Líneas (muestra)" tabIndex={0}>
+                {BADGES_SAMPLE.slice(0, 10).map(({ code, color }) => (
+                  <RouteBadge key={code} code={code} color={color} />
+                ))}
+              </ScrollRow>
             </div>
           </Specimen>
 
@@ -1537,8 +1552,8 @@ export default function SistemaGraficoInterfaz() {
           <div>
             <h3 className="text-[13px] font-semibold">Sobre el mapa</h3>
             <ul>
-              <Swatch hex={mapTheme.live} label="Micro en vivo (anillo)" />
-              <Swatch hex={mapTheme.stale} label="Dato viejo (anillo cortado)" />
+              <Swatch hex={mapTheme.live} label="En vivo" />
+              <Swatch hex={mapTheme.stale} label="Dato viejo" />
               <Swatch hex={mapTheme.neutralStop} label="Paradero sin línea elegida" />
               <Swatch hex={mapTheme.cycleway} label="Ciclovías" />
               <Swatch hex={RECHARGE_COLOR} label="Recarga de la tarjeta" note="El verde del buscador de mibusapp.cl." />

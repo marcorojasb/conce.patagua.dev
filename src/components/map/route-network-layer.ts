@@ -8,7 +8,7 @@
 // Ahora la capa guarda lo dibujado y aplica solo la diferencia que calcula
 // planNetworkDiff: encender una línea agrega dos trazados y sus paradas;
 // elegir un recorrido solo cambia estilos. Las paradas se muestran según el
-// zoom sin pasar por React.
+// zoom sin pasar por React, también en medio de un pellizco.
 //
 // Colores: cada línea con su color de pantalla del tema (displayRouteColor) y
 // cada parada con el aro de la línea que se pinta encima de ella (paintRank:
@@ -76,6 +76,9 @@ interface StopEntry {
 // arrastre o zoom, y a este grosor no se nota la diferencia.
 const LINE_SHAPE: L.PolylineOptions = { lineCap: 'round', lineJoin: 'bevel', smoothFactor: 1.5 };
 
+/** Hasta tantas paradas cambian de tamaño en medio de un zoom (unas pocas líneas). */
+const LIVE_STOPS_MAX = 400;
+
 function directionOf(route: Route, directionId: DirectionId | null) {
   return directionId == null ? undefined : route.directions?.find((d) => d.directionId === directionId);
 }
@@ -106,6 +109,7 @@ export class RouteNetworkLayer {
     this.map = map;
     this.callbacks = callbacks;
     this.zoom = map.getZoom();
+    map.on('zoom', this.onZoomFrame);
     map.on('zoomend', this.onZoomEnd);
     map.on(PARADEROS_SHOWN_EVENT, this.onParaderosShown);
   }
@@ -130,11 +134,22 @@ export class RouteNetworkLayer {
 
   destroy(): void {
     this.reorderPending = false;
+    this.map.off('zoom', this.onZoomFrame);
     this.map.off('zoomend', this.onZoomEnd);
     this.map.off(PARADEROS_SHOWN_EVENT, this.onParaderosShown);
     for (const id of [...this.routes.keys()]) this.removeRoute(id);
     this.state = null;
   }
+
+  /**
+   * En medio de un zoom, al pasar de un nivel a otro: las paradas toman su
+   * tamaño ahí mismo, no al soltar. Con miles, recién al final: agregarlas
+   * cuesta más que un cuadro. Al alejarse, las que ya no van las salta el
+   * canvas (minZoom).
+   */
+  private readonly onZoomFrame = () => {
+    if (this.stops.size <= LIVE_STOPS_MAX && Math.floor(this.map.getZoom()) !== Math.floor(this.zoom)) this.onZoomEnd();
+  };
 
   private readonly onZoomEnd = () => {
     const zoom = this.map.getZoom();
@@ -313,6 +328,7 @@ export class RouteNetworkLayer {
       }
       const minZoom = entry.station ? STATION_STOPS_MIN_ZOOM : entry.focus ? FOCUS_STOPS_MIN_ZOOM : networkMinZoom;
       const show = this.zoom >= minZoom;
+      entry.marker.options.minZoom = minZoom;
       if (show === entry.shown) continue;
       entry.shown = show;
       if (show) {

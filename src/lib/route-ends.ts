@@ -13,18 +13,12 @@ import type { LatLngTuple, Route } from '@/types/transport';
 export interface RouteEnd {
   name: string;
   at: LatLngTuple;
-  /** Hacia dónde sigue la línea desde aquí: el nombre se pone del otro lado. */
-  inward: LatLngTuple;
+  /** El trazado desde aquí hacia adentro: el nombre se pone donde no lo tapa. */
+  path: readonly LatLngTuple[];
 }
 
 /** Dos puntas a menos de esto son la misma cabecera. */
 const SAME_PLACE_M = 400;
-/** El trecho de línea que dice hacia dónde sigue desde la punta. */
-const INWARD_M = 1_500;
-
-function inwardFrom(path: readonly LatLngTuple[]): LatLngTuple {
-  return path.find((point) => distanceMeters(path[0], point) >= INWARD_M) ?? path[path.length - 1];
-}
 
 /** Los dos lugares de «Hualqui ↔ Mercado (Talcahuano)», el nombre de un servicio sin sentidos (Biotrén). */
 function placesOf(route: Pick<Route, 'code' | 'name' | 'directions'>): [string, string] | null {
@@ -48,7 +42,7 @@ export function routeEnds(route: Pick<Route, 'code' | 'name' | 'path' | 'directi
     : (placesOf(route) ?? []);
   const loop = distanceMeters(path[0], path[path.length - 1]) < SAME_PLACE_M;
   const ends: RouteEnd[] = [];
-  if (from && from !== to && !loop) ends.push({ name: from, at: path[0], inward: inwardFrom(path) });
-  if (to) ends.push({ name: to, at: path[path.length - 1], inward: inwardFrom([...path].reverse()) });
+  if (from && from !== to && !loop) ends.push({ name: from, at: path[0], path });
+  if (to) ends.push({ name: to, at: path[path.length - 1], path: [...path].reverse() });
   return ends;
 }

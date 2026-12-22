@@ -176,7 +176,7 @@ function buildSources(): Source[] {
           Con flota oficial conocida no se dibujan más micros que buses: <Line code="201" />, Tomé, <Line code="11" />,{' '}
           <Line code="63" /> y <Line code="80" />.
         </>,
-        'Las estimadas van redondas, con aro blanco; las que tienen GPS, cuadradas con anillo verde. Un sentido nunca lleva de las dos a la vez.',
+        'Las que tienen GPS van llenas y las estimadas, huecas. Un sentido nunca lleva de las dos a la vez.',
       ],
       license: ['derivado: Transapp, DTPR, EFE, kupos.cl y el GPS'],
     },

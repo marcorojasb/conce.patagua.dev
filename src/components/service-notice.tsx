@@ -544,9 +544,10 @@ export function NoticeKindIcon({ kind }: { kind: string }) {
  * ficha de avisos. Con uno solo dice su título; con más, cuántos son, y el
  * ícono de cada tipo dice cuáles. Antes
  * era un chip suelto bajo el control de micros; ahora es parte de la misma
- * tarjeta (unificación del 11-12-2026).
+ * tarjeta (unificación del 11-12-2026). `compact`: solo los íconos, al lado de
+ * los favoritos en el mapa vacío; el título queda de nombre del botón.
  */
-export function ServiceNoticeRow({ onOpen }: { onOpen: () => void }) {
+export function ServiceNoticeRow({ onOpen, compact = false }: { onOpen: () => void; compact?: boolean }) {
   const now = useClock(CLOCK_MS);
   const closed = useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
   const { notices, cortes, anomalies, ids } = useActiveNotices(now);
@@ -556,6 +557,27 @@ export function ServiceNoticeRow({ onOpen }: { onOpen: () => void }) {
   const groups = [...new Set(shown.map(noticeGroup))];
   // Los curados son desvíos: con los del GPS, un solo ícono.
   const kinds = [...new Set(groups.map((g) => (isAnomalyGroup(g) || g === OFFICIAL_ID ? g : GPS_ID)))];
+  const icons = (
+    <span aria-hidden className="flex shrink-0 items-center gap-1 text-stale [&_svg]:size-4">
+      {kinds.map((kind) => (
+        <NoticeKindIcon key={kind} kind={kind} />
+      ))}
+    </span>
+  );
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        data-service-notice-chip={groups.length}
+        aria-label={label}
+        title={label}
+        className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-br-lg border-l px-2.5 animate-fade-in transition-colors hover:bg-accent focus-ring md:min-h-9"
+      >
+        {icons}
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -563,11 +585,7 @@ export function ServiceNoticeRow({ onOpen }: { onOpen: () => void }) {
       data-service-notice-chip={groups.length}
       className="flex min-h-11 w-full items-center gap-1.5 rounded-b-lg border-t py-1 pl-2.5 pr-2 text-left text-cuerpo first:rounded-t-lg first:border-t-0 font-medium animate-fade-in transition-colors hover:bg-accent focus-ring md:min-h-9"
     >
-      <span aria-hidden className="flex shrink-0 items-center gap-1 text-stale [&_svg]:size-4">
-        {kinds.map((kind) => (
-          <NoticeKindIcon key={kind} kind={kind} />
-        ))}
-      </span>
+      {icons}
       <span className="min-w-0 flex-1">{label}</span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
     </button>
@@ -839,11 +857,11 @@ export function GpsDetourDetails({
 }) {
   const active = sections.filter((s) => s.endedAt == null);
   const fresh = active.some((s) => isNewGpsDetour(s) && !s.notice);
-  // Con uno solo, el resumen ya lleva sus etiquetas (gpsSummary); aquí, solo el aviso oficial, que ahí no es un enlace.
-  const tagged = active.length === 1;
+  // Con uno solo no hay lista: que un desvío nuevo puede no tener aviso oficial lo dice su etiqueta.
+  const alone = active.length === 1;
   return (
     <div className={DETAILS} data-service-notice-details>
-      {fresh && !tagged && <p className="text-muted-foreground">Un desvío nuevo puede no tener aviso oficial.</p>}
+      {fresh && !alone && <p className="text-muted-foreground">Un desvío nuevo puede no tener aviso oficial.</p>}
       {sections.map((section) => {
         const plural = new Set(section.lines.map((l) => l.code)).size > 1;
         const lines = <LineBadges className="mt-2" lines={gpsLines(section.lines)} onSelectRoute={onSelectRoute} max={SHEET_BADGES} expandable />;
@@ -881,7 +899,7 @@ export function GpsDetourDetails({
             </WithMapButton>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <FactLine facts={detourFacts(section.since, now, tenths)} />
-              {(!tagged || section.notice) && <GpsCauses section={tagged ? { ...section, repeats: [], habit: null, feria: null } : section} now={now} link brief />}
+              <GpsCauses section={section} now={now} link brief={!alone} />
             </div>
             {lines}
           </section>

@@ -13,7 +13,7 @@ import type { MapVehicle } from '@/types/ui-contracts';
 
 export interface VehicleOnStops {
   id: string;
-  /** Como la dibuja el mapa: con GPS, con GPS viejo (anillo ámbar) o estimada. */
+  /** Como la dibuja el mapa: con GPS, con GPS viejo (desteñida) o estimada. */
   symbol: 'gps' | 'gpsStale' | 'estimate';
   /** Paradero de la lista desde el que va (en la cabecera, el primero; en el terminal, el último). */
   stopIndex: number;

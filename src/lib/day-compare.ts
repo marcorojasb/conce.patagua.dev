@@ -163,7 +163,7 @@ export function dayCarouselTexts(cmp: DayComparison, title = dayTitle(cmp.a.day,
     kicker: `${dayLabel(cmp.a.day)} · ${hours}`,
     title,
     caption: `micros en la calle a las ${clock(peak.t)}`,
-    alt: `Mapa del Gran Concepción con las ${count(peak.micros)} micros con GPS que había en la calle a las ${clock(peak.t)} del ${aFull}, cada una como un cuadrado verde sobre su recorrido. Título: ${title}.`,
+    alt: `Mapa del Gran Concepción con las ${count(peak.micros)} micros con GPS que había en la calle a las ${clock(peak.t)} del ${aFull}, cada una como un punto verde sobre su recorrido. Título: ${title}.`,
   };
 
   const maps = {

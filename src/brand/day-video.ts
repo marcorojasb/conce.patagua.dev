@@ -7,11 +7,9 @@
 // (34 px) y sin cortar ningún texto. Abajo, la frase, la curva y la fuente
 // dejan libre el lado derecho, donde un reel pone sus botones.
 //
-// Cada micro va como en el mapa del visor a la ciudad entera: un cuadrado en
-// el verde del GPS con borde blanco (vehicleDotStyle de
-// src/components/map/map-paint.ts); un círculo del color de la línea sería
-// una micro estimada, y aquí todas son del GPS. Detrás, su rastro por la
-// calle.
+// Cada micro es un punto redondo en el verde del GPS con borde blanco: aquí
+// todas son del GPS y son cientos, y hacia dónde va lo dice su rastro por la
+// calle, no una punta como en el mapa del visor.
 //
 // Dónde va cada micro lo dice src/lib/day-tracks.ts y las frases,
 // src/lib/day-story.ts; lo dibuja scripts/rrss/video.ts, cuadro por cuadro,
@@ -52,9 +50,8 @@ const SANS = SHARE_SANS;
 
 /**
  * Colores del mapa del visor en tema claro (MAP_THEME.light de
- * src/lib/map-theme.ts y la micro con GPS de vehicleDotStyle; lo prueba
- * day-video.test.ts): la micro en el verde del punto en vivo, con borde
- * blanco, sobre la tierra del mapa base.
+ * src/lib/map-theme.ts; lo prueba day-video.test.ts): la micro en el verde del
+ * punto en vivo, con borde blanco, sobre la tierra del mapa base.
  */
 export const DAY_VIDEO_COLORS = {
   live: '#047857',
@@ -77,7 +74,7 @@ const PHRASE_LINES = 2;
 /** Alto de la curva del rato, entre la frase y la fuente. */
 const CHART_H = 64;
 /**
- * Lado del cuadrado de una micro y grosor de su borde, en px del lienzo, con
+ * Diámetro del punto de una micro y grosor de su borde, en px del lienzo, con
  * la ciudad entera a la vista; más cerca crece, como en el mapa del visor,
  * hasta `maxSide`.
  */
@@ -161,7 +158,7 @@ export interface DayVideoFrame {
   series: ReadonlyArray<{ t: number; micros: number }>;
   now: number;
   dots: ReadonlyArray<DayVideoDot>;
-  /** Lado del cuadrado de cada micro, en px (DAY_VIDEO_DOT, según qué tan cerca está la cámara). */
+  /** Diámetro del punto de cada micro, en px (DAY_VIDEO_DOT, según qué tan cerca está la cámara). */
   dotSide?: number;
   /** Los nombres de los lugares, encima de las micros (placeDayVideoLabels). */
   labels?: ReadonlyArray<DayVideoLabel>;
@@ -574,8 +571,8 @@ function paintChart(ctx: Ctx, frame: DayVideoFrame, box: DayVideoLayout['chart']
 
 /**
  * Las micros: primero sus rastros, a medio tono, y encima cada una como un
- * cuadrado de lado `side` con su borde blanco, en `color` (el verde del GPS,
- * si no se dice).
+ * punto de diámetro `side` con su borde blanco, en `color` (el verde del GPS, si
+ * no se dice).
  */
 export function paintDayDots(ctx: Ctx, dots: ReadonlyArray<DayVideoDot>, side: number, color: string = C.live): void {
   ctx.save();
@@ -593,7 +590,10 @@ export function paintDayDots(ctx: Ctx, dots: ReadonlyArray<DayVideoDot>, side: n
   ctx.globalAlpha = 1;
   const half = side / 2;
   ctx.beginPath();
-  for (const dot of dots) ctx.rect(dot.x - half, dot.y - half, side, side);
+  for (const dot of dots) {
+    ctx.moveTo(dot.x + half, dot.y);
+    ctx.arc(dot.x, dot.y, half, 0, Math.PI * 2);
+  }
   ctx.lineWidth = DAY_VIDEO_DOT.border * 2;
   ctx.strokeStyle = C.border;
   ctx.stroke();

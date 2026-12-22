@@ -1,21 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  MAX_SPRITES,
-  badgeSpriteKey,
   bearingBucket,
   cullVehicles,
   drawVehicleItems,
+  FAR_FULL_MAX,
+  fitsWhole,
   focusIndex,
-  FAR_BADGES_MAX,
   lodForZoom,
+  MAX_SPRITES,
   sortForDraw,
-  splitForLod,
-  tabSpriteKey,
   vehicleEmphasis,
+  vehicleSpriteKey,
   type DrawItem,
 } from '@/components/map/vehicle-draw';
-import { vehicleDiameterForZoom } from '@/components/map/map-paint';
-import { HIT_RADIUS_DOT_MOUSE_PX, HIT_RADIUS_MOUSE_PX, VehicleHitGrid } from '@/components/map/vehicle-hit-grid';
+import { HIT_RADIUS_MOUSE_PX, VehicleHitGrid } from '@/components/map/vehicle-hit-grid';
+import { MINI_DIAMETER, vehicleDiameterForZoom, vehicleSpriteHalf } from '@/components/map/vehicle-symbol';
 import type { MapVehicle } from '@/types/ui-contracts';
 
 function vehicle(over: Partial<MapVehicle> = {}): MapVehicle {
@@ -40,50 +39,50 @@ function item(id: string, emphasis: DrawItem['emphasis'], over: Partial<MapVehic
 }
 
 describe('lodForZoom', () => {
-  it('insignia con rumbo hasta 14 (lejos también, para no leerse como paradas) y letrero desde 15', () => {
-    expect(lodForZoom(10)).toBe('icon');
-    expect(lodForZoom(12, false, FAR_BADGES_MAX)).toBe('icon');
-    expect(lodForZoom(13)).toBe('icon');
-    expect(lodForZoom(14)).toBe('icon');
-    expect(lodForZoom(15)).toBe('pill');
-    expect(lodForZoom(18)).toBe('pill');
-  });
-
-  it('puntos lejos solo con muchas micros o con toda la red (también a 13)', () => {
-    expect(lodForZoom(12, false, FAR_BADGES_MAX + 1)).toBe('dot');
-    expect(lodForZoom(10, false, 2000)).toBe('dot');
-    expect(lodForZoom(13, false, 2000)).toBe('icon');
-    expect(lodForZoom(13, true)).toBe('dot');
-    expect(lodForZoom(14, true)).toBe('icon');
-    expect(lodForZoom(12, true)).toBe('dot');
+  it('de su tamaño, salvo lejos y con muchas micros o con toda la red (también a 13)', () => {
+    expect(lodForZoom(12, false, FAR_FULL_MAX)).toBe('full');
+    expect(lodForZoom(12, false, FAR_FULL_MAX + 1)).toBe('mini');
+    expect(lodForZoom(10, false, 2000)).toBe('mini');
+    expect(lodForZoom(13, false, 2000)).toBe('full');
+    expect(lodForZoom(13, true)).toBe('mini');
+    expect(lodForZoom(14, true)).toBe('full');
+    expect(lodForZoom(15)).toBe('full');
   });
 });
 
-describe('splitForLod', () => {
-  const items = [item('foco', 'focus'), item('normal', 'normal'), item('tenue', 'dimmed')];
+describe('fitsWhole: ninguna tapa el código de otra', () => {
+  const D = 28;
+  const row = (...xs: number[]) => xs.map((x, i) => ({ ...item(`m${i}`, 'normal'), x, y: 0 }));
+  const ids = (items: Iterable<DrawItem>) => [...items].map((i) => i.vehicle.id).sort();
 
-  it('con puntos (un recorrido largo se encuadra a zoom 11) las del foco van como forma, el resto como punto', () => {
-    const { dots, sprites } = splitForLod(items, lodForZoom(11, true));
-    expect(sprites.map((i) => i.vehicle.id)).toEqual(['foco']);
-    expect(dots.map((i) => i.vehicle.id)).toEqual(['normal', 'tenue']);
+  it('de las que se montan queda una de su tamaño y las que tienen lugar, todas', () => {
+    const items = row(0, 10, 200, 260);
+    const whole = fitsWhole(items, D, new Set());
+    expect(ids(whole)).toEqual(['m1', 'm2', 'm3']);
+    const kept = [...whole];
+    for (const a of kept) for (const b of kept) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(D * 0.9);
   });
 
-  it('con puntos, las con acceso universal también van como forma: el símbolo se ve a todo zoom', () => {
-    const access = [item('au', 'normal', { kind: 'gps', universalAccess: true }), item('au-tenue', 'dimmed', { kind: 'gps', universalAccess: true })];
-    const { dots, sprites } = splitForLod([...items, ...access], 'dot');
-    expect(sprites.map((i) => i.vehicle.id)).toEqual(['foco', 'au', 'au-tenue']);
-    expect(dots.map((i) => i.vehicle.id)).toEqual(['normal', 'tenue']);
+  it('sigue de su tamaño la que ya lo estaba: dos vecinas no se turnan', () => {
+    const items = row(0, 10);
+    expect(ids(fitsWhole(items, D, new Set(['m0'])))).toEqual(['m0']);
+    expect(ids(fitsWhole(items, D, new Set(['m1'])))).toEqual(['m1']);
   });
 
-  it('sin foco, todo punto lejos', () => {
-    const { dots, sprites } = splitForLod([items[1]], 'dot');
-    expect(sprites).toEqual([]);
-    expect(dots).toHaveLength(1);
+  it('la del recorrido abierto gana siempre a una atenuada, aunque esta ya estuviera', () => {
+    const items = sortForDraw([
+      { ...item('tenue', 'dimmed'), x: 0, y: 0 },
+      { ...item('foco', 'focus'), x: 8, y: 0 },
+    ]);
+    expect(ids(fitsWhole(items, D, new Set(['tenue'])))).toEqual(['foco']);
   });
 
-  it('de cerca todo es forma o letrero', () => {
-    expect(splitForLod(items, 'icon').sprites).toHaveLength(3);
-    expect(splitForLod(items, 'pill').dots).toEqual([]);
+  it('también compara con las de las celdas vecinas y con coordenadas negativas', () => {
+    const near = [
+      { ...item('a', 'normal'), x: -1, y: -1 },
+      { ...item('b', 'normal'), x: 1, y: 1 },
+    ];
+    expect(fitsWhole(near, D, new Set()).size).toBe(1);
   });
 });
 
@@ -165,34 +164,21 @@ describe('bearingBucket', () => {
 });
 
 describe('claves de sprite', () => {
-  it('la estimada solo depende de su tinta (que ya trae el tema); el GPS lleva el tema (anillos y mezcla del viejo)', () => {
-    expect(badgeSpriteKey('estimate', '#0860ab', false, 3, 18, 'light')).toBe('e|#0860ab|3|18');
-    expect(badgeSpriteKey('estimate', '#0860ab', false, 3, 18, 'dark')).toBe('e|#0860ab|3|18');
-    expect(badgeSpriteKey('gps', '#0860ab', true, null, 26, 'dark')).toBe('g|dark|#0860ab|true|null|26');
-    expect(badgeSpriteKey('gps', '#0860ab', false, null, 26, 'dark')).not.toBe(
-      badgeSpriteKey('gps', '#0860ab', true, null, 26, 'dark'),
-    );
-    expect(tabSpriteKey('light', false, true, '30E')).toBe('l|light|false|true|30E');
+  const key = (over: Partial<MapVehicle>, diameter: number, theme: 'light' | 'dark' = 'light') =>
+    vehicleSpriteKey(vehicle(over), '#0860ab', 3, diameter, theme);
+
+  it('cambia con el estado y el tema; el código solo cuenta si se escribe', () => {
+    const states = [key({ kind: 'gps' }, 18), key({ kind: 'gps', stale: true }, 18), key({ kind: 'estimate' }, 18), key({ kind: 'gps' }, 18, 'dark')];
+    expect(new Set(states).size).toBe(4);
+    expect(key({ code: '10A' }, 28)).not.toBe(key({ code: '10N' }, 28));
+    expect(key({ code: '10A' }, 22)).toBe(key({ code: '10N' }, 22));
+    expect(key({ mode: 'micro' }, 22)).not.toBe(key({ mode: 'biotren' }, 22));
+    expect(key({ mode: 'micro' }, 18)).toBe(key({ mode: 'biotren' }, 18));
   });
 
-  it('con ~26 tintas, 17 rumbos y 4 tamaños, una fuente y un tema caben en el caché (el símbolo de accesibilidad va aparte)', () => {
-    const inks = Array.from({ length: 26 }, (_, i) => `#0000${i.toString(16).padStart(2, '0')}`);
-    const buckets = [null, ...Array.from({ length: 16 }, (_, i) => i)];
-    const diameters = [...new Set([12, 13, 14, 15].map(vehicleDiameterForZoom))];
-    expect(diameters).toHaveLength(4);
-    for (const kind of ['estimate', 'gps'] as const) {
-      const keys = new Set<string>();
-      for (const ink of inks) {
-        for (const bucket of buckets) {
-          for (const d of diameters) {
-            for (const stale of kind === 'gps' ? [false, true] : [false]) {
-              keys.add(badgeSpriteKey(kind, ink, stale, bucket, d, 'light'));
-            }
-          }
-        }
-      }
-      expect(keys.size).toBeLessThan(MAX_SPRITES);
-    }
+  it('todos los códigos de la red a la vista de cerca caben en el caché', () => {
+    // 196 sentidos, 17 rumbos: más que las micros que hay en la calle a la vez.
+    expect(196 * 17).toBeLessThan(MAX_SPRITES);
   });
 });
 
@@ -237,54 +223,50 @@ describe('drawVehicleItems deja en la grilla de toque lo que dibuja', () => {
     y: 200,
   });
 
-  function draw(items: DrawItem[], zoom: number, copies?: Copy[], dense = false): VehicleHitGrid<MapVehicle> {
+  function draw(items: DrawItem[], zoom: number, o: { copies?: Copy[]; dense?: boolean; project?: (lat: number, lng: number) => { x: number; y: number } } = {}) {
     const grid = new VehicleHitGrid<MapVehicle>();
-    const o = { lod: lodForZoom(zoom, dense), diameter: vehicleDiameterForZoom(zoom), theme: 'light' as const };
-    drawVehicleItems(fakeContext(copies), items, o, grid);
-    return grid;
+    const drawn = drawVehicleItems(
+      fakeContext(o.copies),
+      sortForDraw(items),
+      { lod: lodForZoom(zoom, o.dense), diameter: vehicleDiameterForZoom(zoom), theme: 'light', project: o.project },
+      grid,
+    );
+    return { grid, ...drawn };
   }
 
-  it('a zoom 15 un clic sobre el código (la lengüeta, a la derecha) elige la micro', () => {
-    for (const kind of ['estimate', 'gps'] as const) {
-      const copies: Copy[] = [];
-      const micro = at(kind, 'normal', 200, { kind });
-      const grid = draw([micro], 15, copies);
-      expect(grid.nearest(230, 200, HIT_RADIUS_MOUSE_PX)).toBe(micro.vehicle);
-      // Hasta donde termina el sprite de la lengüeta (se copia antes que la insignia), no más allá.
-      const tab = copies[0];
-      expect(tab.x + tab.w).toBeGreaterThan(240);
-      expect(grid.nearest(tab.x + tab.w - 1, 200 + 8, HIT_RADIUS_MOUSE_PX)).toBe(micro.vehicle);
-      expect(grid.nearest(tab.x + tab.w + 2, 200, HIT_RADIUS_MOUSE_PX)).toBeNull();
-      // Fuera de todo: nada.
-      expect(grid.nearest(200, 240, HIT_RADIUS_MOUSE_PX)).toBeNull();
-      expect(grid.nearest(230, 215, HIT_RADIUS_MOUSE_PX)).toBeNull();
-    }
-  });
-
-  it('atenuada (sin lengüeta): el lugar del código no la elige', () => {
-    const tenue = at('tenue', 'dimmed', 200);
-    const grid = draw([tenue], 15);
-    expect(grid.nearest(230, 200, HIT_RADIUS_MOUSE_PX)).toBeNull();
-    expect(grid.nearest(212, 200, HIT_RADIUS_MOUSE_PX)).toBe(tenue.vehicle);
-  });
-
-  it('GPS a zoom 15: la esquina del cuadrado con su anillo elige la micro con el mouse', () => {
-    const gps = at('gps', 'normal', 200, { kind: 'gps' });
-    const grid = draw([gps], 15);
-    const d = (r: number) => r / Math.SQRT2;
-    expect(grid.nearest(200 - d(15), 200 - d(15), HIT_RADIUS_MOUSE_PX)).toBe(gps.vehicle);
-    expect(grid.nearest(200 - d(19), 200 + d(19), HIT_RADIUS_MOUSE_PX)).toBe(gps.vehicle);
-    expect(grid.nearest(200 - 20, 200 - 20, HIT_RADIUS_MOUSE_PX)).toBeNull();
-  });
-
-  it('con puntos, la del foco con GPS (insignia Ø20) a 12 px elige la micro; un punto a 12 px, no', () => {
-    const punto = at('punto', 'dimmed', 400, { kind: 'gps' });
-    const foco = at('foco', 'focus', 200, { kind: 'gps' });
-    const grid = draw([punto, foco], 11, undefined, true);
-    expect(grid.nearest(212, 200, HIT_RADIUS_DOT_MOUSE_PX)).toBe(foco.vehicle);
-    expect(grid.nearest(210, 190, HIT_RADIUS_DOT_MOUSE_PX)).toBe(foco.vehicle);
-    expect(grid.nearest(405, 200, HIT_RADIUS_DOT_MOUSE_PX)).toBe(punto.vehicle);
-    expect(grid.nearest(412, 200, HIT_RADIUS_DOT_MOUSE_PX)).toBeNull();
+  it('la que no cabe se copia chica y se elige igual', () => {
+    const copies: Copy[] = [];
+    const [a, b] = [at('a', 'normal', 200), at('b', 'normal', 212)];
+    const { grid, whole } = draw([a, b], 15, { copies });
+    expect(whole.size).toBe(1);
+    const widths = copies.map((c) => c.w / 2);
+    // La chica primero: así nunca tapa el código de la otra.
+    expect(widths).toEqual([vehicleSpriteHalf(MINI_DIAMETER), vehicleSpriteHalf(28)]);
     expect(grid.size).toBe(2);
+    const small = whole.has('a') ? b : a;
+    expect(grid.nearest(small.x + (small === a ? -4 : 4), 200, HIT_RADIUS_MOUSE_PX)).toBeTruthy();
+  });
+
+  it('las atenuadas van bajo todas, también bajo las chicas', () => {
+    const copies: Copy[] = [];
+    draw([at('tenue', 'dimmed', 400), at('foco', 'focus', 200), at('foco2', 'focus', 208)], 15, { copies });
+    expect(copies.map((c) => Math.round(c.x + c.w / 2))).toEqual([400, expect.any(Number), expect.any(Number)]);
+    expect(copies[1].w).toBeLessThan(copies[2].w);
+  });
+
+  it('con toda la red van chicas, salvo las del recorrido abierto y las con acceso universal, que llevan su símbolo', () => {
+    const copies: Copy[] = [];
+    const { whole } = draw([at('punto', 'normal', 400), at('foco', 'focus', 200), at('au', 'normal', 300, { kind: 'gps', universalAccess: true })], 12, { copies, dense: true });
+    expect([...whole].sort()).toEqual(['au', 'foco']);
+    // Tres gotas y el símbolo de la que tiene acceso universal.
+    expect(copies).toHaveLength(4);
+  });
+
+  it('la estela, solo de cerca y en las de su tamaño', () => {
+    const project = (lat: number, lng: number) => ({ x: lng, y: lat });
+    const moving = at('mov', 'normal', 200, { kind: 'gps', trail: [[200, 160], [200, 200]] });
+    expect(draw([moving], 14, { project }).trails).toBe(1);
+    expect(draw([moving], 13, { project }).trails).toBe(0);
+    expect(draw([moving, at('encima', 'focus', 206, { kind: 'gps' })], 14, { project }).trails).toBe(0);
   });
 });

@@ -34,7 +34,6 @@ import {
   PinSwatch,
   StopSwatch,
   TrailSwatch,
-  VehicleDotSwatch,
   VehicleSwatch,
   type VehicleSymbol,
 } from '@/components/map/map-swatches';
@@ -104,8 +103,8 @@ const TRAFFIC_STEPS: Array<[Exclude<TrafficLevel, 'closed'>, string, string]> = 
   ['slow', 'Lento', 'Lento'],
   ['slower', 'Algo más lento que lo normal', 'Algo lento'],
 ];
-/** Muestra de micro de 24 px: la estimada queda de Ø18 (en el mapa, Ø20 a zoom 13). */
-const VEHICLE_SWATCH_PX = 24;
+/** Con 26 px la gota queda de Ø21, casi la del mapa a zoom 14, y lleva su pictograma. */
+const VEHICLE_SWATCH_PX = 26;
 
 /** «200 m», «1 km»: un corte de la escala de distancia. */
 const cutMeters = (meters: number) => (meters < 1000 ? `${meters} m` : `${meters / 1000} km`);
@@ -319,18 +318,10 @@ function isWideDesktop(): boolean {
 // medio mapa); lo elegido se recuerda mientras dure la visita.
 let linesOpenChoice = false;
 
-/** Micro de cerca (insignia, como a zoom 13) y de lejos (punto, zoom ≤ 12), las dos con el código del mapa. */
+/** Una micro como la dibuja el mapa. */
 function VehicleRow({ kind, children }: { kind: VehicleSymbol; children: ReactNode }) {
   return (
-    <Row
-      data-legend-symbol={kind === 'gpsStale' ? 'gps-stale' : kind}
-      swatch={
-        <>
-          <VehicleSwatch kind={kind} size={VEHICLE_SWATCH_PX} />
-          <VehicleDotSwatch kind={kind} />
-        </>
-      }
-    >
+    <Row data-legend-symbol={kind === 'gpsStale' ? 'gps-stale' : kind} swatch={<VehicleSwatch kind={kind} size={VEHICLE_SWATCH_PX} />}>
       {children}
     </Row>
   );

@@ -6,6 +6,7 @@
 
 import { ROUTES, ROUTES_BY_ID } from '@/data/routes';
 import { estimateTooltip, simulationVehicleLabels, type VehicleLabel } from '@/lib/vehicle-labels';
+import { routeMode, type RouteMode } from '@/lib/route-labels';
 import { subscribeSimulatedVehicles } from '@/realtime/use-simulated-vehicles';
 import type { DirectionId, MapVehicle, VehicleFeed, VehicleTooltip } from '@/types/ui-contracts';
 import type { Route, SimulatedVehicle } from '@/types/transport';
@@ -20,6 +21,7 @@ export function scheduleDirectionId(scheduleId: string): DirectionId | null {
 
 interface ScheduleMeta {
   code: string;
+  mode: RouteMode;
   color: string;
   directionId: DirectionId | null;
   tooltip: VehicleTooltip;
@@ -32,7 +34,7 @@ const metaByLabels = new WeakMap<ReadonlyMap<string, VehicleLabel>, Map<string, 
 function scheduleMeta(
   vehicle: SimulatedVehicle,
   labels: ReadonlyMap<string, VehicleLabel>,
-  routesById: ReadonlyMap<string, Pick<Route, 'code' | 'color'>>,
+  routesById: ReadonlyMap<string, Pick<Route, 'code' | 'color' | 'type' | 'network'>>,
 ): ScheduleMeta {
   let cache = metaByLabels.get(labels);
   if (!cache) metaByLabels.set(labels, (cache = new Map()));
@@ -44,6 +46,7 @@ function scheduleMeta(
     const code = label?.code ?? route?.code ?? vehicle.routeId;
     meta = {
       code,
+      mode: route ? routeMode(route) : 'micro',
       color: route?.color ?? FALLBACK_COLOR,
       directionId: scheduleDirectionId(vehicle.scheduleId),
       tooltip: estimateTooltip(label?.destination ?? null, vehicle.measured === true),
@@ -56,7 +59,7 @@ function scheduleMeta(
 export function toMapVehicles(
   vehicles: readonly SimulatedVehicle[],
   labels: ReadonlyMap<string, VehicleLabel>,
-  routesById: ReadonlyMap<string, Pick<Route, 'code' | 'color'>>,
+  routesById: ReadonlyMap<string, Pick<Route, 'code' | 'color' | 'type' | 'network'>>,
 ): MapVehicle[] {
   return vehicles.map((v) => {
     const meta = scheduleMeta(v, labels, routesById);
@@ -70,6 +73,7 @@ export function toMapVehicles(
       bearing: Number.isFinite(v.bearing) ? v.bearing : null,
       color: meta.color,
       code: meta.code,
+      mode: meta.mode,
       stale: false,
       tooltip: meta.tooltip,
       progress: v.progress,

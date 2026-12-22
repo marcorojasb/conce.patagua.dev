@@ -291,6 +291,34 @@
       mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
     }
   }
+
+  /* Fila que se desplaza de lado (ScrollRow): sin barra, que ocuparía el alto de
+     un renglón, salvo con mouse. Se difumina el borde por donde sigue. */
+  .scroll-row {
+    --more-start: 0px;
+    --more-end: 0px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .scroll-row[data-more='start'],
+  .scroll-row[data-more='both'] {
+    --more-start: 24px;
+  }
+  .scroll-row[data-more='end'],
+  .scroll-row[data-more='both'] {
+    --more-end: 24px;
+  }
+  .scroll-row:not([data-more='none']) {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--more-start), #000 calc(100% - var(--more-end)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--more-start), #000 calc(100% - var(--more-end)), transparent);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .scroll-row {
+      scrollbar-width: thin;
+      scrollbar-color: hsl(var(--border)) transparent;
+    }
+  }
 }
 
 /* Leaflet — make controls + attribution match the shadcn look */
@@ -684,19 +712,19 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 .line-end[data-side='right'] .line-end-name {
-  left: 14px;
+  left: 16px;
   transform: translateY(-50%);
 }
 .line-end[data-side='left'] .line-end-name {
-  right: 14px;
+  right: 16px;
   transform: translateY(-50%);
 }
 .line-end[data-side='top'] .line-end-name {
-  bottom: 14px;
+  bottom: 16px;
   transform: translateX(-50%);
 }
 .line-end[data-side='bottom'] .line-end-name {
-  top: 14px;
+  top: 16px;
   transform: translateX(-50%);
 }
 

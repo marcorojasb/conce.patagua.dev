@@ -138,3 +138,37 @@ export function fitInVisibleArea(
   if (reduceMotion) map.setView(center, zoom, { animate: false });
   else map.flyTo(center, zoom, { duration: 0.7 });
 }
+
+/** Cuánto lleva quieta la superficie antes de darla por acomodada. */
+const SETTLED_MS = 120;
+
+/**
+ * Avisa cuando la superficie aparece, se va o termina de cambiar de tamaño (la
+ * hoja que se arrastra, una ficha que carga): el mapa no se mueve, pero la
+ * parte a la vista ya es otra.
+ */
+export function watchSurface(onSettled: () => void): () => void {
+  let timer = 0;
+  let watched: Element | null = null;
+  const settle = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(onSettled, SETTLED_MS);
+  };
+  const resize = new ResizeObserver(settle);
+  const find = () => {
+    const surface = document.querySelector('[data-surface]');
+    if (surface === watched) return;
+    resize.disconnect();
+    watched = surface;
+    if (surface) resize.observe(surface);
+    else settle();
+  };
+  const appear = new MutationObserver(find);
+  appear.observe(document.body, { subtree: true, childList: true });
+  find();
+  return () => {
+    window.clearTimeout(timer);
+    resize.disconnect();
+    appear.disconnect();
+  };
+}

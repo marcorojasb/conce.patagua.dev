@@ -179,7 +179,6 @@ export function MicrosControl({
   const [statusOpen, setStatusOpen] = useStickyState('micros.statusOpen', false);
   const toggleStatus = () => setStatusOpen(!statusOpen);
   const headline = gpsHeadline(gps).state;
-  const notices = onOpenNotices && <ServiceNoticeRow onOpen={onOpenNotices} />;
   if (mode === 'on' && headline === 'no-lines') {
     if (!start && !onOpenNotices) return null;
     return (
@@ -190,8 +189,7 @@ export function MicrosControl({
         // Sin puertas ni avisos no queda una tarjeta vacía.
         className={cn(BAR, 'empty:hidden')}
       >
-        {start && <StartPoints actions={start} className="p-0.5 md:p-1" />}
-        {notices}
+        {start ? <StartPoints actions={start} onOpenNotices={onOpenNotices} /> : onOpenNotices && <ServiceNoticeRow onOpen={onOpenNotices} />}
       </section>
     );
   }
@@ -250,7 +248,7 @@ export function MicrosControl({
         />
       )}
       {mode === 'on' && compact && <CompactNotice gps={gps} selectedRouteId={selectedRouteId} compact />}
-      {notices}
+      {onOpenNotices && <ServiceNoticeRow onOpen={onOpenNotices} />}
     </section>
   );
 }

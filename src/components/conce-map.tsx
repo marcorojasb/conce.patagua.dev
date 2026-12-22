@@ -7,10 +7,12 @@
 // `(pointer: coarse)` y no con L.Browser.touch, que es verdadero en todo
 // navegador de escritorio con PointerEvent. Las micros van en su propio
 // canvas sin eventos (vehicle-canvas-layer.ts) y quedan pocos marcadores DOM
-// (map-markers.tsx). Colores y formas por tema: map-paint.ts y map-theme.ts.
+// (map-markers.tsx). Colores y formas por tema:
+// vehicle-symbol.ts, map-paint.ts y map-theme.ts.
 // Bajo todo va el mapa base vectorial, en su propio canvas WebGL sin eventos
 // (map/basemap-layer.tsx).
 //
+// El zoom se dibuja cuadro a cuadro, con dedos, botones o rueda (map/live-zoom.ts).
 // Zoom, encuadre y gestos no pasan por React: las capas escuchan a Leaflet y
 // el encuadre se publica en map-viewport.ts. El componente está envuelto en
 // memo y los callbacks se leen desde un ref, así una identidad nueva de un
@@ -34,6 +36,7 @@ import { RuralServicesLayer } from '@/components/rural-services-layer';
 import { SchoolsLayer } from '@/components/schools-layer';
 import { SpeedsLayer } from '@/components/speeds-layer';
 import { hitCanvas } from '@/components/map/canvas-hit';
+import { installLiveZoom } from '@/components/map/live-zoom';
 import { MapMarkers, NearbyStopPins, type MapActions } from '@/components/map/map-markers';
 import { RouteNetworkLayer } from '@/components/map/route-network-layer';
 import { VehicleCanvasLayer } from '@/components/map/vehicle-canvas-layer';
@@ -373,6 +376,13 @@ function Vehicles({
   return null;
 }
 
+/** El zoom animado, cuadro a cuadro (live-zoom.ts); sin animación para quien pidió menos movimiento. */
+function LiveZoom() {
+  const map = useMap();
+  useLayoutEffect(() => installLiveZoom(map, () => matchesMedia(REDUCED_MOTION_QUERY)), [map]);
+  return null;
+}
+
 function MapContent(props: ConceMapProps) {
   const {
     theme,
@@ -410,6 +420,7 @@ function MapContent(props: ConceMapProps) {
 
   return (
     <>
+      <LiveZoom />
       <MapViewportSync />
       <MapAutoResize />
       <FlyToOnToken token={flyTo} surfaceOpen={surfaceOpen} />

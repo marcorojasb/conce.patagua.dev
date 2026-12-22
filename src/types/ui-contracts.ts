@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import type { LayerLoadStatus, LayerStatusControls } from '@/lib/layer-load-status';
 import type { FareKind } from '@/lib/fares';
+import type { RouteMode } from '@/lib/route-labels';
 import type { JourneyOrder } from '@/lib/journey-order';
 import type { JourneyClock, PlannerWhen } from '@/lib/journey-when';
 import type { Journey, JourneyPlan } from '@/lib/journeys';
@@ -181,6 +182,8 @@ export interface MapVehicle {
   color: string;
   /** Letrero del sentido ("30E", "L1"). */
   code: string;
+  /** Medio de su línea: el pictograma que lleva a media distancia (por omisión, micro urbana). */
+  mode?: RouteMode;
   /** Solo GPS: posición con más de GPS_STALE_AFTER_MS. Siempre false en estimadas. */
   stale: boolean;
   /** Solo GPS: bus con acceso universal según la fuente; lleva el símbolo de accesibilidad a todo zoom. */
@@ -226,16 +229,15 @@ export interface VehicleFeed {
 }
 
 /**
- * Forma y rótulo de cada tipo de micro, compartidos por el canvas, la leyenda
- * y la interfaz. Lo dibuja map-paint.ts (los colores salen de MAP_THEME):
- * estimada = círculo plano con aro blanco (la insignia de siempre); GPS =
- * cuadrado con anillo verde separado y sombra; GPS viejo = cuadrado
- * desteñido con flecha hueca y anillo ámbar cortado.
+ * Forma y rótulo de cada tipo de micro, compartidos por el canvas, la leyenda y
+ * la interfaz. La dibuja vehicle-symbol.ts: siempre la misma gota del color de
+ * su línea con la punta hacia donde va; llena con GPS, hueca la estimada y
+ * desteñida con un punto ámbar la del dato viejo.
  */
 export const VEHICLE_STYLE = {
-  estimate: { shape: 'circle', label: 'Micro estimada' },
-  gps: { shape: 'square', label: 'Micro con GPS en vivo' },
-  gpsStale: { shape: 'square-hollow-arrow', label: 'GPS de hace más de 2 min' },
+  estimate: { shape: 'hollow', label: 'Micro estimada' },
+  gps: { shape: 'filled', label: 'Micro con GPS en vivo' },
+  gpsStale: { shape: 'faded-dot', label: 'GPS de hace más de 2 min' },
   /** Estela punteada desde el último GPS: la micro avanzó a la velocidad medida del tramo (gps-ahead.ts). */
   gpsAhead: { shape: 'dotted-trail', label: 'avance estimado' },
   dimmedAlpha: 0.25,

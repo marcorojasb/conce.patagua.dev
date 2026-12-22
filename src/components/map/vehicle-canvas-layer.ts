@@ -8,13 +8,16 @@
 //   lo dibujado en el acto.
 // - Cada dibujo recorta por lat/lng antes de proyectar, ordena (atenuadas,
 //   viejas, normales, foco) y pinta en lotes según el zoom, con las formas y
-//   los colores del tema de map-paint.ts (setTheme redibuja).
-// - Las lengüetas (zoom ≥ 15) van en Roboto Condensed 700, la letra de la
-//   insignia: al terminar de cargar la fuente se rehacen los sprites, que
-//   pudieron pintarse con la de respaldo.
-// - No se redibuja mientras el mapa se arrastra o hace zoom: se guarda lo
-//   último y se dibuja al terminar: Leaflet vacía el canvas tras moveend,
-//   zoomend y viewreset y llama a _draw, que aquí dibuja las micros.
+//   los colores del tema de vehicle-symbol.ts (setTheme redibuja).
+// - El código (zoom ≥ 15) va en Roboto Condensed 700, la letra de la insignia:
+//   al terminar de cargar la fuente se rehacen los sprites, que pudieron
+//   pintarse con la de respaldo.
+// - Mientras el mapa se arrastra no se redibuja (el canvas se mueve con él): se
+//   guarda lo último y se dibuja al terminar. Leaflet vacía el canvas tras
+//   moveend, zoomend y viewreset y llama a _draw, que aquí dibuja las micros.
+// - Mientras hace zoom (pellizco, vuelo, botones) se redibuja en cada cuadro,
+//   al zoom del momento: las micros no se estiran ni se ponen borrosas
+//   (live-zoom.ts). Si el aparato no alcanza, menos seguido.
 // - Al soltar un arrastre (sin cambio de zoom) el canvas no se reubica en el
 //   mismo toque: lo dibujado sigue en su lugar (se movió con el mapa) y se
 //   reubica y redibuja después del siguiente cuadro pintado. Así soltar el
@@ -28,22 +31,22 @@
 //   alguna micro con GPS; el tic de las estimadas no la reinicia.
 // - El canvas no recibe eventos (pointer-events: none): clic y puntero los
 //   resuelve map-interaction.ts con hitTest sobre una grilla de 32 px que el
-//   dibujo llena con lo que ocupa cada micro (insignia y lengüeta).
+//   dibujo llena con lo que ocupa cada micro.
 // - Tras cada dibujo deja conteos en atributos data-* del canvas (pruebas y
 //   benchmark): data-mode («on» u «off»), data-vehicles, data-estimated, data-gps,
 //   data-stale, data-drawn, data-ahead (con estela) y, con "Cerca de ti" en
 //   el mapa, data-coming.
 // - Una micro con GPS que avanzó desde su último reporte (gps-ahead.ts) lleva
-//   una estela punteada desde ese reporte, debajo de las insignias.
+//   una estela punteada desde ese reporte, debajo de las micros.
 // - Con "Cerca de ti" y sin foco de selección, destaca las micros que vienen a
 //   sus paraderos y atenúa las demás (src/lib/nearby-approach.ts).
 
 import L from 'leaflet';
-import { VEHICLE_TAB_FONT, vehicleDiameterForZoom } from '@/components/map/map-paint';
+import { FramePace } from '@/components/map/live-zoom';
+import { VEHICLE_CODE_FONT, vehicleDiameterForZoom } from '@/components/map/vehicle-symbol';
 import {
   clearSprites,
   cullVehicles,
-  drawTrails,
   drawVehicleItems,
   focusIndex,
   lodForZoom,
@@ -79,11 +82,23 @@ interface CanvasInternals {
   _ctx?: CanvasRenderingContext2D;
   _container?: HTMLCanvasElement;
   _bounds?: L.Bounds;
+  _center?: L.LatLng;
   _zoom?: number;
+  _postponeUpdatePaths?: boolean;
 }
 
 /** Los métodos de L.Canvas que aquí se reemplazan (no están en los tipos públicos). */
-const canvasProto = L.Canvas.prototype as unknown as { _update(this: L.Canvas): void; _reset(this: L.Canvas): void };
+const canvasProto = L.Canvas.prototype as unknown as Record<'_reset' | '_onZoom', (this: L.Canvas) => void>;
+
+/**
+ * Píxeles por px CSS: los de la pantalla, hasta 3. Leaflet dibuja a 2x, y en un
+ * teléfono de 3x el código de una micro (letra de 13 px) se veía más blando que
+ * las etiquetas del lado.
+ */
+function pixelRatio(): number {
+  const ratio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
+  return ratio > 1 ? Math.min(3, Math.max(2, Math.ceil(ratio))) : 1;
+}
 
 interface Interpolation {
   from: Map<string, { lat: number; lng: number }>;
@@ -127,7 +142,9 @@ export class VehicleCanvasLayer extends L.Canvas {
   onDrawn: (() => void) | null = null;
   private readonly grid = new VehicleHitGrid<MapVehicle>();
   /** Nivel de detalle del último dibujo: decide el radio de toque. */
-  private drawnLod: VehicleLod = 'icon';
+  private drawnLod: VehicleLod = 'full';
+  /** Las que se dibujaron de su tamaño: tienen prioridad en el próximo cuadro (fitsWhole). */
+  private whole: ReadonlySet<string> = new Set();
 
   private stats = '';
   /** Reubicación postergada tras soltar un arrastre (rAF + timeout). */
@@ -135,6 +152,10 @@ export class VehicleCanvasLayer extends L.Canvas {
   private deferredTimer = 0;
   private syncUpdate = false;
   private updatedOrigin: L.Point | null = null;
+  private readonly pace = new FramePace({ lateFrames: false });
+  /** En medio de un zoom: ya hubo un cuadro y falta el moveend. */
+  private zooming = false;
+  private catchUpTimer = 0;
 
   constructor() {
     super({ pane: VEHICLE_PANE, padding: 0.1 });
@@ -148,8 +169,7 @@ export class VehicleCanvasLayer extends L.Canvas {
     const pane = map.getPane(VEHICLE_PANE) ?? map.createPane(VEHICLE_PANE);
     pane.style.zIndex = VEHICLE_PANE_Z;
     pane.style.pointerEvents = 'none';
-    // Leaflet dibuja al doble en pantallas retina: los sprites, igual.
-    setSpriteScale(L.Browser.retina ? 2 : 1);
+    setSpriteScale(pixelRatio());
     super.onAdd(map);
     const canvas = this.internals._container;
     if (canvas) {
@@ -161,14 +181,14 @@ export class VehicleCanvasLayer extends L.Canvas {
     this.resubscribe();
     if (typeof document !== 'undefined' && document.fonts) {
       document.fonts
-        .load(VEHICLE_TAB_FONT)
+        .load(`700 13px ${VEHICLE_CODE_FONT}`)
         .then(() => {
           if (!this.internals._map) return;
           clearSprites();
           this.requestDraw();
         })
         .catch(() => {
-          // Sin la fuente, las lengüetas quedan con la letra de respaldo.
+          // Sin la fuente, los códigos quedan con la letra de respaldo.
         });
     }
     return this;
@@ -181,6 +201,7 @@ export class VehicleCanvasLayer extends L.Canvas {
     this.unsubscribe = null;
     this.cancelFrames();
     this.cancelDeferredUpdate();
+    window.clearTimeout(this.catchUpTimer);
     super.onRemove(map);
     return this;
   }
@@ -202,11 +223,16 @@ export class VehicleCanvasLayer extends L.Canvas {
    */
   _update(): void {
     const { _map: map, _bounds: bounds, _zoom: zoom } = this.internals;
+    if (!map) return;
+    // El zoom animado termina en su propio moveend.
+    if (map._animatingZoom && bounds) return;
+    window.clearTimeout(this.catchUpTimer);
+    const wasZooming = this.zooming;
+    this.zooming = false;
     const pan =
       !this.syncUpdate &&
-      !!map &&
+      !wasZooming &&
       !!bounds &&
-      !map._animatingZoom &&
       zoom === map.getZoom() &&
       this.updatedOrigin != null &&
       map.getPixelOrigin().equals(this.updatedOrigin);
@@ -215,9 +241,69 @@ export class VehicleCanvasLayer extends L.Canvas {
       return;
     }
     this.cancelDeferredUpdate();
-    canvasProto._update.call(this);
-    if (map) this.updatedOrigin = map.getPixelOrigin();
+    this.place(map);
+    this.updatedOrigin = map.getPixelOrigin();
+    // Con un viewreset en curso, _reset lo pide después.
+    if (!this.internals._postponeUpdatePaths) this.drawNow();
   }
+
+  /** Pone el canvas sobre lo que se ve (con su margen) y sus coordenadas en las de la capa. */
+  private place(map: L.Map): void {
+    const internals = this.internals;
+    const canvas = internals._container;
+    const ctx = internals._ctx;
+    if (!canvas || !ctx) return;
+    const padding = this.options.padding ?? 0.1;
+    const view = map.getSize();
+    const min = map.containerPointToLayerPoint(view.multiplyBy(-padding)).round();
+    const size = view.multiplyBy(1 + 2 * padding).round();
+    internals._bounds = L.bounds(min, min.add(size));
+    internals._center = map.getCenter();
+    internals._zoom = map.getZoom();
+    const ratio = pixelRatio();
+    setSpriteScale(ratio);
+    // Cambiar el tamaño vacía el canvas y pide otra memoria: solo si cambió.
+    if (canvas.width !== ratio * size.x || canvas.height !== ratio * size.y) {
+      canvas.width = ratio * size.x;
+      canvas.height = ratio * size.y;
+      canvas.style.width = `${size.x}px`;
+      canvas.style.height = `${size.y}px`;
+    }
+    ctx.setTransform(ratio, 0, 0, ratio, -ratio * min.x, -ratio * min.y);
+    L.DomUtil.setPosition(canvas, min);
+  }
+
+  /** Un cuadro de zoom: se redibuja al zoom del momento o, si no alcanza el tiempo, se estira lo dibujado. */
+  _onZoom(): void {
+    // setView sin animación: viewreset lo rehace enseguida.
+    if (this.internals._postponeUpdatePaths) {
+      canvasProto._onZoom.call(this);
+      return;
+    }
+    if (!this.zooming) {
+      this.zooming = true;
+      this.pace.begin(performance.now());
+      this.cancelDeferredUpdate();
+    }
+    if (this.pace.ready(performance.now())) {
+      this.drawZoomFrame();
+      return;
+    }
+    canvasProto._onZoom.call(this);
+    // Con los dedos quietos no llegan más cuadros: no se queda estirado.
+    window.clearTimeout(this.catchUpTimer);
+    this.catchUpTimer = window.setTimeout(this.drawZoomFrame, this.pace.wait(performance.now()));
+  }
+
+  private readonly drawZoomFrame = () => {
+    const map = this.internals._map;
+    if (!map || !this.zooming) return;
+    window.clearTimeout(this.catchUpTimer);
+    const start = performance.now();
+    this.place(map);
+    this.drawNow(start);
+    this.pace.drew(start, performance.now());
+  };
 
   private deferUpdate(): void {
     this.cancelDeferredUpdate();
@@ -226,8 +312,10 @@ export class VehicleCanvasLayer extends L.Canvas {
       this.deferredTimer = window.setTimeout(() => {
         this.deferredTimer = 0;
         // Otro arrastre empezó: su moveend la vuelve a pedir.
-        if (!this.internals._map || this.isInteracting()) return;
-        canvasProto._update.call(this);
+        const map = this.internals._map;
+        if (!map || this.isInteracting()) return;
+        this.place(map);
+        this.drawNow();
       }, 0);
     });
   }
@@ -253,7 +341,7 @@ export class VehicleCanvasLayer extends L.Canvas {
     this.resubscribe();
   }
 
-  /** Tinta, anillos, mezcla del GPS viejo y lengüetas siguen al tema. */
+  /** Colores, filo y desteñido del dato viejo siguen al tema. */
   setTheme(theme: Theme): void {
     if (theme === this.theme) return;
     this.theme = theme;
@@ -315,12 +403,12 @@ export class VehicleCanvasLayer extends L.Canvas {
     return this.drawn.get(id) ?? null;
   }
 
-  /** La micro dibujada bajo un punto del contenedor del mapa (insignia o lengüeta) o, si no, la más cercana dentro del radio de toque. */
+  /** La micro dibujada bajo un punto del contenedor del mapa o, si no, la más cercana dentro del radio de toque. */
   hitTest(containerPoint: L.Point, touch: boolean): MapVehicle | null {
     const map = this.internals._map;
     if (!map || this.isInteracting()) return null;
     const p = map.containerPointToLayerPoint(containerPoint);
-    return this.grid.nearest(p.x, p.y, hitRadiusPx(this.drawnLod === 'dot', touch));
+    return this.grid.nearest(p.x, p.y, hitRadiusPx(this.drawnLod === 'mini', touch));
   }
 
   private resubscribe(): void {
@@ -490,9 +578,19 @@ export class VehicleCanvasLayer extends L.Canvas {
     if (lit >= 0) sorted.push(...sorted.splice(lit, 1));
     this.drawnLod = lodForZoom(zoom, this.dense, this.vehicles.length);
     const diameter = vehicleDiameterForZoom(zoom);
-    const trails =
-      this.drawnLod === 'dot' ? 0 : drawTrails(ctx, sorted, (lat, lng) => map.latLngToLayerPoint([lat, lng]), diameter, this.theme);
-    drawVehicleItems(ctx, sorted, { lod: this.drawnLod, diameter, theme: this.theme }, this.grid);
+    const { whole, trails } = drawVehicleItems(
+      ctx,
+      sorted,
+      {
+        lod: this.drawnLod,
+        diameter,
+        theme: this.theme,
+        kept: this.whole,
+        project: (lat, lng) => map.latLngToLayerPoint([lat, lng]),
+      },
+      this.grid,
+    );
+    this.whole = whole;
 
     const mode = this.feed ? 'on' : 'off';
     const comingStat = approach ? String(coming) : '';
