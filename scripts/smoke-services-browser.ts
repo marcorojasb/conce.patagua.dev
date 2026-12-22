@@ -4635,7 +4635,8 @@ for (const [label, options] of [
   ['iPhone 13', { mobile: true }],
 ] as const) {
   step(`G1 «Ahora en el mapa» visible (${label})`, () =>
-    withSession({ ...options, url: '/' }, async ({ page }) => {
+    // Con una línea: sin ninguna, en su lugar va «Por dónde partir» (G4c).
+    withSession({ ...options, url: '/?lineas=30QE' }, async ({ page }) => {
       const bar = page.getByRole('region', { name: UI.microsMode });
       await visible(bar, '«Ahora en el mapa»');
       const inCapas = await page.locator(`[role="dialog"][aria-label="Capas del mapa"] ${DATA.microsControl}`).count();
