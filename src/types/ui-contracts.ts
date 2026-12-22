@@ -144,6 +144,12 @@ export interface FloatingInfoPanelProps {
   /** El ícono delante del título (las herramientas: el mismo de su botón en la columna del mapa). */
   titleIcon?: ReactNode;
   /**
+   * Hasta dos acciones al lado del título (`TitleActions`) y no en su fila: en una
+   * ficha con pestañas, la fila de acciones más las pestañas dejaban el contenido
+   * bajo el borde del teléfono.
+   */
+  titleActions?: ReactNode;
+  /**
    * Qué hay en la primera línea del eyebrow: texto (16 px, por defecto) o la
    * insignia de una línea (30 px). Los íconos se centran en esa línea.
    */

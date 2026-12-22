@@ -13,6 +13,7 @@ import { CircleMarkerSwatch, LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } 
 import {
   airportPinHtml,
   corridorPinHtml,
+  lineEndHtml,
   nearbyStopPinHtml,
   plannerPinHtml,
   poiPinHtml,
@@ -893,6 +894,17 @@ export default function SistemaGrafico() {
           </SampleRow>
           <SampleRow sample={<StopSwatch station size={24} />} title="Estación del Biotrén">
             Más grande y con un borde más grueso.
+          </SampleRow>
+          <SampleRow
+            sample={
+              <span className="flex h-7 w-24 items-center pl-2.5">
+                <PinSwatch html={lineEndHtml('Higueras', '#0d7215', 'right')} scale={1} />
+              </span>
+            }
+            title="Cabecera de la línea abierta"
+          >
+            El anillo del paradero, más grueso, y el nombre del letrero del lado que la línea deja libre. De lejos se
+            ven solo las cabeceras; los paraderos aparecen cuando caben separados.
           </SampleRow>
           <SampleRow sample={<PinSwatch html={nearbyStopPinHtml(4)} scale={1} />} title="Paradero cerca de ti">
             Con los minutos a pie.

@@ -29,6 +29,7 @@ import {
   FOCUS_STOPS_MIN_ZOOM,
   STATION_STOPS_MIN_ZOOM,
   casingColor,
+  isFarZoom,
   networkStopsMinZoom,
   planNetworkDiff,
   planNetworkState,
@@ -138,7 +139,12 @@ export class RouteNetworkLayer {
   private readonly onZoomEnd = () => {
     const zoom = this.map.getZoom();
     if (zoom === this.zoom) return;
+    const wasFar = isFarZoom(this.zoom);
     this.zoom = zoom;
+    if (isFarZoom(zoom) !== wasFar && this.state) {
+      const { entries, theme } = this.state;
+      for (const [id, state] of entries) if (state.focus) this.restyleRoute(id, state, theme);
+    }
     if (this.syncStops()) this.requestReorder();
   };
 
@@ -167,7 +173,7 @@ export class RouteNetworkLayer {
   }
 
   private addRoute(route: Route, state: NetworkEntryState, theme: Theme): void {
-    const style = routeStyleFor(state, theme);
+    const style = routeStyleFor(state, theme, isFarZoom(this.zoom));
     const path = pathFor(route, state.directionId);
     const casing = L.polyline(path, {
       color: casingColor(theme),
@@ -239,7 +245,7 @@ export class RouteNetworkLayer {
     if (!entry) return;
     entry.state = state;
     entry.color = displayRouteColor(entry.route.color, theme);
-    const style = routeStyleFor(state, theme);
+    const style = routeStyleFor(state, theme, isFarZoom(this.zoom));
     entry.casing.setStyle({ color: casingColor(theme), ...style.casing });
     entry.line.setStyle({ color: entry.color, ...style.line });
   }

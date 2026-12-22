@@ -34,8 +34,28 @@ export function SheetActions({ children }: { children: ReactNode }) {
   );
 }
 
-/** «Centrar»: lleva el mapa a lo que muestra la ficha. El nombre accesible dice el resto. */
-export function CenterOnMapButton({ onClick }: { onClick: () => void }) {
+/**
+ * Las acciones de una ficha con pestañas (la de una línea), al lado del título:
+ * la principal con su texto y «Centrar» con su ícono. En su propia fila, más las
+ * pestañas, dejaban el contenido bajo el borde de la media altura.
+ */
+export function TitleActions({ children }: { children: ReactNode }) {
+  return (
+    <div data-sheet-actions className="flex shrink-0 items-center gap-1.5 [&>*]:gap-1.5 max-[299px]:[&>*]:gap-0">
+      {children}
+    </div>
+  );
+}
+
+/** «Centrar»: lleva el mapa a lo que muestra la ficha. El nombre accesible dice el resto; `iconOnly`, al lado del título. */
+export function CenterOnMapButton({ onClick, iconOnly = false }: { onClick: () => void; iconOnly?: boolean }) {
+  if (iconOnly) {
+    return (
+      <Button type="button" size="iconSm" variant="outline" aria-label="Centrar en el mapa" title="Centrar en el mapa" onClick={onClick}>
+        <Crosshair className="size-4 shrink-0" aria-hidden />
+      </Button>
+    );
+  }
   return (
     <Button type="button" size="sm" variant="outline" aria-label="Centrar en el mapa" title="Centrar en el mapa" onClick={onClick}>
       <Crosshair className="size-3.5 shrink-0" aria-hidden />

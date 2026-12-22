@@ -1,12 +1,13 @@
 // HTML de los pines DOM del mapa: terminal, aeropuerto, lugar, feria libre, centro de recarga, paradero
 // de «Cerca de ti», puntos del planificador, el código de la línea sobre un viaje del
-// planificador y llegada de un corredor interurbano. Sin Leaflet ni datos GTFS, así lo
+// planificador, la cabecera de la línea abierta y llegada de un corredor interurbano. Sin Leaflet ni datos GTFS, así lo
 // pueden usar el mapa (map-markers.tsx, recharge-layer.tsx, journey-layer.tsx), la leyenda y el
 // manual de normas gráficas del wiki (map-swatches.tsx → PinSwatch). Los estilos
 // están en src/index.css (.terminal-marker, .poi-marker, .nearby-stop-pin,
-// .planner-pin, .journey-line-pin, .interurban-pin).
+// .planner-pin, .journey-line-pin, .line-end, .interurban-pin).
 
 import { pictogramSvg } from '@/brand/pictograms';
+import type { EndSide } from '@/lib/end-names';
 import { FERIA_COLOR, POI_COLOR, RECHARGE_COLOR } from '@/lib/map-theme';
 import { routeColorVars } from '@/lib/route-colors';
 import type { PoiCategory } from '@/types/transport';
@@ -98,6 +99,21 @@ export function journeyLinePinHtml(code: string, color: string): string {
     .map(([key, value]) => `${key}:${value}`)
     .join(';');
   return `<div class="journey-line-pin" style="${vars}" data-planner-journey-line="${name}">${name}</div>`;
+}
+
+/**
+ * Cabecera de la línea abierta: el anillo de una estación en el color del
+ * trazado y, al lado que la línea deja libre, el nombre del letrero en una
+ * placa del color del fondo.
+ */
+export function lineEndHtml(name: string, color: string, side: EndSide): string {
+  const text = name.replace(/[<>&"]/g, '');
+  return `<div class="line-end" data-line-end="${text}" data-side="${side}" style="--line:${color}"><span class="line-end-dot"></span><span class="line-end-name">${text}</span></div>`;
+}
+
+/** Ancho de la placa del nombre (Inter 600 de 12 px, ~6,6 px por letra, y sus márgenes): solo para ver si cabe. */
+export function lineEndNameWidth(name: string): number {
+  return Math.ceil(16 + name.length * 6.6);
 }
 
 /** Ancho del pin de un corredor: pictograma, nombre del pueblo y márgenes (Inter 600 de 12 px, ~7 px por letra). */
