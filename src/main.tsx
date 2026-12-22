@@ -1,19 +1,34 @@
-import { StrictMode, lazy, Suspense, type ReactNode } from 'react';
+import { StrictMode, lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { onChunkPreloadError } from '@/lib/chunk-reload';
+import { Button } from '@/components/ui/button';
+import { loadPage, onChunkPreloadError, scriptLoaded } from '@/lib/chunk-reload';
 import { keepDocumentInPlace } from '@/lib/document-scroll';
 import './fonts.css';
 import './index.css';
 
-const App = lazy(() => import('./App'));
-const WikiApp = lazy(() => import('./wiki/wiki-app'));
-const ManualPrint = lazy(() => import('./wiki/manual-print'));
+const page = (load: () => Promise<{ default: ComponentType }>) => lazy(() => loadPage(load).catch(() => ({ default: PageUnavailable })));
+const App = page(() => import('./App'));
+const WikiApp = page(() => import('./wiki/wiki-app'));
+const ManualPrint = page(() => import('./wiki/manual-print'));
 
+scriptLoaded();
 window.addEventListener('vite:preloadError', (event) => onChunkPreloadError(event));
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Root element not found');
+
+/** Los archivos de la página no llegaron, después de varios intentos o sin red (chunk-reload.ts). */
+function PageUnavailable() {
+  return (
+    <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 text-cuerpo leading-5">
+      No se pudo cargar
+      <Button variant="outline" onClick={() => window.location.reload()}>
+        Reintentar
+      </Button>
+    </div>
+  );
+}
 
 // Tiny path-based switch: /wiki and /wiki/* render the wiki, everything
 // else renders the visor. Both are lazy chunks so users only download the

@@ -1,9 +1,10 @@
 // Entrada del Worker de Cloudflare (wrangler.jsonc). Cloudflare sirve directo
 // el build de Vite (`dist/`, sin pasar por aquí y sin contar como consulta) y
-// solo llama a este archivo para `/api/*` y para `/` (`assets.run_worker_first`):
-// en `/?route=…` pone en el HTML la vista previa del enlace de esa línea
-// (worker/link-preview.ts). Las rutas del visor que no son archivos, como
-// `/wiki/...`, reciben `index.html` (`not_found_handling: single-page-application`).
+// solo llama a este archivo para `/api/*` y para `/` (`assets.run_worker_first`)
+// y para lo que no es un archivo del build (`not_found_handling: none`). En
+// `/?route=…` pone en el HTML la vista previa del enlace de esa línea
+// (worker/link-preview.ts); las rutas del visor, como `/wiki/...`, reciben
+// `index.html`, y un archivo que falta, un 404 (`handleMissing`).
 //
 // Los handlers de api/ son los mismos que corren en `npm run dev`
 // (vite.config.ts): reciben un Request web estándar y leen TRANSAPP_PHONE_ID y
@@ -62,7 +63,7 @@ export interface Env {
 export type CacheState = 'hit' | 'miss' | 'none';
 
 export interface Use {
-  /** Ruta sin la consulta: `/api/stop-arrivals`, `/`, `/?route=` o `/api/otra`. */
+  /** Ruta sin la consulta: `/api/stop-arrivals`, `/`, `/?route=`, `/wiki`, `/api/otra` u `/otra`. */
   route: string;
   cache: CacheState;
   status: number;
@@ -76,6 +77,8 @@ export interface Use {
  */
 export function useRoute(url: URL, routes: Record<string, HandlerModule>): string {
   if (url.pathname === '/') return url.searchParams.has('route') ? '/?route=' : '/';
+  if (/^\/wiki(\/|$)/.test(url.pathname)) return '/wiki';
+  if (!url.pathname.startsWith('/api/')) return '/otra';
   return Object.hasOwn(routes, url.pathname) ? url.pathname : '/api/otra';
 }
 
@@ -171,6 +174,21 @@ export async function handleApi(
   return response;
 }
 
+/**
+ * Lo que no está en el build. Una ruta del visor (`/wiki/...`) recibe
+ * `index.html`; un archivo (con extensión, o en `/assets/`), un 404 que nadie
+ * guarda. Recién publicada una versión, un centro de datos puede no tener
+ * todavía sus archivos: respondiendo ahí la página, con la cabecera de
+ * `/assets/` (un año, public/_headers), el navegador se quedaba con ella en vez
+ * del archivo y el sitio abría en blanco, también después (22-12-2026).
+ */
+export function handleMissing(request: Request, assets: Env['ASSETS']): Promise<Response> {
+  const url = new URL(request.url);
+  const isFile = url.pathname.startsWith('/assets/') || /\.[^/]*$/.test(url.pathname);
+  if (isFile) return Promise.resolve(new Response(null, { status: 404, headers: { 'cache-control': 'no-store' } }));
+  return assets.fetch(new Request(new URL('/', url), request));
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: WorkerContext): Promise<Response> {
     const started = Date.now();
@@ -196,6 +214,8 @@ export default {
       recordUse(env.USO, { route: useRoute(url, API_ROUTES), cache: 'none', status: response.status, ms: Date.now() - started });
       return response;
     }
-    return env.ASSETS.fetch(request);
+    const response = await handleMissing(request, env.ASSETS);
+    recordUse(env.USO, { route: useRoute(url, API_ROUTES), cache: 'none', status: response.status, ms: Date.now() - started });
+    return response;
   },
 };
