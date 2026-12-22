@@ -128,7 +128,7 @@ export const DATA = {
   plannerPointSearch: (target: 'a' | 'b') => `[data-planner-point-search="${target}"]`,
   pointSearchInput: '[data-point-search-input]',
   pointHit: (kind: 'stop' | 'place' | 'corner') => `[data-point-hit="${kind}"]`,
-  /** «Cuándo» del planificador (planner-when.tsx): el modo va en el valor; día y hora con «Salir a las» o «Llegar a las». */
+  /** Los filtros del planificador (cuándo, orden, pasaje, en qué líneas); «Cuándo» va en el valor; día y hora con «Salir a las» o «Llegar a las». */
   plannerWhen: '[data-planner-when]',
   plannerWhenDay: '[data-planner-when-day]',
   plannerWhenTime: '[data-planner-when-time]',

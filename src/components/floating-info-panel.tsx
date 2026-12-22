@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import type { FloatingInfoPanelProps } from '@/types/ui-contracts';
 
 interface Props extends FloatingInfoPanelProps {
-  /** En escritorio el panel mide lo que su contenido (hasta el alto disponible) en vez de ocupar toda la altura. */
+  /** El panel mide lo que su contenido, hasta el alto disponible (en el teléfono, hasta la media altura), en vez de ocuparlo todo. */
   fit?: boolean;
 }
 
@@ -46,6 +46,8 @@ const SNAP_HEIGHT: Record<SheetSnap, string> = {
   // Deja a la vista el header (h-12) más un respiro, también bajo un notch.
   full: 'h-[min(calc(90dvh+0.5rem-var(--sheet-bottom)),calc(100dvh-3.5rem-env(safe-area-inset-top)-var(--sheet-bottom)))]',
 };
+/** La media altura de una ficha corta (`fit`): lo que mide su contenido, con el tope de la media. */
+const FIT_HALF_HEIGHT = 'h-auto max-h-[max(min(58dvh,calc(100dvh-18.5rem-var(--sheet-bottom))),min(58dvh,15rem))]';
 /** Lo que queda sobre la hoja expandida a mano: el header (h-12) y 8 px. */
 const DRAG_TOP_PX = 56;
 /** Menos alto que esto a la vista para lo recién pedido: la hoja sube entera. */
@@ -91,6 +93,7 @@ export function FloatingInfoPanel({
   description,
   eyebrow,
   eyebrowLine = 'text',
+  titleIcon,
   actions,
   headerTools,
   children,
@@ -294,7 +297,7 @@ export function FloatingInfoPanel({
       data-snap={shown}
       className={cn(
         'pointer-events-none fixed inset-x-2 bottom-[var(--sheet-bottom)] z-30 sm:pb-[env(safe-area-inset-bottom)]',
-        SNAP_HEIGHT[shown],
+        fit && shown === 'half' ? FIT_HALF_HEIGHT : SNAP_HEIGHT[shown],
         'transition-[height] duration-300 ease-out motion-reduce:transition-none',
         'sm:left-auto sm:right-[64px] sm:bottom-3 sm:top-16 sm:h-auto sm:max-h-none sm:transition-none',
         fit && 'sm:bottom-auto',
@@ -402,6 +405,11 @@ export function FloatingInfoPanel({
                   (peek || compactShown) && 'max-sm:truncate',
                 )}
               >
+                {titleIcon && (
+                  <span aria-hidden className="mr-2 inline-flex align-[-3px] text-muted-foreground [&_svg]:size-[18px]">
+                    {titleIcon}
+                  </span>
+                )}
                 {title}
               </h2>
             </div>

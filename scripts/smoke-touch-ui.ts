@@ -507,14 +507,15 @@ const SCENARIOS: Scenario[] = [
         if (!drawn) run.fail('la opción abierta no se dibujó en el mapa');
       }
 
-      const when = planner.getByRole('radiogroup', { name: 'Cuándo' });
-      await tapOn(run, when.getByRole('radio', { name: 'Salir a las' }));
+      // La lista la abre el sistema: se elige la opción, sin tocarla.
+      const when = planner.getByRole('combobox', { name: 'Cuándo' });
+      await when.selectOption({ label: 'Salir a las' });
       const time = planner.locator(DATA.plannerWhenTime);
       if (await stays(run, time, 'la hora de «Salir a las»')) {
         if (run.c.device.input === 'ios') await focusWithoutZoom(run, time, 'hora del planificador');
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       }
-      await tapOn(run, when.getByRole('radio', { name: 'Salir ahora' }));
+      await when.selectOption({ label: 'Salir ahora' });
       await wait(400);
 
       const about = planner.locator(DATA.plannerAbout);
