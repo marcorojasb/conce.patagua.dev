@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { LineRow } from '@/components/line-row';
 import { routeSymbolsNode, useRouteSymbols, useRouteSymbolsOf } from '@/components/route-access-mark';
@@ -440,10 +440,12 @@ function joinDetails(parts: readonly string[]): ReactNode {
   const shown = parts.filter(Boolean);
   if (shown.length < 2) return shown[0] ?? '';
   return shown.map((text, i) => (
-    <span key={text} className="whitespace-nowrap">
-      {text}
-      {i < shown.length - 1 && ' ·'}
-    </span>
+    <Fragment key={text}>
+      <span className="whitespace-nowrap">
+        {text}
+        {i < shown.length - 1 && ' ·'}
+      </span>{' '}
+    </Fragment>
   ));
 }
 

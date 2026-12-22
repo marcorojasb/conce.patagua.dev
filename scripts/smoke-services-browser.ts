@@ -5105,7 +5105,7 @@ step('L1b Cerca de ti con la estación del Biotrén a una caminata: próximos tr
     await waitForUrl(page, (u) => u.searchParams.get('stop') === 'osm-310000768', 'the station row opens its sheet');
     // En la ficha, con la próxima van las dos salidas que le siguen en el itinerario.
     const next = page.getByRole('region', { name: 'Próximas pasadas' });
-    await visible(next.getByText(/sale de aquí · luego \d{2}:\d{2} y \d{2}:\d{2}/), 'the following L2 departures');
+    await visible(next.filter({ hasText: /sale de aquí · luego \d{2}:\d{2} y \d{2}:\d{2}/ }), 'the following L2 departures');
   });
   // A más de 1.500 m de toda estación, ninguna fila de estación.
   await withSession({ url: '/', geolocation: { latitude: -36.8432, longitude: -73.0335 } }, async ({ page }) => {
@@ -5591,8 +5591,8 @@ step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida 
     }
     if (tab.background !== selected.background) fail(`Dark active tab ${tab.background} differs from the chosen segment ${selected.background}.`);
 
-    // Fuera de la ficha: el alcance de «Ahora en el mapa» y los filtros de la barra lateral.
-    await goto(page, '/');
+    // Fuera de la ficha: el alcance de «Ahora en el mapa» (que va con alguna línea) y los filtros de la barra lateral.
+    await goto(page, '/?lineas=401');
     await page.getByRole('button', { name: UI.microsStatus }).tap();
     await visible(page.getByRole('radiogroup', { name: UI.microsScope }), `"${UI.microsScope}"`);
     short.push(...(await shortControls(page)));
