@@ -36,9 +36,13 @@ export function MapOverlayColumn({
   );
 }
 
-/** Un elemento de la columna: recibe el puntero y no pasa del ancho de la columna. */
+/**
+ * Un elemento de la columna: recibe el puntero y no pasa del ancho de la
+ * columna. Vacío no deja un hueco; la región que anuncia a los lectores de
+ * pantalla (MapHints) no cuenta como vacía: escondida no se oiría.
+ */
 export function OverlayItem({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('pointer-events-auto max-w-full', className)}>{children}</div>;
+  return <div className={cn('pointer-events-auto max-w-full empty:hidden has-[>:only-child:empty:not([role=status])]:hidden', className)}>{children}</div>;
 }
 
 /** Queda contenido más abajo en la zona de arriba (se desplaza y no está al final). */

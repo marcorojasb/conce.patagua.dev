@@ -10,21 +10,21 @@
 // ficha.
 
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Clock, LayoutGrid, Map as MapIcon, Search, X } from 'lucide-react';
+import { ChevronRight, Clock, LayoutGrid, Map as MapIcon } from 'lucide-react';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
+import { FilterField } from '@/components/ui/filter-field';
 import { List } from '@/components/ui/list';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { StatusDot } from '@/components/ui/status-dot';
 import { Pictogram } from '@/components/brand/pictogram';
-import { useFavorites } from '@/components/favorite-button';
+import { useFavoriteItems } from '@/hooks/use-favorite-items';
 import { LineRowContent, RouteMarks } from '@/components/line-row';
 import { RouteSymbols, routeSymbolsNode, useLineSymbols, useRouteSymbols } from '@/components/route-access-mark';
 import { RouteBadge } from '@/components/route-badge';
 import { StopRow } from '@/components/stop-row';
-import { findRoute, ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
+import { ROUTES_BY_ID, useRoutesVersion } from '@/data/routes';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { useMeasuredServiceToday } from '@/realtime/measured-service';
 import {
@@ -45,11 +45,10 @@ import {
   type GroupSearchResult,
   type RouteGroup,
 } from '@/lib/route-labels';
-import { findStop } from '@/lib/stop-index';
 import { linesAtStop, stopCode } from '@/lib/stop-lines';
 import { CONTACT_PAGE } from '@/lib/contact';
 import { cn } from '@/lib/utils';
-import type { Route, StopWithRoutes } from '@/types/transport';
+import type { Route } from '@/types/transport';
 import type { SidebarProps } from '@/types/ui-contracts';
 
 type ListFilter = 'all' | 'micro' | 'interurban' | 'biotren';
@@ -198,19 +197,7 @@ export function Sidebar({
 
   const offScheduleCount = onMap.filter((r) => hiddenByFilter.has(r.id)).length;
   // Favoritos que existen en el visor (las micros, recién al llegar su chunk).
-  const favorites = useFavorites();
-  const favoriteRoutes = useMemo(() => {
-    void routesVersion;
-    const found = favorites.lines.flatMap((code) => {
-      const match = findRoute(code);
-      return match ? [match.route] : [];
-    });
-    return [...new Set(found)];
-  }, [favorites.lines, routesVersion]);
-  const favoriteStops = useMemo(() => {
-    void routesVersion;
-    return favorites.stops.map((id) => findStop(id)).filter((stop): stop is StopWithRoutes => !!stop);
-  }, [favorites.stops, routesVersion]);
+  const { routes: favoriteRoutes, stops: favoriteStops } = useFavoriteItems();
   const favoritesCount = favoriteRoutes.length + favoriteStops.length;
 
   const isOpen = (group: ListGroup) => (group.match === 'open') !== expanded.has(expandKey(q, group.key));
@@ -302,27 +289,14 @@ export function Sidebar({
         >
           <div className="space-y-2 border-b p-3">
             <div className="flex items-center gap-2">
-              <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute inset-y-0 left-2.5 my-auto size-3.5 text-muted-foreground" />
-                <Input
-                  ref={searchRef}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Línea o destino"
-                  aria-label="Buscar recorrido por número, empresa o destino"
-                  className={cn('pl-8', query ? 'pr-10 md:pr-8' : 'pr-2')}
-                />
-                {query && (
-                  <button
-                    type="button"
-                    onClick={clearSearch}
-                    aria-label="Borrar búsqueda"
-                    className="absolute inset-y-0 right-0 my-auto grid size-10 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-ring md:right-1.5 md:size-6"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                )}
-              </div>
+              <FilterField
+                ref={searchRef}
+                value={query}
+                onChange={setQuery}
+                onClear={clearSearch}
+                placeholder="Línea o destino"
+                aria-label="Buscar recorrido por número, empresa o destino"
+              />
               {/* Filtro de la lista y del mapa, al lado del buscador: un botón que
                   queda apretado, no un renglón entero para un interruptor. */}
               <button

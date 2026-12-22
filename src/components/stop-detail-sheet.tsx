@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   Accessibility,
   ChevronRight,
@@ -6,13 +6,15 @@ import {
   Footprints,
   Info,
   Radio,
+  Search,
   Share2,
 } from 'lucide-react';
 import type { StopShareCard } from '@/brand/share-card';
 import { BiotrenFaresFromStation } from '@/components/biotren-fares-from-station';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { SHEET_TOOL } from '@/components/sheet-context';
+import { SHEET_TOOL, useSheet } from '@/components/sheet-context';
+import { FilterField } from '@/components/ui/filter-field';
 import { List } from '@/components/ui/list';
 import { LineRow } from '@/components/line-row';
 import { RouteBadge } from '@/components/route-badge';
@@ -45,6 +47,7 @@ import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { findOppositeStop, type OppositeStop } from '@/lib/opposite-stop';
 import { directionsServing, endsAt, operatorListRoutesAt, serviceHoursOfDay } from '@/lib/stop-services';
 import { hourPresenceLabel, scheduledHoursRange, SERVICE_DAY_HOURS, serviceDayHour } from '@/lib/stop-service-labels';
+import { anyLineMatches, FILTER_MIN_LINES } from '@/lib/stop-line-filter';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
 import type { LiveDirections } from '@/lib/stop-schedule-list';
 import { followStop, getFollowedStop, subscribeFollowedStop, unfollowStop } from '@/lib/followed-stop';
@@ -128,6 +131,11 @@ export function StopDetailSheet({
   const wikidata = stop.wikidata ? BIOTREN_WIKIDATA[stop.wikidata] : undefined;
   const hasAbout = !!wikidata && !!(wikidata.openedYear || wikidata.imageUrl || wikidata.wikipediaEs);
   const [shareCard, setShareCard] = useState<StopShareCard | null>(null);
+  // Buscar una línea en esta ficha: null, el campo cerrado. Otro paradero parte sin búsqueda.
+  const [search, setSearch] = useState<{ stopId: string; query: string } | null>(null);
+  const searching = search?.stopId === stop.id ? search : null;
+  const query = searching?.query ?? '';
+  const found = query.trim() === '' || anyLineMatches(routes, stop.id, query);
   const linesProps: StopLinesViewProps = {
     stopId: stop.id,
     onSelectRoute,
@@ -139,6 +147,7 @@ export function StopDetailSheet({
     hourlyLoading: frequency.loading,
     showEmptyHourly: !!freqStopId && hasRoutes,
     liveLines,
+    query,
   };
 
   return (
@@ -154,6 +163,21 @@ export function StopDetailSheet({
       description={stopSummary(stop, routes, isBiotrenStation)}
       headerTools={
         <>
+          {routes.length >= FILTER_MIN_LINES && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className={SHEET_TOOL}
+              title="Buscar una línea en este paradero"
+              aria-pressed={searching != null}
+              onClick={() => setSearch(searching ? null : { stopId: stop.id, query: '' })}
+              data-stop-search
+            >
+              <Search className="size-[18px]" aria-hidden />
+              <span className="sr-only">Buscar una línea en este paradero</span>
+            </Button>
+          )}
           <FavoriteButton stop={stop.id} />
           {routes.length > 0 && (
             <Button
@@ -192,6 +216,7 @@ export function StopDetailSheet({
       }
       contentClassName="space-y-6"
     >
+      {searching && <StopLineSearch query={query} onChange={(next) => setSearch({ stopId: stop.id, query: next })} onClose={() => setSearch(null)} />}
       <AccessibilityBadges stop={stop} />
 
       <StopDetourNotice stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />
@@ -201,10 +226,16 @@ export function StopDetailSheet({
       {opposite && <OppositeStopRow opposite={opposite} lineCount={routes.length} onSelectStop={onSelectStop} />}
 
       {/* Arriba lo en vivo; en un paradero solo de la 302/304, el aviso de que la fuente no las sigue. */}
-      {liveStopCode(stop.id) && (
-        <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowMicros={onShowMicros} detoured={detoured} />
+      {found ? (
+        <>
+          {liveStopCode(stop.id) && (
+            <LiveArrivalsBlock live={live} routes={routes} micros={micros} onShowMicros={onShowMicros} detoured={detoured} query={query} />
+          )}
+          <StopLinesView {...linesProps} />
+        </>
+      ) : (
+        <Notice data-stop-search-empty>Ninguna línea de este paradero con «{query.trim()}».</Notice>
       )}
-      <StopLinesView {...linesProps} />
 
       {/* La lista de abajo ya trae todas las líneas (stop-schedule-list.ts): esta va solo si no cargó. */}
       {hasRoutes && !!windows.error && <RoutesSection stopId={stop.id} routes={routes} onSelectRoute={onSelectRoute} />}
@@ -249,6 +280,36 @@ export function StopDetailSheet({
   );
 }
 
+/** El campo de «Buscar una línea»: arriba del contenido, con el foco puesto; en el teléfono sube la hoja, que el teclado tapa la mitad. */
+function StopLineSearch({ query, onChange, onClose }: { query: string; onChange: (query: string) => void; onClose: () => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const { reveal } = useSheet();
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+    reveal(ref.current?.closest('[data-radix-scroll-area-viewport]') ?? null, Infinity);
+    // Solo al abrirse: después la altura la elige la persona.
+  }, []);
+  return (
+    <div className="flex" data-stop-search-field>
+      <FilterField
+        ref={ref}
+        value={query}
+        onChange={onChange}
+        placeholder="Línea o destino"
+        aria-label="Buscar una línea en este paradero"
+        alwaysClear
+        clearLabel="Cerrar la búsqueda"
+        onClear={onClose}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return;
+          event.stopPropagation();
+          onClose();
+        }}
+      />
+    </div>
+  );
+}
+
 interface StopLinesViewProps {
   stopId: string;
   onSelectRoute: (id: string, directionId?: DirectionId) => void;
@@ -261,6 +322,8 @@ interface StopLinesViewProps {
   showEmptyHourly: boolean;
   /** Sentidos que ya van en las llegadas en vivo (useLiveDirections): no se repiten. */
   liveLines: LiveDirections;
+  /** Lo que se busca en la ficha: solo las líneas que calzan. */
+  query: string;
 }
 
 /**
@@ -278,6 +341,7 @@ function StopLinesView({
   hourlyLoading,
   showEmptyHourly,
   liveLines,
+  query,
 }: StopLinesViewProps) {
   // En un festivo, lo que cambia en el Biotrén y la 302/304 (holiday-service.ts).
   const { day, holiday } = serviceDayHour(new Date(now));
@@ -302,19 +366,22 @@ function StopLinesView({
         </Notice>
       )}
       {hasRoutes ? (
-        <NextStopServicesBlock stopId={stopId} routes={routes} windows={windows} now={now} onSelectRoute={onSelectRoute} live={liveLines} />
+        <NextStopServicesBlock stopId={stopId} routes={routes} windows={windows} now={now} onSelectRoute={onSelectRoute} live={liveLines} query={query} />
       ) : (
         <Notice icon={<Info />}>Sin recorridos asociados a este paradero.</Notice>
       )}
-      <FrequencyBlock
-        stopId={stopId}
-        routes={routes}
-        hourly={hourly}
-        loading={hourlyLoading}
-        showEmpty={showEmptyHourly}
-        windows={windows}
-        now={now}
-      />
+      {/* La tira es del paradero entero: buscando una línea, no dice nada de ella. */}
+      {query.trim() === '' && (
+        <FrequencyBlock
+          stopId={stopId}
+          routes={routes}
+          hourly={hourly}
+          loading={hourlyLoading}
+          showEmpty={showEmptyHourly}
+          windows={windows}
+          now={now}
+        />
+      )}
     </>
   );
 }

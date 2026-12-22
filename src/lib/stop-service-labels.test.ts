@@ -56,9 +56,9 @@ describe('rótulos de las horas del paradero', () => {
     expect(nextServiceDetail(service({ headwayMin: 10 }))).toBe('');
     expect(lastServiceDetail(service({ windowEdge: 'last' }))).toBe('');
     // La primera y la última que midió el GPS: hora típica de varios días, con «aprox.» y la fuente.
-    expect(nextServiceDetail(service({ windowEdge: 'first', passesInDay: 40, measured: true }))).toBe('primera pasada del día · con GPS');
-    expect(nextServiceDetail(service({ windowEdge: 'last', measured: true }))).toBe('última pasada del día · con GPS');
-    expect(lastServiceDetail(service({ windowEdge: 'last', measured: true }))).toBe('con GPS');
+    expect(nextServiceDetail(service({ windowEdge: 'first', passesInDay: 40, measured: true }))).toBe('primera pasada del día');
+    expect(nextServiceDetail(service({ windowEdge: 'last', measured: true }))).toBe('última pasada del día');
+    expect(lastServiceDetail(service({ windowEdge: 'last', measured: true }))).toBe('');
     expect(isApproxPass(service({ windowEdge: 'last', measured: true }))).toBe(true);
   });
 });

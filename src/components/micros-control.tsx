@@ -11,6 +11,11 @@
 // - abajo, en la misma tarjeta, la fila de avisos de servicio (antes un chip
 //   suelto debajo).
 //
+// Sin líneas en el mapa no hay nada que contar: con el mapa vacío la barra
+// dice por dónde partir (start-points.tsx) y con una ficha abierta no va (la
+// fila de avisos sí). Antes «Sin líneas en el mapa» acompañaba a cada ficha,
+// también con un viaje dibujado.
+//
 // En el teléfono queda en una fila (≤ 52 px): las dos cifras, ocultar y un
 // chevron que abre el resto. En escritorio el resto está siempre abierto y
 // «Ocultar» lleva la palabra. Sin título a la vista (la región se llama
@@ -23,6 +28,7 @@ import { AlertTriangle, ChevronDown, EyeOff } from 'lucide-react';
 import { GpsLineSummary, GpsLinesTally, GpsStatusList } from '@/components/gps-status-list';
 import { ActionLink, MicrosCounts, type BarState } from '@/components/micros-counts';
 import { ServiceNoticeRow } from '@/components/service-notice';
+import { StartPoints } from '@/components/start-points';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
 import { useClock } from '@/hooks/use-clock';
 import { useIsDesktop } from '@/hooks/use-media-query';
@@ -33,6 +39,8 @@ import { useSimulationStatus } from '@/realtime/use-simulated-vehicles';
 import type { GpsModeView, MicrosControlProps, SimulationScope } from '@/types/ui-contracts';
 
 const AGE_TICK_MS = 5_000;
+
+const BAR = 'surface-control w-[min(20rem,calc(100vw-4.5rem))] text-detalle md:w-80 md:text-cuerpo';
 
 const SCOPE_OPTIONS: readonly SegmentedOption<SimulationScope>[] = [
   { value: 'visible', name: 'Mis líneas', label: 'Mis líneas' },
@@ -158,7 +166,7 @@ export function MicrosControl({
   scope,
   onScopeChange,
   gps,
-  onOpenLines,
+  start,
   compact = false,
   onRetrySchedule,
   selectedRouteId = null,
@@ -170,7 +178,24 @@ export function MicrosControl({
   const now = useClock(AGE_TICK_MS, mode === 'on' && gps.fetchedAt != null);
   const [statusOpen, setStatusOpen] = useStickyState('micros.statusOpen', false);
   const toggleStatus = () => setStatusOpen(!statusOpen);
-  const state: BarState = mode === 'off' ? 'off' : gpsHeadline(gps).state;
+  const headline = gpsHeadline(gps).state;
+  const notices = onOpenNotices && <ServiceNoticeRow onOpen={onOpenNotices} />;
+  if (mode === 'on' && headline === 'no-lines') {
+    if (!start && !onOpenNotices) return null;
+    return (
+      <section
+        aria-label={start ? 'Por dónde partir' : 'Avisos de servicio'}
+        data-micros-control
+        data-mode={mode}
+        // Sin puertas ni avisos no queda una tarjeta vacía.
+        className={cn(BAR, 'empty:hidden')}
+      >
+        {start && <StartPoints actions={start} className="p-0.5 md:p-1" />}
+        {notices}
+      </section>
+    );
+  }
+  const state: BarState = mode === 'off' || headline === 'no-lines' ? 'off' : headline;
   const showStatus = mode === 'on' && !compact && (desktop || statusOpen);
 
   return (
@@ -178,13 +203,13 @@ export function MicrosControl({
       aria-label="Ahora en el mapa"
       data-micros-control
       data-mode={mode}
-      className="surface-control w-[min(20rem,calc(100vw-4.5rem))] text-detalle md:w-80 md:text-cuerpo"
+      className={BAR}
     >
       {/* Sin título a la vista: las cifras dicen qué es («con GPS», «estimadas») y la región lleva el nombre.
           En el teléfono 2 px de margen: con botones de 40 px la fila mide 44–50 px (G13 pide ≤ 52). */}
       <div className="p-0.5 md:p-1">
         <div className="flex min-h-10 items-center gap-0.5">
-          <MicrosCounts state={state} gps={gps} now={now} onOpenLines={onOpenLines} />
+          <MicrosCounts state={state} gps={gps} now={now} />
           <button
             type="button"
             onClick={() => onModeChange(mode === 'off' ? 'on' : 'off')}
@@ -225,7 +250,7 @@ export function MicrosControl({
         />
       )}
       {mode === 'on' && compact && <CompactNotice gps={gps} selectedRouteId={selectedRouteId} compact />}
-      {onOpenNotices && <ServiceNoticeRow onOpen={onOpenNotices} />}
+      {notices}
     </section>
   );
 }

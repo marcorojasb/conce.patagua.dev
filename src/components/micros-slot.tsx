@@ -7,7 +7,7 @@ import { MicrosControl } from '@/components/micros-control';
 import { useGpsMode } from '@/hooks/use-gps-mode';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import type { Route } from '@/types/transport';
-import type { MicrosMode, SimulationScope } from '@/types/ui-contracts';
+import type { MicrosMode, SimulationScope, StartActions } from '@/types/ui-contracts';
 
 interface MicrosSlotProps {
   mode: MicrosMode;
@@ -18,7 +18,8 @@ interface MicrosSlotProps {
   routes: readonly Route[];
   selectedRouteId: string | null;
   stopLive: LiveArrivalsSnapshot | null;
-  onOpenLines: () => void;
+  /** Por dónde partir con el mapa vacío; sin ella, la barra no va mientras no haya qué contar. */
+  start?: StartActions;
   /** Teléfono con una ficha abierta: la fila de las cifras y, si algo falla, una línea. */
   compact: boolean;
   /** Detalle GPS por línea plegado: ficha abierta en escritorio o avisos debajo. */
@@ -36,7 +37,7 @@ export const MicrosSlot = memo(function MicrosSlot({
   routes,
   selectedRouteId,
   stopLive,
-  onOpenLines,
+  start,
   compact,
   detailCollapsed,
   onRetrySchedule,
@@ -50,7 +51,7 @@ export const MicrosSlot = memo(function MicrosSlot({
       scope={scope}
       onScopeChange={onScopeChange}
       gps={gps}
-      onOpenLines={onOpenLines}
+      start={start}
       compact={compact}
       onRetrySchedule={onRetrySchedule}
       selectedRouteId={selectedRouteId}
