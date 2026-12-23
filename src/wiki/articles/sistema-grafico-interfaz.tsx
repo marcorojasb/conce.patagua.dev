@@ -1394,6 +1394,11 @@ export default function SistemaGraficoInterfaz() {
           En el teléfono, al bajar por la ficha la cabecera se encoge al sobretítulo y el título; la descripción y las
           acciones vuelven al subir hasta arriba. Así el contenido gana el alto que ocupaban.
         </p>
+        <p>
+          Asomada, con la hoja abajo y solo la cabecera a la vista, la ficha suma bajo el título un renglón con el dato
+          de ahora: en una línea, lo mismo que «Ahora» en Info («En servicio · próxima salida 08:35»); en un paradero, la
+          próxima micro en vivo. Sin dato de ahora no se agrega nada.
+        </p>
 
         <h3 className="pt-2 text-[14px] font-semibold">Anatomía de la barra de recorridos</h3>
         <p>

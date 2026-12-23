@@ -155,6 +155,12 @@ export interface FloatingInfoPanelProps {
    * insignia de una línea (30 px). Los íconos se centran en esa línea.
    */
   eyebrowLine?: 'text' | 'badge';
+  /**
+   * El dato de ahora en un renglón (la próxima llegada, si la línea anda): solo
+   * con la hoja asomada en el teléfono, donde el contenido no se ve. A media
+   * altura lo dice el contenido y no se repite.
+   */
+  summary?: ReactNode;
   children: ReactNode;
   className?: string;
   contentClassName?: string;
