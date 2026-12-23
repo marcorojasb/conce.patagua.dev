@@ -10,7 +10,7 @@
 // mañana. Bitácora: docs/research/viaducto-chacabuco-gps-2026-12-22.md.
 
 import { RouteBadge } from '@/components/route-badge';
-import { DataTable, FactStrip, Lead, Section, SourceLink, Sources, Timeline } from './_components';
+import { CollapsibleSection, DataTable, FactStrip, Lead, Section, SourceLink, Sources, Timeline } from './_components';
 
 const SRC = {
   diarioAjuste: {
@@ -89,7 +89,7 @@ export default function ViaductoChacabuco() {
         <p>
           El <strong>viaducto Chacabuco</strong> une el Puente Bicentenario con la Av. Chacabuco por sobre la vía del
           tren: de San Pedro de la Paz al centro sin pasar por Esmeralda. Con su apertura se acabó el viraje a la
-          izquierda de Costanera a Esmeralda. Ocho servicios que doblaban ahí dan ahora una vuelta por el acceso al
+          izquierda de Costanera a Esmeralda. Ocho servicios de <a href="/wiki/micros-urbanas-gran-concepcion">micros urbanas</a> que doblaban ahí dan ahora una vuelta por el acceso al
           puente; desde Esmeralda siguen igual y ningún paradero cambia.
         </p>
         <p>
@@ -168,7 +168,7 @@ export default function ViaductoChacabuco() {
         />
       </Section>
 
-      <Section title="Fuentes">
+      <CollapsibleSection title="Bibliografía">
         <Sources>
           <SourceLink href={SRC.diarioAjuste.href}>{SRC.diarioAjuste.label}</SourceLink>
           <SourceLink href={SRC.diarioApertura.href}>{SRC.diarioApertura.label}</SourceLink>
@@ -177,7 +177,7 @@ export default function ViaductoChacabuco() {
           <SourceLink href={SRC.canal9.href}>{SRC.canal9.label}</SourceLink>
           <SourceLink href={SRC.sabes03.href}>{SRC.sabes03.label}</SourceLink>
         </Sources>
-      </Section>
+      </CollapsibleSection>
     </div>
   );
 }
