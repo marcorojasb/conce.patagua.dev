@@ -6,19 +6,27 @@
 // 2026), casi todo por la duración.
 //
 // - Donde el GPS midió cada cuánto pasan, las salidas de ese sentido se
-//   rehacen con ese intervalo, alineadas a la mitad del viaje: el intervalo de
+//   rehacen con lo medido, alineadas a la mitad del viaje: el intervalo de
 //   una hora es el de las micros que en esa hora van por el recorrido, y una
 //   micro va por la mitad cuando lleva media duración. Cada viaje dura lo que
 //   midió el GPS para esa hora (`t`, por la hora de la mitad del viaje); sin
-//   eso, lo del programa por la corrección del sentido (o de la red).
+//   eso, lo del programa por la corrección del sentido (o de la red). Con las
+//   micros que andan a la vez (`r`), sale una cada duración ÷ r (ley de
+//   Little): el intervalo mediano, con micros apelotonadas, es más corto que el
+//   medio, y en uno de cada diez sentidos y horas el mapa ponía 1,21 veces o
+//   más las que el GPS ve (con r, 1,05; hábiles del 14 al 18 dic 2026). Entre
+//   una hora y la siguiente el cursor gasta lo que queda del intervalo con el
+//   ritmo de cada hora, así una hora con pocas micros no se salta las
+//   siguientes.
 // - Las horas sin intervalo quedan sin salidas, como en la tira de Horarios;
 //   con las franjas de los tiempos de viaje, solo dentro del horario de
 //   servicio del día. Con el horario medido del sentido (de la primera a la
-//   última micro, measuredDirectionWindow), un viaje de una hora medida no
-//   sale antes de la primera ni llega después de la última: en la hora en que
-//   empieza o termina el servicio el intervalo es de las pocas micros que
-//   corren, no de la hora entera (con eso, a las 5 y a las 23 el mapa ponía 3
-//   a 5 veces las micros que ve el GPS). Una hora sin intervalo porque la app casi siempre dio
+//   última micro, measuredDirectionWindow), en la hora en que empieza o
+//   termina el servicio las micros andan solo en una parte de la hora (sin
+//   eso, a las 5 y a las 23 el mapa ponía 3 a 5 veces las que ve el GPS): con
+//   `r`, que es el promedio de la hora entera, las micros de esa hora se
+//   juntan en la parte con servicio y la mitad de cada viaje cae dentro; sin
+//   `r`, ningún viaje sale antes de la primera ni llega después de la última. Una hora sin intervalo porque la app casi siempre dio
 //   el sentido sin GPS (`a` ≥ NO_GPS_HOUR_PCT) no es una hora sin micros: ahí
 //   va el programa corregido.
 // - Programa corregido: el intervalo del programa a esa hora por cuánto más
@@ -119,12 +127,12 @@ interface HourRatios {
   duration: (number | null)[];
 }
 
-function hourRatios(measured: MeasuredDirection, byHour: readonly (ProgramHour | null)[]): HourRatios {
+function hourRatios(measured: MeasuredDirection, byHour: readonly (ProgramHour | null)[], headways = departureHeadways(measured)): HourRatios {
   const headway: (number | null)[] = Array(HOURS).fill(null);
   const duration: (number | null)[] = Array(HOURS).fill(null);
   byHour.forEach((program, hour) => {
     if (!program) return;
-    const h = measured.h[hour] ?? 0;
+    const h = headways[hour] ?? 0;
     if (h > 0) {
       const ratio = h / (3600 / program.trips);
       if (usableRatio(ratio)) headway[hour] = ratio;
@@ -177,12 +185,20 @@ export interface DepartureOptions {
   trip?: readonly number[];
   /**
    * Horario medido del sentido, [primera, última] micro en minutos del día de
-   * servicio: un viaje de una hora con intervalo medido no sale antes ni
-   * llega después.
+   * servicio. En una hora medida con micros en ruta, la mitad de cada viaje
+   * cae dentro; sin ellas, el viaje entero (no sale antes ni llega después).
    */
   window?: readonly [number, number] | null;
   /** La corrección del programa a cada hora (para la duración sin `trip` y las horas de `programHours`). */
   ratioAt?: (hour: number) => ProgramRatio;
+  /**
+   * Por hora de reloj: cuántas micros andan a la vez por el sentido, en
+   * promedio (0 = sin dato). En una hora medida con dato, sale una cada
+   * duración ÷ micros en ruta (ley de Little), y si el horario medido toma
+   * solo parte de la hora, esas micros se juntan en esa parte (son un
+   * promedio de la hora entera).
+   */
+  onRoute?: readonly number[];
 }
 
 /**
@@ -198,7 +214,7 @@ export function measuredDepartures(
   program: readonly ScheduledTrip[],
   hours: ReadonlySet<number> | null = null,
   programHours: ReadonlySet<number> | null = null,
-  { trip, ratioAt, window }: DepartureOptions = {},
+  { trip, ratioAt, window, onRoute }: DepartureOptions = {},
 ): ScheduledTrip[] | null {
   if (program.length === 0) return null;
   const byStart = [...program].sort((a, b) => a[0] - b[0]);
@@ -214,13 +230,6 @@ export function measuredDepartures(
   };
   const allowed = (hour: number) => hours == null || hours.has(hour);
   const measuredAt = (hour: number) => headwaySeconds[hour] > 0 && allowed(hour);
-  /** Intervalo de la hora en minutos; 0 sin salidas. */
-  const headwayAt = (hour: number): number => {
-    if (measuredAt(hour)) return headwaySeconds[hour] / 60;
-    const planned = byHour[hour];
-    if (!planned || !programHours?.has(hour) || !allowed(hour)) return 0;
-    return (60 / planned.trips) * Math.max(1, ratio(hour).headway ?? 1);
-  };
   const durationAt = (middle: number): number => {
     const hour = clockHour(middle);
     const measured = trip?.[hour] ?? 0;
@@ -228,13 +237,32 @@ export function measuredDepartures(
     const planned = durationNear(middle - durationNear(middle) / 2);
     return Math.max(1, Math.round(planned * (ratio(hour).duration ?? 1)));
   };
+  /** Parte de la hora de `minute` dentro del horario medido (1 sin horario). */
+  const inService = (minute: number): number => {
+    if (!window) return 1;
+    const from = Math.floor(minute / 60) * 60;
+    return Math.max(0, Math.min(from + 60, window[1]) - Math.max(from, window[0])) / 60;
+  };
+  /** Intervalo en minutos en `minute` (la mitad del viaje); 0 sin salidas. */
+  const headwayAt = (minute: number): number => {
+    const hour = clockHour(minute);
+    if (measuredAt(hour)) {
+      const cars = onRoute?.[hour] ?? 0;
+      if (!(cars > 0)) return headwaySeconds[hour] / 60;
+      const share = inService(minute);
+      return (durationAt(minute) * (share > 0 ? share : 1)) / cars;
+    }
+    const planned = byHour[hour];
+    if (!planned || !programHours?.has(hour) || !allowed(hour)) return 0;
+    return (60 / planned.trips) * Math.max(1, ratio(hour).headway ?? 1);
+  };
   const out: ScheduledTrip[] = [];
   // Cursor en la mitad del viaje: avanza el intervalo de su hora y salta las horas sin salidas.
   let middle = SERVICE_START;
   let resumed = true;
   while (middle < SERVICE_END) {
     const hour = clockHour(middle);
-    const headway = headwayAt(hour);
+    const headway = headwayAt(middle);
     if (headway <= 0) {
       middle = (Math.floor(middle / 60) + 1) * 60;
       resumed = true;
@@ -246,11 +274,45 @@ export function measuredDepartures(
     resumed = false;
     const duration = durationAt(middle);
     const start = Math.round(middle - duration / 2);
-    const inWindow = !window || !measuredAt(hour) || (start >= window[0] && start + duration <= window[1]);
+    const byOnRoute = (onRoute?.[hour] ?? 0) > 0;
+    const inWindow =
+      !window ||
+      !measuredAt(hour) ||
+      (byOnRoute ? middle >= window[0] && middle <= window[1] : start >= window[0] && start + duration <= window[1]);
     if (inWindow && start >= SERVICE_START && (out.length === 0 || start > out[out.length - 1][0])) out.push([start, duration]);
-    middle += headway;
+    // Hasta la próxima: un intervalo, gastado con el de cada hora que cruza; una hora sin salidas corta.
+    let left = 1;
+    let at = middle;
+    while (at < SERVICE_END) {
+      const step = headwayAt(at);
+      if (step <= 0) break;
+      const end = (Math.floor(at / 60) + 1) * 60;
+      const fits = (end - at) / step;
+      if (fits >= left) {
+        at += left * step;
+        break;
+      }
+      left -= fits;
+      at = end;
+    }
+    middle = at;
   }
   return out.length > 0 ? out : null;
+}
+
+/**
+ * Intervalo de las salidas en cada hora medida, en segundos (0 sin intervalo
+ * medido), para comparar con el programa: la duración del viaje sobre las
+ * micros que andan a la vez (ley de Little: si andan r y cada viaje dura t,
+ * sale una cada t / r) o, sin eso, el intervalo mediano.
+ */
+export function departureHeadways(measured: Pick<MeasuredDirection, 'h' | 't' | 'r'>): number[] {
+  return measured.h.map((median, hour) => {
+    if (!(median > 0)) return 0;
+    const trip = measured.t?.[hour] ?? 0;
+    const onRoute = measured.r?.[hour] ?? 0;
+    return trip > 0 && onRoute > 0 ? Math.round(trip / onRoute) : median;
+  });
 }
 
 /** Horas de reloj que el GPS no pudo medir porque la app casi siempre dio el sentido sin GPS. */
@@ -336,6 +398,7 @@ export function withMeasuredFrequency(
           trip: measured.t,
           ratioAt,
           window: windowOf(code),
+          onRoute: measured.r,
         });
       } else if (withNetwork && network?.day.headway != null) {
         trips = measuredDepartures(NO_HEADWAY, program, null, ALL_HOURS, { ratioAt: networkAt });

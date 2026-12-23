@@ -56,6 +56,12 @@ export interface MeasuredDirection {
    * `source` «service» y si alguna hora lo tiene.
    */
   t?: readonly number[];
+  /**
+   * Por hora: cuántas micros andan a la vez por el sentido, en promedio
+   * (mediana de los días); 0 = sin dato. Solo con `source` «service» y si
+   * alguna hora lo tiene.
+   */
+  r?: readonly number[];
   stops: MeasuredStopTimes | null;
 }
 
@@ -102,9 +108,11 @@ function parseDirection(raw: unknown): MeasuredDirection | null {
   if (!h || !w) return null;
   const a = hourly(d.a);
   const t = hourly(d.t);
+  const r = hourlyMicros(d.r);
   const direction: MeasuredDirection = { h, w, m: hourlyMicros(d.m), stops: parseStops(d) };
   if (a && a.every((v) => v <= 100)) direction.a = a;
   if (t && t.some((v) => v > 0)) direction.t = t;
+  if (r && r.some((v) => v > 0)) direction.r = r;
   return direction;
 }
 
