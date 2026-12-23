@@ -185,10 +185,10 @@ export const ARTICLES: ArticleMeta[] = [
     title: 'Viaducto Chacabuco · Puente Bicentenario ↔ Av. Chacabuco',
     navTitle: 'Viaducto Chacabuco',
     summary:
-      'El viaducto que une el Puente Bicentenario con Av. Chacabuco, abierto el 22-dic-2026: el cambio en el viraje de Costanera a Esmeralda, los ocho servicios de micros que lo hacen y lo que vio el GPS el primer día.',
+      'El viaducto que une el Puente Bicentenario con Av. Chacabuco, abierto el 22-dic-2026: el cambio en el viraje de Costanera a Esmeralda, los ocho servicios de micros que lo hacen y lo que ve el GPS desde que abrió.',
     section: 'urbanos',
-    updated: '2026-12-22',
-    keywords: ['Puente Chacabuco', 'Puente Bicentenario', 'Costanera', 'Esmeralda', 'San Pedro de la Paz', 'MOP', '20J', '21Q', '22J', '22R', '22S', '22X', '40N', '63G', 'desvío'],
+    updated: '2026-12-23',
+    keywords: ['Puente Chacabuco', 'Puente Bicentenario', 'Costanera', 'Esmeralda', 'San Pedro de la Paz', 'MOP', '20J', '21Q', '22J', '22R', '22S', '22X', '40N', '63G', '40G', '63I', '22C', 'desvío'],
     Component: lazy(() => import('./articles/viaducto-chacabuco')),
   },
   {

@@ -4,10 +4,10 @@
 // de las 09:00 (prensa del día). Con ella se eliminó el viraje a la
 // izquierda de la Costanera a Esmeralda, y la Seremi de Transportes ajustó desde
 // las 10:00 el recorrido de los servicios que doblaban ahí (prensa del 22-dic,
-// que cita a @MTTBiobio). Lo que hicieron las micros ese día sale del GPS: los
-// reportes fuera del trazado que guarda el recolector (de la apertura a las 09:45) y las
-// posiciones en vivo de toda la red (/api/route-vehicles) en dos muestras de la
-// mañana. Bitácora: docs/research/viaducto-chacabuco-gps-2026-12-22.md.
+// que cita a @MTTBiobio). Lo que hicieron las micros sale del GPS: los reportes
+// fuera del trazado que guarda el recolector, del 21-dic (antes de abrir) a la
+// mañana del 23-dic, y los desvíos que marcó su detector. Bitácora:
+// docs/research/viaducto-chacabuco-gps-2026-12-22.md.
 
 import { RouteBadge } from '@/components/route-badge';
 import { CollapsibleSection, DataTable, FactStrip, Lead, Section, SourceLink, Sources, Timeline } from './_components';
@@ -57,14 +57,19 @@ const CHANGED = [
   { operator: 'Rengo Lientur', line: '63', services: [['63G', '#0d7215']] },
 ] as const;
 
-// Micros que bajaban por Costanera hacia Esmeralda el 22-dic, por dónde
-// siguieron. «Sin ver la vuelta»: llegaron a Esmeralda sin un reporte dentro de
-// la vuelta (el GPS informa cada ~30 s). Antes de las 10:00, solo lo que el
-// recolector guarda fuera del trazado: se ven las que tomaron el viaducto.
-const SEEN: Array<{ hours: string; loop?: number; unseen?: number; viaduct: number }> = [
-  { hours: 'hasta 09:45', viaduct: 5 },
-  { hours: '10:00–10:27', loop: 9, unseen: 5, viaduct: 1 },
-  { hours: '11:13–11:25', loop: 2, unseen: 1, viaduct: 0 },
+// Micros que el GPS vio al menos una vez en cada lugar, según los reportes que
+// el recolector guarda cuando una micro va a más de 60 m de su trazado (cada
+// ~30 s): una micro que pasó entre dos reportes no cuenta, así que son mínimos.
+// «Vuelta»: al oeste de Costanera, en el acceso al Puente Bicentenario, solo los
+// ocho servicios del ajuste. «Viaducto»: sobre el tablero, al oeste de la vía
+// férrea y en su eje, cualquier línea, separadas por el rumbo.
+const SEEN: Array<{ hours: string; loop: number; up: number; down: number }> = [
+  { hours: '21-dic, todo el día', loop: 15, up: 0, down: 0 },
+  { hours: '22-dic, hasta 10:00', loop: 16, up: 5, down: 0 },
+  { hours: '22-dic, 10:00–14:00', loop: 47, up: 10, down: 0 },
+  { hours: '22-dic, 14:00–18:00', loop: 44, up: 6, down: 2 },
+  { hours: '22-dic, 18:00–23:00', loop: 29, up: 6, down: 2 },
+  { hours: '23-dic, 06:00–09:35', loop: 31, up: 2, down: 11 },
 ];
 
 export default function ViaductoChacabuco() {
@@ -93,8 +98,8 @@ export default function ViaductoChacabuco() {
           puente; desde Esmeralda siguen igual y ningún paradero cambia.
         </p>
         <p>
-          Ninguna línea tiene el viaducto en su recorrido, y el primer día el GPS vio pocas micros cruzarlo, casi
-          todas antes de que rigiera el ajuste.
+          Ninguna línea tiene el viaducto en su recorrido, pero el GPS ve micros que lo usan: unas pocas hacia
+          Chacabuco y, desde la tarde del 22-dic, algunas que bajan al puente rumbo a San Pedro.
         </p>
       </Lead>
 
@@ -128,27 +133,33 @@ export default function ViaductoChacabuco() {
         </Sources>
       </Section>
 
-      <Section title="El primer día, según el GPS">
-        <DataTable columns={['Hora', 'Por la vuelta', 'Sin ver la vuelta', 'Por el viaducto']} fitsPhone>
+      <Section title="Lo que ve el GPS">
+        <DataTable columns={['Día y hora', 'Por la vuelta', 'Viaducto a Chacabuco', 'Viaducto al puente']} fitsPhone>
           {SEEN.map((row) => (
             <tr key={row.hours}>
               <td className="px-3 py-1.5 tabular-nums">{row.hours}</td>
-              <td className="px-3 py-1.5 tabular-nums">{row.loop ?? '–'}</td>
-              <td className="px-3 py-1.5 tabular-nums">{row.unseen ?? '–'}</td>
-              <td className="px-3 py-1.5 tabular-nums">{row.viaduct}</td>
+              <td className="px-3 py-1.5 tabular-nums">{row.loop}</td>
+              <td className="px-3 py-1.5 tabular-nums">{row.up}</td>
+              <td className="px-3 py-1.5 tabular-nums">{row.down}</td>
             </tr>
           ))}
         </DataTable>
         <p>
-          Antes de las 10:00, cinco micros de la 22X, 40N, 22S, 21Q y 24T siguieron por el viaducto hasta
-          Chacabuco y no pasaron por Esmeralda. El detector de desvíos del visor lo marcó solo en el paradero
-          Esmeralda esq. Nueva Costanera, de 09:33 a 09:51. Hacia el puente no bajó ninguna micro.
+          Son las micros que el GPS vio al menos una vez en cada lugar, así que son mínimos. La vuelta cuenta los
+          ocho servicios del ajuste: antes de abrir casi ninguno pasaba por ahí, y desde las 10:00 del 22-dic es lo
+          normal. Unas pocas siguieron por el viaducto hasta Chacabuco sin pasar por Esmeralda; el detector de
+          desvíos lo marcó el 22-dic en Esmeralda esq. Nueva Costanera, de 09:33 a 09:51.
+        </p>
+        <p>
+          El 23-dic en la mañana, micros que van a San Pedro, como la 40G, la 63I y la 22C, bajaron por el
+          viaducto al puente. El detector marcó Costanera esq. Central Norte, que diez recorridos saltaron de
+          07:03 a 09:21. Hasta ese día no había aviso oficial de este cambio.
         </p>
       </Section>
 
       <Section title="En el visor">
         <p>
-          El visor dibuja los recorridos con el GTFS de la app, que el 22-dic todavía trae el viraje directo a
+          El visor dibuja los recorridos con el GTFS de la app, que el 23-dic todavía trae el viraje directo a
           Esmeralda. El tramo distinto es corto y no cambia paraderos. Cuando la app publique el trazado nuevo,
           el visor lo dibuja solo desde la noche siguiente.
         </p>
@@ -164,6 +175,7 @@ export default function ViaductoChacabuco() {
             { date: '21-dic-2026', event: 'El MOP anuncia la apertura para el martes.', source: SRC.biobio21 },
             { date: '22-dic-2026', event: 'Se abre al tránsito, en la mañana.', source: SRC.sabes22 },
             { date: '22-dic-2026, 10:00', event: 'Rige el ajuste de los ocho servicios.', source: SRC.diarioAjuste },
+            { date: '23-dic-2026', event: 'El detector de desvíos marca Costanera esq. Central Norte: micros rumbo a San Pedro bajan por el viaducto.' },
           ]}
         />
       </Section>
