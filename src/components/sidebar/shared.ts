@@ -40,6 +40,9 @@ export const FOOTER_LINK =
 export const ROW_COLUMNS = 'grid grid-cols-[max-content_minmax(0,1fr)_auto_auto] items-center gap-x-1.5';
 export const ROW_ITEM = 'col-span-full grid grid-cols-subgrid items-center';
 // Fila con acción: el fondo al pasar el puntero sobresale 8 px a la izquierda,
-// así el texto queda alineado con el título de la sección (como ListRow).
+// así el texto queda alineado con el título de la sección (como ListRow). Su
+// alto mínimo (44 px; 40 en el computador, con el relleno) va en la fila de su
+// grilla y no con min-h: con min-h, Safari deja cada fila del alto que tuvo
+// cuando la barra era angosta, aunque después se ensanche.
 export const ROW_BUTTON =
-  '-ml-2 col-span-3 grid min-h-11 min-w-0 grid-cols-subgrid items-center rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none md:min-h-10 [&>[data-livery]]:justify-start';
+  '-ml-2 col-span-3 grid min-w-0 grid-cols-subgrid grid-rows-[minmax(2rem,auto)] items-center rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none md:grid-rows-[minmax(1.75rem,auto)] [&>[data-livery]]:justify-start';
