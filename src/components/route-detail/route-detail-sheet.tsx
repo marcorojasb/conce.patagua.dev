@@ -70,6 +70,7 @@ export function RouteDetailSheet({
   onFocusRoute,
   onSelectStop,
   onShowRecharge,
+  onSelectProject,
 }: RouteDetailSheetProps) {
   const now = useNow();
   const schedule = useRouteSchedule(route, now);
@@ -186,6 +187,7 @@ export function RouteDetailSheet({
               routeKm={routeKm}
               onShowDirection={showDirection}
               onShowRecharge={onShowRecharge}
+              onSelectProject={onSelectProject}
             />
             <RouteReportLink code={route.code} />
           </TabScroll>

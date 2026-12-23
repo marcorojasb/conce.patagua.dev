@@ -695,6 +695,10 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           diseño o la ficha BIP de su RS.
           Hoy se ven las líneas que comparten pista con el tráfico.
         </p>
+        <p className="text-[13px]">
+          La ficha de cada línea que iría por el corredor lo lleva en «En proyecto», con los kilómetros de su recorrido
+          que van por él: la 302 y la 304 hacen el tramo entero, y algunas micros urbanas, una parte.
+        </p>
         <p className="text-[12px]">
           <MapLink project="corredor-ruta-160">Ver la Ruta 160 en el mapa →</MapLink>
         </p>

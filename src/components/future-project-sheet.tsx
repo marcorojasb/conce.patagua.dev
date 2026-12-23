@@ -9,6 +9,7 @@ import { AlertTriangle, ExternalLink, FileCheck, Milestone } from 'lucide-react'
 import { AboutDataFold, SourceList } from '@/components/about-data-fold';
 import type { PictogramId } from '@/brand/pictograms';
 import { Pictogram } from '@/components/brand/pictogram';
+import { LineBadges, type BadgeLine } from '@/components/line-badges';
 import { RouteBadge } from '@/components/route-badge';
 import { Button } from '@/components/ui/button';
 import { SourceChip } from '@/components/ui/data-rows';
@@ -30,10 +31,12 @@ import {
   type FutureProjectSource,
   type FutureProjectStop,
 } from '@/data/future-projects';
-import { findRoute } from '@/data/routes';
+import { findRoute, ROUTES_BY_ID } from '@/data/routes';
+import { useProjectRoutes } from '@/hooks/use-route-projects';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
 import { futureLineColor } from '@/lib/map-theme';
+import type { RouteProjectLink } from '@/lib/route-projects';
 import type { FutureProjectSheetProps } from '@/types/ui-contracts';
 
 const PROJECT_EYEBROW = (
@@ -69,6 +72,14 @@ function StopTag({ stop }: { stop: FutureProjectStop }) {
   return <StatusChip tone={stop.tag === 'nueva' ? 'dashed' : 'muted'}>{stop.tag}</StatusChip>;
 }
 
+/** Las líneas que toca el proyecto, enteras (los dos sentidos), en el orden de route-projects.ts. */
+function badgeLines(links: readonly RouteProjectLink[]): BadgeLine[] {
+  return links.flatMap((link) => {
+    const route = ROUTES_BY_ID.get(link.routeId);
+    return route ? [{ service: route.id, code: route.code, color: route.color, routeId: route.id, directionId: null }] : [];
+  });
+}
+
 /** Las fuentes con chip, sin repetir: el acto, la de la inversión y las que la ficha nombra. */
 function keySources(project: FutureProject): FutureProjectSource[] {
   const all = [{ ...project.act, chip: project.act.label }, ...(project.investment ? [project.investment.source] : []), ...project.sources];
@@ -80,10 +91,22 @@ function keySources(project: FutureProject): FutureProjectSource[] {
   });
 }
 
-export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onRetryTrace }: FutureProjectSheetProps) {
-  const theme = useCurrentTheme();
+export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onRetryTrace, onSelectRoute }: FutureProjectSheetProps) {
   const project = FUTURE_PROJECT_BY_ID.get(projectId);
   if (!project) return null;
+  return <ProjectSheet chrome={chrome} project={project} onFocus={onFocus} traceError={traceError} onRetryTrace={onRetryTrace} onSelectRoute={onSelectRoute} />;
+}
+
+function ProjectSheet({
+  chrome,
+  project,
+  onFocus,
+  traceError,
+  onRetryTrace,
+  onSelectRoute,
+}: Omit<FutureProjectSheetProps, 'projectId'> & { project: FutureProject }) {
+  const theme = useCurrentTheme();
+  const routeLinks = useProjectRoutes(project);
   const pictogram = MODE_PICTOGRAM[project.mode];
   const today = chileDate(new Date());
   const figures = [
@@ -175,6 +198,13 @@ export function FutureProjectSheet({ chrome, projectId, onFocus, traceError, onR
           <p className="mb-1 text-detalle text-muted-foreground">{project.line.label}</p>
           <StopStrip color={futureLineColor(project.mode, theme)} label={`${project.line.label} de ${project.title}`} stops={stops} />
         </section>
+
+        {routeLinks.length > 0 && (
+          <section aria-label="Líneas de hoy por aquí" data-future-routes>
+            <p className="mb-1.5 text-detalle text-muted-foreground">Líneas de hoy por aquí</p>
+            <LineBadges lines={badgeLines(routeLinks)} onSelectRoute={onSelectRoute} />
+          </section>
+        )}
 
         <section aria-label="Fuentes" data-future-sources>
           <p className="mb-1.5 text-detalle text-muted-foreground">Fuentes</p>

@@ -109,6 +109,7 @@ const STATES: State[] = [
   { id: 'linea-l2-horarios', url: '/?route=L2&tab=horarios', ready: surfaceShows(/EFE/) },
   { id: 'linea-20nf-sin-frecuencia', url: '/?route=20NF', ready: surfaceShows(/Sentidos/) },
   { id: 'linea-401-flota', url: '/?route=401', options: { fleet: 'fixtures' }, ready: surfaceShows(/Flota/) },
+  { id: 'linea-302-proyectos', url: '/?route=302', ready: surfaceShows(/En proyecto/) },
   { id: 'paradero-en-vivo', url: '/?stop=gtfs-stop-37477', options: { live: 'withBuses' }, ready: (page) => page.locator('[data-live-state="live"]').first().waitFor({ timeout: 15_000 }) },
   {
     id: 'linea-30qe-asomada',
@@ -218,7 +219,7 @@ const STATES: State[] = [
   { id: 'lugar-campus', url: '/?poi=osm-way-113312181', ready: surfaceShows(/Paraderos cerca/) },
   { id: 'corredor', url: '/?lineas=&corredores=1&corredor=concepcion-florida', ready: surfaceShows(/Florida/) },
   { id: 'bus-rural', url: '/?lineas=&micros=off&rurales=1&rural=CTR0402', ready: surfaceShows(/Bus rural subsidiado/) },
-  { id: 'tramo-futuro', url: '/?lineas=&micros=off&futuros=1&proyecto=biotren-extension-coronel-lota', ready: surfaceShows(/Coronel|Lota/) },
+  { id: 'tramo-futuro', url: '/?lineas=&micros=off&futuros=1&proyecto=biotren-extension-coronel-lota', ready: surfaceShows(/Líneas de hoy por aquí/) },
 ];
 
 // Cada artículo del wiki, leído de su registro (sin cargar React).
