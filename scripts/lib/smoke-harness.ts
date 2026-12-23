@@ -95,6 +95,13 @@ export async function launchBrowser(): Promise<Browser> {
 // ── Sesiones con /api interceptado ──────────────────────────────────────────
 
 export type VehiclesMode = 'fixtures' | 'empty' | 'unconfigured';
+/**
+ * La foto de toda la red del recolector (/api/network-vehicles): vacía por
+ * omisión (el recolector no consultó nada: el visor pide todo en tandas, como
+ * sin ella), con los sentidos de ejemplo que traen respuesta buena
+ * (route-vehicles.fixtures.ts) o caída (502).
+ */
+export type NetworkMode = 'empty' | 'fixtures' | 'down';
 
 // RENDERER (0x1F01) y UNMASKED_RENDERER_WEBGL (0x9246): el nombre de quien dibuja el WebGL.
 const GRAPHICS_CARD_SCRIPT = `(() => {
@@ -125,6 +132,7 @@ export interface OpenOptions {
   /** Deja la tarjeta de bienvenida como en una primera visita. */
   welcome?: boolean;
   vehicles?: VehiclesMode;
+  network?: NetworkMode;
   /** Sin el reloj fijo: el paso instala el reloj de Playwright. */
   playwrightClock?: boolean;
   /** Posición simulada con el permiso concedido, o el permiso negado. */
@@ -193,6 +201,8 @@ export interface Session {
   page: Page;
   liveStops: string[];
   vehicleQueries: string[][];
+  /** Cuántas veces se pidió la foto de toda la red (/api/network-vehicles). */
+  networkQueries: number;
   /** Cuerpos de los POST a /api/card-balance. */
   cardBalanceBodies: string[];
   /** Query de cada /api/traffic-tile (responde una tesela vacía). */
@@ -252,6 +262,7 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
     page,
     liveStops: [],
     vehicleQueries: [],
+    networkQueries: 0,
     cardBalanceBodies: [],
     trafficTiles: [],
     speedQueries: [],
@@ -295,6 +306,16 @@ export async function openSession(browser: Browser, baseUrl: string, options: Op
             }
           : vehicleFixtures.responseFor(pairs);
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (url.pathname === '/api/network-vehicles') {
+      session.networkQueries += 1;
+      const mode = options.network ?? 'empty';
+      if (mode === 'down') {
+        return route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'upstream' }) });
+      }
+      const services =
+        mode === 'fixtures' ? Object.fromEntries(Object.entries(vehicleFixtures.services).filter(([, service]) => service.status === 'ok')) : {};
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ fetchedAt: nowMs, services }) });
     }
     if (url.pathname === '/api/card-balance') {
       const on = options.cardBalance === 'on';

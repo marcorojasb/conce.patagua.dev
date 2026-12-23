@@ -477,6 +477,38 @@ describe('worker/velocidad', () => {
     expect(stale).toMatchObject({ lines: [], routes: {}, power: {}, electricPlates: ['KXFT12', 'VPRL54'] });
   });
 
+  it('sirve la foto de toda la red con la forma de /api/route-vehicles y 10 s de caché; una foto vieja es una falla', async () => {
+    const at = Date.now();
+    const binding = collector({
+      '/vehicles': {
+        at,
+        services: {
+          '24F:R': {
+            at: at - 10_000,
+            vehicles: [{ plate: 'PRUE10', lat: -36.8298, lng: -73.055, bearing: 239, reportedAt: at - 30_000, electric: true, universal: false }],
+          },
+        },
+      },
+    });
+    const res = await speedRoutes(binding)['/api/network-vehicles'].GET!(new Request('https://x.test/api/network-vehicles'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=10');
+    expect(await res.json()).toEqual({
+      fetchedAt: at,
+      services: {
+        '24F:R': {
+          status: 'ok',
+          fetchedAt: at - 10_000,
+          vehicles: [{ plate: 'PRUE10', lat: -36.8298, lng: -73.055, bearing: 239, reportedAt: at - 30_000, resourceId: null, isElectric: true }],
+        },
+      },
+    });
+    expect(binding.paths).toEqual(['/vehicles']);
+    // El recolector parado: el visor consulta él todos los sentidos.
+    const stale = collector({ '/vehicles': { at: at - 10 * 60_000, services: {} } });
+    expect((await speedRoutes(stale)['/api/network-vehicles'].GET!(new Request('https://x.test/api/network-vehicles'))).status).toBe(502);
+  });
+
   it('sirve los sentidos sin GPS según la app: líneas, sentidos y cuántos paraderos y micros, con 60 s de caché', async () => {
     const at = new Date(Date.now() - 4 * 60_000).toISOString();
     const binding = collector({
