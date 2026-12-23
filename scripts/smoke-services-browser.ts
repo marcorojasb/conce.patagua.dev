@@ -4329,8 +4329,11 @@ step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se d
       await page.setViewportSize({ width, height: 664 });
       await visible(brand, `wiki brand at ${width} px`);
       const cut = await brand.evaluate((el) => {
-        const title = el.parentElement!;
-        return title.scrollWidth > title.clientWidth ? `${title.clientWidth}/${title.scrollWidth}` : null;
+        // El nombre de la vista entero, y la marca con él dentro de su lugar (sin pisar los botones).
+        for (const box of [el.parentElement!, el.parentElement!.parentElement!]) {
+          if (box.scrollWidth > box.clientWidth) return `${box.clientWidth}/${box.scrollWidth}`;
+        }
+        return null;
       });
       if (cut) fail(`The wiki brand is cut at ${width} px: ${cut}`);
     }

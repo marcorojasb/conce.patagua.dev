@@ -173,8 +173,8 @@ export default function WikiApp() {
           </>
         }
         title="conce.patagua.dev/wiki"
-        phoneTitle="Wiki"
-        subtitle="Wiki del Gran Concepción"
+        section="Wiki"
+        sectionOnPhone
         theme={theme}
         onToggleTheme={toggleTheme}
       >

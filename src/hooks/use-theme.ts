@@ -12,8 +12,6 @@ import { useSyncExternalStore } from 'react';
 import type { Theme } from '@/types/transport';
 
 const STORAGE_KEY = 'conce.theme';
-const THEME_COLOR: Record<Theme, string> = { light: '#ffffff', dark: '#09090b' };
-
 function readInitial(): Theme {
   if (typeof window === 'undefined') return 'light';
   try {
@@ -28,10 +26,7 @@ function readInitial(): Theme {
 function applyToDocument(theme: Theme): void {
   if (typeof document === 'undefined') return;
   document.documentElement.classList.toggle('dark', theme === 'dark');
-  // La barra del navegador sigue al tema elegido en la página, no solo al del sistema.
-  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-    meta.setAttribute('content', THEME_COLOR[theme]);
-  });
+  // La barra del navegador no cambia: es de tinta, como la cabecera, en los dos temas (index.html).
 }
 
 let current: Theme = readInitial();

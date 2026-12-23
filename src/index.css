@@ -36,7 +36,8 @@
        non-text 3:1) to ~4.5:1 — keeps the gray hue but makes the focus ring
        legible in light mode. */
     --ring: 240 5% 35%;
-    --radius: 0.5rem;
+    /* Esquinas más rectas, como las de la insignia (lg 6 px, md 4 px, sm 2 px). */
+    --radius: 0.375rem;
     color-scheme: light;
     /* Tokens semánticos del visor. Un mismo valor sirve para texto y para el
        gráfico del mapa en cada tema (AA sobre el fondo y ≥ 3:1 sobre la
@@ -1094,7 +1095,7 @@
    solo cualquier cambio de paleta; la letra de los títulos, a la de los
    títulos del sitio. */
 :root {
-  --font-wiki-heading: theme('fontFamily.condensed');
+  --font-wiki-heading: theme('fontFamily.display');
   --wiki-link: var(--foreground);
   --wiki-border: var(--border);
   --wiki-surface: var(--card);

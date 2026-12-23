@@ -7,6 +7,7 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { escapeOnlyClosedHint } from '@/components/ui/tooltip';
 import type { Route } from '@/types/transport';
 import type { SidebarProps } from '@/types/ui-contracts';
 import { cn } from '@/lib/utils';
@@ -158,8 +159,10 @@ export function Sidebar({
           aria-label={dialog ? 'Recorridos' : undefined}
           tabIndex={dialog ? -1 : undefined}
           // El Escape de la navegación deja los diálogos en paz: este lo cierra él mismo.
+          // Si de paso cerró un tooltip (el del botón de la barra, que queda abierto
+          // detrás del diálogo), igual vale para cerrarla.
           onKeyDown={(e) => {
-            if (dialog && e.key === 'Escape' && !e.defaultPrevented) {
+            if (dialog && e.key === 'Escape' && (!e.defaultPrevented || escapeOnlyClosedHint(e.nativeEvent))) {
               e.preventDefault();
               onClose();
             }

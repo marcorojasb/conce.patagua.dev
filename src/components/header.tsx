@@ -1,11 +1,14 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Moon, PanelLeft, Search, Sun } from 'lucide-react';
+import { BRAND_COLORS, ISOTIPO_BOUNDS } from '@/brand/isotipo';
+import { BrandInsignia } from '@/components/brand/insignia';
 import { Isotipo } from '@/components/brand/isotipo';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { SEARCH_MODIFIER_KEY } from '@/lib/platform';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import type { Theme } from '@/types/transport';
 import type { HeaderProps } from '@/types/ui-contracts';
 
@@ -15,16 +18,17 @@ const CommandPalette = lazy(() => import('@/components/command-palette'));
 interface AppHeaderProps {
   /** A la izquierda de la marca: la barra lateral en el visor; volver al visor y el índice en el wiki. */
   leading: ReactNode;
-  /** Empieza con «conce»: se escribe como el logotipo, «conce» en negrita y el resto en gris. */
+  /** La dirección de la página («conce.patagua.dev», «conce.patagua.dev/wiki»), bajo `section`. */
   title: string;
+  /** Qué es la página, junto a la insignia: «Visor ciudadano», «Wiki». */
+  section: string;
   /**
-   * Bajo sm, en lugar de `title`. En el wiki la marca entera no cabe junto a
-   * «Índice»: a 390 px quedaba «conce.patag…» y a 280 px no quedaba nada.
+   * En el teléfono, `section` se lee junto a la insignia (el wiki: «Wiki»); si
+   * no, solo la insignia, para que quepan el buscador y el tema.
    */
-  phoneTitle?: string;
+  sectionOnPhone?: boolean;
   /** El visor rotula la página con la marca; en el wiki el h1 es el del artículo. */
   titleAs?: 'h1' | 'div';
-  subtitle: string;
   theme: Theme;
   onToggleTheme: () => void;
   /** Ranura derecha, antes del tema (el buscador del visor). */
@@ -33,54 +37,52 @@ interface AppHeaderProps {
   inert?: boolean;
 }
 
-/** «conce» en negrita y el resto del dominio en gris, como el logotipo (el nombre accesible no cambia). */
-function logotypeTitle(title: string): ReactNode {
-  if (!title.startsWith('conce')) return title;
-  return (
-    <>
-      conce<span className="font-normal text-muted-foreground">{title.slice('conce'.length)}</span>
-    </>
-  );
-}
-
 /**
- * Encabezado común del visor y del wiki: misma altura, marca y botones. No
- * importa datos (ni `@/data/routes`) para no arrastrar el GTFS al wiki. El
- * repositorio no va aquí: va al pie de la barra («Código abierto»), en los dos.
+ * Encabezado común del visor y del wiki: misma altura, marca y botones. Va en
+ * tinta en los dos temas (clase `dark`: sus botones y su buscador toman los
+ * tokens del tema oscuro), con la insignia «conce · Gran Concepción» como la de
+ * una línea. No importa datos (ni `@/data/routes`) para no arrastrar el GTFS al
+ * wiki. El repositorio no va aquí: va al pie de la barra («Código abierto»), en
+ * los dos.
  */
 export function AppHeader({
   leading,
   title,
-  phoneTitle,
+  section,
+  sectionOnPhone = false,
   titleAs: Title = 'div',
-  subtitle,
   theme,
   onToggleTheme,
   children,
   inert,
 }: AppHeaderProps) {
   return (
-    // Bajo 360 px, menos aire entre las piezas para que «conce.patagua.dev» quepa entero.
-    <header inert={inert} className="relative z-30 flex h-12 shrink-0 items-center gap-1.5 border-b bg-background/95 px-2 max-[359px]:gap-1 max-[359px]:px-1.5 md:h-14 md:gap-3 md:px-4">
+    <header
+      inert={inert}
+      data-app-header
+      className="dark relative z-30 flex h-12 shrink-0 items-center gap-1.5 border-b bg-background px-2 text-foreground max-[359px]:gap-1 max-[359px]:px-1.5 md:h-14 md:gap-3 md:px-4"
+    >
       {leading}
 
-      <div className="flex min-w-0 items-center gap-2 max-[359px]:gap-1.5">
-        <Isotipo className="size-8 shrink-0 md:size-9" />
-        {/* Una sola línea aunque los botones aprieten. */}
-        <div className="min-w-0 leading-tight">
-          <Title className="truncate text-destacado font-semibold tracking-tight">
-            {phoneTitle ? (
-              <>
-                <span className="sm:hidden">{phoneTitle}</span>
-                <span className="max-sm:hidden">{logotypeTitle(title)}</span>
-              </>
-            ) : (
-              logotypeTitle(title)
-            )}
-          </Title>
-          <div className="hidden truncate text-nota text-muted-foreground md:block">{subtitle}</div>
-        </div>
-      </div>
+      <Title className="flex min-w-0 items-center gap-2.5 max-[359px]:gap-1.5">
+        <BrandInsignia dark className={cn('h-[26px] w-auto shrink-0 md:h-7', sectionOnPhone && 'max-[359px]:hidden')} />
+        {/* Bajo 360 px la insignia y el nombre de la vista no caben junto a cuatro botones: va el isotipo, como manda el manual para lo chico. */}
+        {sectionOnPhone && (
+          <Isotipo
+            viewBox={`${ISOTIPO_BOUNDS.x0} ${ISOTIPO_BOUNDS.y0} ${ISOTIPO_BOUNDS.x1 - ISOTIPO_BOUNDS.x0} ${ISOTIPO_BOUNDS.y1 - ISOTIPO_BOUNDS.y0}`}
+            role="img"
+            aria-hidden={false}
+            aria-label="conce · Gran Concepción"
+            className="hidden size-[26px] shrink-0 max-[359px]:block"
+            style={{ color: BRAND_COLORS.turquesa }}
+          />
+        )}
+        {/* Una sola línea, entera: nada se corta con «…» (bajo 360 px el wiki deja lugar con el isotipo). */}
+        <span className={cn('min-w-0 leading-tight', !sectionOnPhone && 'max-md:sr-only')}>
+          <span className="block whitespace-nowrap font-display text-destacado font-bold">{section}</span>
+          <span className="hidden whitespace-nowrap text-nota text-muted-foreground md:block">{title}</span>
+        </span>
+      </Title>
 
       <div className="flex-1" />
 
@@ -141,8 +143,8 @@ export function Header({
         </Tooltip>
       }
       title="conce.patagua.dev"
+      section="Visor ciudadano"
       titleAs="h1"
-      subtitle="Visor del Gran Concepción"
       // El repositorio va solo al pie de la barra lateral («Código abierto»): en la
       // cabecera repetía el enlace y a 360 px cortaba la marca en «conce.patagu…».
       theme={theme}
