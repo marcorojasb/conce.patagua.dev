@@ -168,6 +168,8 @@ const MAX_SERVICE_MINUTE = 1_440 + 4 * 60;
 const MAX_FREQUENCY_DAYS = 60;
 /** Intervalos medidos de un sentido en una hora, sumando los días (28 días de una línea cada 2 min ≈ 840). */
 const MAX_FREQUENCY_INTERVALS = 100_000;
+/** Un viaje de punta a punta, como mucho (el recolector no cuenta los de más de 4 h). */
+const MAX_TRIP_SECONDS = 4 * 3_600;
 // Operador como sale del letrero del sentido ("Nueva Llacolén", "Vía Láctea").
 const OPERATOR = /^[\p{L}\p{N} .'’&-]{1,48}$/u;
 // Código de una línea en el GTFS ("14ZU", "201", "B02").
@@ -1171,6 +1173,12 @@ export interface FrequencyDirectionBody {
    * de 0). Con la mitad o más, esa hora no tiene intervalo medido.
    */
   a?: number[];
+  /**
+   * Por hora: cuánto dura el viaje de punta a punta, mediana de los días, en
+   * segundos; 0 = sin dato (solo de /service; va si alguna hora lo tiene). La
+   * hora es la de la mitad del viaje.
+   */
+  t?: number[];
   /** Paraderos del sentido, en orden (solo junto a f, l y d). */
   s?: string[];
   /**
@@ -1258,9 +1266,18 @@ export function readService(raw: unknown, now = Date.now()): FrequencyBody | nul
     const m = hourlyMicros(value.m);
     const n = hourly(value.n, MAX_FREQUENCY_INTERVALS);
     const a = hourly(value.a, 100);
+    const t = hourly(value.t, MAX_TRIP_SECONDS);
     const stops = readStopTimes(value);
     if (h.every((v) => v === 0) && !stops.f) continue;
-    body.directions[key] = { h, w, ...(m ? { m } : {}), ...(n ? { n } : {}), ...(a?.some((v) => v > 0) ? { a } : {}), ...stops };
+    body.directions[key] = {
+      h,
+      w,
+      ...(m ? { m } : {}),
+      ...(n ? { n } : {}),
+      ...(a?.some((v) => v > 0) ? { a } : {}),
+      ...(t?.some((v) => v > 0) ? { t } : {}),
+      ...stops,
+    };
   }
   return body;
 }
