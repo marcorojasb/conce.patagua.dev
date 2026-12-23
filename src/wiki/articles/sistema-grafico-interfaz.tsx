@@ -88,10 +88,9 @@ import { SPEED_BREAKS, SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds'
 import { categorize } from '@/hooks/use-air-quality';
 import type { PoiCategory, Theme } from '@/types/transport';
 import { cn } from '@/lib/utils';
-import { ArticleSummary, CollapsibleSection, FactStrip, KeyValueList, Section } from './_components';
+import { CollapsibleSection, FactStrip, KeyValueList, Lead, Section } from './_components';
 import { RowsSection } from './_rows-manual';
 
-const LINK = 'underline underline-offset-2';
 const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
 
 /** Muestra viva con su nombre y la regla de uso. */
@@ -579,45 +578,35 @@ export default function SistemaGraficoInterfaz() {
   const future = FUTURE_PROJECT_COLOR[theme];
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
-      <FactStrip
-        items={[
-          { label: 'Radio base', value: '6 px' },
-          { label: 'Toque mínimo', value: '44 × 44 px con el dedo' },
-          { label: 'Superficies', value: '3, opacas' },
-          { label: 'Texto mínimo', value: '11 px' },
-          { label: 'Movimiento', value: '150 a 220 ms' },
-        ]}
-        snapshot="23 dic 2026"
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Segunda parte del manual de normas gráficas. La primera,{' '}
-            <a href="/wiki/sistema-grafico" className={LINK}>
-              Sistema gráfico del visor
-            </a>
-            , trae la marca, el color, la letra y los pictogramas.
-          </>,
-          <>Aquí van los fundamentos de la interfaz: espaciado, radios, superficies, foco, toque, movimiento y temas.</>,
-          <>
-            Cada componente aparece como en el visor, con la regla de cuándo usarlo. Las muestras son los mismos
-            componentes de <code className="font-mono">src/components/ui</code>.
-          </>,
-          <>
-            Al final, la paleta del mapa base y de las capas temáticas, en el tema que tengas puesto, y la escala única para los datos que van de bien a mal, probada con daltonismo. Las piezas para
-            redes están en la tercera parte,{' '}
-            <a href="/wiki/sistema-grafico-piezas" className={LINK}>
-              Sistema gráfico · piezas para compartir
-            </a>
-            , y «Ir», la guía paso a paso del planificador, en la cuarta,{' '}
-            <a href="/wiki/sistema-grafico-ir" className={LINK}>
-              Sistema gráfico · Ir paso a paso
-            </a>
-            .
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            items={[
+              { label: 'Radio base', value: '6 px' },
+              { label: 'Toque mínimo', value: '44 × 44 px con el dedo' },
+              { label: 'Superficies', value: '3, opacas' },
+              { label: 'Texto mínimo', value: '11 px' },
+              { label: 'Movimiento', value: '150 a 220 ms' },
+            ]}
+            snapshot="23 dic 2026"
+          />
+        }
+      >
+        <p>
+          <strong>Sistema gráfico · interfaz</strong> es la segunda parte del manual de normas gráficas; la
+          primera, <a href="/wiki/sistema-grafico">Sistema gráfico del visor</a>, trae la marca, el color, la letra y
+          los pictogramas. Aquí van los fundamentos de la interfaz (espaciado, radios, superficies, foco, toque,
+          movimiento y temas) y cada componente como aparece en el visor, con la regla de cuándo usarlo. Las muestras
+          son los mismos componentes de <code className="font-mono">src/components/ui</code>.
+        </p>
+        <p>
+          Al final van la paleta del mapa base y de las capas temáticas, en el tema que tengas puesto, y la escala
+          única para los datos que van de bien a mal, probada con daltonismo. Las piezas para redes están en la
+          tercera parte, <a href="/wiki/sistema-grafico-piezas">Sistema gráfico · piezas para compartir</a>, y «Ir»,
+          la guía paso a paso del planificador, en la cuarta, <a href="/wiki/sistema-grafico-ir">Sistema gráfico · Ir
+          paso a paso</a>.
+        </p>
+      </Lead>
 
       <Section title="Fundamentos">
         <h3 className="text-[14px] font-semibold">Espaciado</h3>
@@ -1403,6 +1392,11 @@ export default function SistemaGraficoInterfaz() {
         <p>
           En el teléfono, al bajar por la ficha la cabecera se encoge al sobretítulo y el título; la descripción y las
           acciones vuelven al subir hasta arriba. Así el contenido gana el alto que ocupaban.
+        </p>
+        <p>
+          Asomada, con la hoja abajo y solo la cabecera a la vista, la ficha suma bajo el título un renglón con el dato
+          de ahora: en una línea, lo mismo que «Ahora» en Info («En servicio · próxima salida 08:35»); en un paradero, la
+          próxima micro en vivo. Sin dato de ahora no se agrega nada.
         </p>
 
         <h3 className="pt-2 text-[14px] font-semibold">Anatomía de la barra de recorridos</h3>

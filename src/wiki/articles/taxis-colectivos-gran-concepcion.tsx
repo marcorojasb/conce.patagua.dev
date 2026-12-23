@@ -5,11 +5,11 @@
 // Gran Concepción.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   KeyValueList,
+  Lead,
   NewsPulse,
   PendingBanner,
   Section,
@@ -32,37 +32,30 @@ export default function TaxisColectivosGranConcepcion() {
         gruesas que no tienen fuente quedan en "Datos pendientes".
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Modalidad', value: 'hasta 6 pasajeros' },
-          { label: 'Padrón', value: 'cerrado desde 2011' },
-          { label: 'Pago', value: 'solo efectivo' },
-          { label: 'Visor', value: 'no aparece' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            <strong>El visor no muestra taxis colectivos.</strong> Solo
-            muestra buses urbanos del GTFS oficial y Biotrén. Los colectivos
-            no publican GTFS.
-          </>,
-          <>
-            Son autos de hasta seis pasajeros en líneas fijas, con tarifa por
-            persona. Su régimen es la inscripción en el RNSTP (DS 212/1992).
-          </>,
-          <>
-            El padrón está cerrado desde la Ley 20.474 (2011). Un cupo solo
-            cambia de vehículo o de dueño.
-          </>,
-          <>
-            Quedan fuera de BusPay. Pagan en efectivo, con tarifa que
-            fija cada línea por resolución.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            items={[
+              { label: 'Modalidad', value: 'hasta 6 pasajeros' },
+              { label: 'Padrón', value: 'cerrado desde 2011' },
+              { label: 'Pago', value: 'solo efectivo' },
+              { label: 'Visor', value: 'no aparece' },
+            ]}
+          />
+        }
+      >
+        <p>
+          Los <strong>taxis colectivos</strong> son autos de hasta seis pasajeros en líneas fijas, con tarifa por
+          persona. Su régimen es la inscripción en el RNSTP (DS 212/1992), y el padrón está cerrado desde la Ley
+          20.474 (2011): un cupo solo cambia de vehículo o de dueño. Quedan fuera
+          de <a href="/wiki/buspay">BusPay</a> y se pagan en efectivo, con la tarifa que fija cada línea por
+          resolución.
+        </p>
+        <p>
+          <strong>El visor no muestra taxis colectivos</strong>: no publican GTFS.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[

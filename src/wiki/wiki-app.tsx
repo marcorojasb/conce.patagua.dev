@@ -30,6 +30,7 @@ import { backToVisor, getSlugFromPath, navigateTo, wikiPath } from './navigation
 import { WikiHome } from './wiki-home';
 import { INDEX_LABEL, WikiIndex, type SectionId } from './wiki-index';
 import { WikiNotFound } from './wiki-not-found';
+import './wiki-fonts.css';
 
 const WIKI_TITLE = 'Wiki — conce.patagua.dev';
 const INDEX_ID = 'indice-del-wiki';

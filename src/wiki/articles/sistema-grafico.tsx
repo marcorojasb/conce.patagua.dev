@@ -34,11 +34,11 @@ import { DETOUR_STYLE, MAP_THEME } from '@/lib/map-theme';
 import { TYPE_SCALE } from '@/lib/type-scale';
 import { cn } from '@/lib/utils';
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   KeyValueList,
+  Lead,
   Section,
   SourceLink,
   Sources,
@@ -390,58 +390,41 @@ export default function SistemaGrafico() {
   const g = ISOTIPO_GEOMETRY;
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
-      <FactStrip
-        items={[
-          { label: 'Marca', value: 'Insignia «conce»' },
-          { label: 'Pictogramas', value: `${PICTOGRAM_IDS.length} propios` },
-          { label: 'Grilla', value: '24 × 24, trazo 2' },
-          { label: 'Letra', value: 'Roboto Condensed, Inter y JetBrains Mono' },
-          { label: 'Naturaleza', value: 'Propia, ciudadana' },
-        ]}
-        snapshot="23 dic 2026"
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Este es el manual de normas gráficas de{' '}
-            <code className="font-mono">conce.patagua.dev</code>: la marca, los colores, la letra, los
-            pictogramas y cómo se dibujan las micros, los paraderos y los estados del dato.
-          </>,
-          <>
-            Es un sistema propio. Se inspira en el manual de Red de Santiago, en los manuales de la DTPR para
-            regiones y en la norma ISO 7001, pero no usa sus logos, su letra ni sus archivos.
-          </>,
-          <>
-            El visor es ciudadano y su marca no debe parecer del Estado: nada de logos del Ministerio, de Red ni
-            de la DTPR junto a la marca.
-          </>,
-          <>
-            Los íconos de acción (buscar, cerrar, centrar) siguen siendo los de Lucide. Los conceptos de
-            transporte llevan pictogramas propios.
-          </>,
-          <>
-            Cada muestra de esta página sale del mismo código que dibuja el visor. Los archivos se descargan al
-            final.
-          </>,
-          <>
-            Los fundamentos de la interfaz (espaciado, radios, superficies, movimiento) y los componentes están
-            en la segunda parte,{' '}
-            <a href="/wiki/sistema-grafico-interfaz" className={LINK}>
-              Sistema gráfico · interfaz
-            </a>
-            , las piezas para redes en la tercera,{' '}
-            <a href="/wiki/sistema-grafico-piezas" className={LINK}>
-              Sistema gráfico · piezas para compartir
-            </a>
-            , y la guía paso a paso del planificador en la cuarta,{' '}
-            <a href="/wiki/sistema-grafico-ir" className={LINK}>
-              Sistema gráfico · Ir paso a paso
-            </a>
-            .
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            items={[
+              { label: 'Marca', value: 'Insignia «conce»' },
+              { label: 'Pictogramas', value: `${PICTOGRAM_IDS.length} propios` },
+              { label: 'Grilla', value: '24 × 24, trazo 2' },
+              { label: 'Letra', value: 'Roboto Condensed, Inter y JetBrains Mono' },
+              { label: 'Naturaleza', value: 'Propia, ciudadana' },
+            ]}
+            snapshot="23 dic 2026"
+          />
+        }
+      >
+        <p>
+          El <strong>sistema gráfico</strong> es el manual de normas gráficas
+          de <code className="font-mono">conce.patagua.dev</code>: la marca, los colores, la letra, los pictogramas y
+          cómo se dibujan las micros, los paraderos y los estados del dato. Es un sistema propio: se inspira en el
+          manual de Red de Santiago, en los manuales de la DTPR para regiones y en la norma ISO 7001, pero no usa sus
+          logos, su letra ni sus archivos.
+        </p>
+        <p>
+          El visor es ciudadano y su marca no debe parecer del Estado: nada de logos del Ministerio, de Red ni de la
+          DTPR junto a ella. Los íconos de acción (buscar, cerrar, centrar) siguen siendo los de Lucide; los conceptos
+          de transporte llevan pictogramas propios. Cada muestra de esta página sale del mismo código que dibuja el
+          visor, y los archivos se descargan al final.
+        </p>
+        <p>
+          Los fundamentos de la interfaz y los componentes están en la segunda
+          parte, <a href="/wiki/sistema-grafico-interfaz">Sistema gráfico · interfaz</a>; las piezas para redes, en la
+          tercera, <a href="/wiki/sistema-grafico-piezas">Sistema gráfico · piezas para compartir</a>, y la guía paso
+          a paso del planificador, en la cuarta, <a href="/wiki/sistema-grafico-ir">Sistema gráfico · Ir paso a
+          paso</a>.
+        </p>
+      </Lead>
 
       <Section title="Principios">
         <ul className="ml-5 list-disc space-y-1.5">

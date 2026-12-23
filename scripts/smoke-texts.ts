@@ -60,6 +60,17 @@ async function startGuide(page: Page): Promise<void> {
   await page.locator(DATA.guideIsland).waitFor({ timeout: 15_000 });
 }
 
+/** Baja la hoja del teléfono hasta la asomada, arrastrando su manija. */
+async function peekSheet(page: Page): Promise<void> {
+  const box = await page.getByRole('button', { name: /Expandir panel|Reducir panel/ }).first().boundingBox();
+  if (!box) throw new Error('sin manija de la hoja');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 160, { steps: 8 });
+  await page.mouse.up();
+  await page.locator('[data-surface][data-snap="peek"]').waitFor();
+}
+
 /**
  * Las pantallas que se miden: cada ficha y panel del visor con los estados que
  * más texto ponen (avisos de cada tipo, desvíos, tacos, en vivo) y cada artículo
@@ -99,6 +110,25 @@ const STATES: State[] = [
   { id: 'linea-20nf-sin-frecuencia', url: '/?route=20NF', ready: surfaceShows(/Sentidos/) },
   { id: 'linea-401-flota', url: '/?route=401', options: { fleet: 'fixtures' }, ready: surfaceShows(/Flota/) },
   { id: 'paradero-en-vivo', url: '/?stop=gtfs-stop-37477', options: { live: 'withBuses' }, ready: (page) => page.locator('[data-live-state="live"]').first().waitFor({ timeout: 15_000 }) },
+  {
+    id: 'linea-30qe-asomada',
+    url: '/?route=30QE',
+    async ready(page) {
+      await surfaceShows(/Sentidos/)(page);
+      await peekSheet(page);
+      await page.locator('[data-sheet-summary]').waitFor();
+    },
+  },
+  {
+    id: 'paradero-asomada',
+    url: '/?stop=gtfs-stop-37477',
+    options: { live: 'withBuses' },
+    async ready(page) {
+      await page.locator('[data-live-state="live"]').first().waitFor({ timeout: 15_000 });
+      await peekSheet(page);
+      await page.locator('[data-sheet-summary] [data-next-live="live"]').waitFor();
+    },
+  },
   { id: 'paradero-medido', url: '/?stop=gtfs-stop-37520', options: { frequency: 'fixtures' }, ready: surfaceShows(/Más tarde|Próximas pasadas/) },
   {
     id: 'paradero-buscar',
@@ -217,8 +247,9 @@ function measure(page: Page): Promise<Measured[]> {
       const node = walker.currentNode as Text;
       if (!node.textContent?.trim()) continue;
       const parent = node.parentElement;
-      // Lo que solo oye un lector de pantalla no es texto de la pantalla, ni los créditos del mapa.
-      if (!parent || parent.closest('script,style,noscript,.sr-only,[aria-hidden="true"],.leaflet-control-attribution')) continue;
+      // Lo que solo oye un lector de pantalla no es texto de la pantalla, ni los créditos del mapa, ni las
+      // llamadas a una fuente del wiki («[3]»: un número que lleva a «Referencias», no palabras que leer).
+      if (!parent || parent.closest('script,style,noscript,.sr-only,[aria-hidden="true"],.leaflet-control-attribution,.wiki-cite')) continue;
       let block: Element | null = parent;
       while (block && block !== document.body && !isBlock(block)) block = block.parentElement;
       if (!block) continue;

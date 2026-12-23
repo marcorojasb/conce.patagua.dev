@@ -7,12 +7,12 @@
 // que aprobó el PE, forma matemática del polinomio.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   IssueNotice,
   KeyValueList,
+  Lead,
   NewsPulse,
   OperatorTable,
   PendingBanner,
@@ -20,8 +20,8 @@ import {
   SourceLink,
   Sources,
   Timeline,
-  VerifiedBanner,
   type OperatorRow,
+  VerifiedBanner,
 } from './_components';
 
 const LINK = 'underline underline-offset-2';
@@ -65,39 +65,32 @@ export default function PerimetroExclusionGranConcepcion2024() {
         polinomio.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Vigencia', value: '1-ene-2024 → 31-dic-2028' },
-          { label: 'Comunas', value: '7' },
-          { label: 'Unidades de negocio', value: '36' },
-          { label: 'Tarifa adulto', value: '$580' },
-          { label: 'Escolar · AM', value: '$190 · $290' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Régimen del MTT (art. 3° de la Ley 18.696) bajo el cual operan
-            los buses urbanos de 7 comunas desde el{' '}
-            <strong>1-ene-2024</strong>. Reemplazó a la licitación 2002.
-          </>,
-          <>
-            Tarifa única <strong>$580</strong> desde el 23-feb-2025. En
-            mar-2026 el Gobierno confirmó que no sube; después no hay
-            dato verificado.
-          </>,
-          <>
-            Pago electrónico: marcha blanca desde el 1-dic-2026 (ver{' '}
-            <a href="/wiki/buspay" className={LINK}>BusPay</a>).
-          </>,
-          <>
-            Define qué líneas urbanas trae el GTFS oficial. Los
-            interurbanos del mismo feed son de otros regímenes.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            items={[
+              { label: 'Vigencia', value: '1-ene-2024 → 31-dic-2028' },
+              { label: 'Comunas', value: '7' },
+              { label: 'Unidades de negocio', value: '36' },
+              { label: 'Tarifa adulto', value: '$580' },
+              { label: 'Escolar · AM', value: '$190 · $290' },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>Perímetro de Exclusión del Gran Concepción 2024</strong> es el régimen del MTT (art. 3° de la Ley
+          18.696) bajo el cual operan los buses urbanos de 7 comunas desde el <strong>1-ene-2024</strong>; reemplazó a
+          la licitación 2002. La tarifa única es <strong>$580</strong> desde el 23-feb-2025: en mar-2026 el Gobierno
+          confirmó que no sube y después no hay dato verificado. El pago electrónico está en marcha blanca desde el
+          1-dic-2026 (ver <a href="/wiki/buspay">BusPay</a>).
+        </p>
+        <p>
+          El perímetro define qué líneas urbanas trae el <a href="/wiki/gtfs-gran-concepcion">GTFS oficial</a>; los
+          interurbanos del mismo feed son de otros regímenes.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[

@@ -8,12 +8,12 @@
 
 import { FigureRow } from '@/components/ui/figure-row';
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   IssueNotice,
   KeyValueList,
+  Lead,
   NewsPulse,
   OperatorTable,
   PendingBanner,
@@ -38,41 +38,33 @@ export default function ConcepcionYumbel() {
         horaria oficial y razón social/RUT de cada operador.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Distancia', value: '~68 km (Ruta 146)' },
-          { label: 'Viaje', value: '~1 h – 1 h 30' },
-          { label: 'Tarifa adulto', value: '$2.000–$4.000 (agregadores)' },
-          { label: 'Régimen', value: 'Privado, sin licitación' },
-          { label: 'GTFS / BusPay', value: 'No / No' },
-          { label: 'Mapa', value: <MapLink corridor="concepcion-yumbel">Corredor Yumbel</MapLink> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Conecta el Gran Concepción con <strong>Yumbel</strong> (21.198
-            hab., 765,25 km²) por la Ruta 146, concesionada a Valles del
-            Biobío (grupo Sacyr) desde 2012.
-          </>,
-          <>
-            Lo cubren Línea Azul, Buses Bío Bío, Pullman Bus y Pullman Santa
-            María, que venden el tramo corto de rutas mayores. No hay contrato
-            MTT ni obligación de frecuencia.
-          </>,
-          <>
-            Cada 20 de enero y 20 de marzo la Fiesta de San Sebastián satura
-            la Ruta 146 y los terminales (250-350 mil personas por jornada,
-            según prensa).
-          </>,
-          <>
-            Sin GTFS, fuera de BusPay y sin app oficial. En Concepción sale
-            del Terminal Camilo Henríquez (hoy en obra según OSM).
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            items={[
+              { label: 'Distancia', value: '~68 km (Ruta 146)' },
+              { label: 'Viaje', value: '~1 h – 1 h 30' },
+              { label: 'Tarifa adulto', value: '$2.000–$4.000 (agregadores)' },
+              { label: 'Régimen', value: 'Privado, sin licitación' },
+              { label: 'GTFS / BusPay', value: 'No / No' },
+              { label: 'Mapa', value: <MapLink corridor="concepcion-yumbel">Corredor Yumbel</MapLink> },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>corredor del valle central</strong> une el Gran Concepción con Yumbel (21.198 hab., 765,25 km²)
+          por la Ruta 146, concesionada a Valles del Biobío (grupo Sacyr) desde 2012. Lo cubren Línea Azul, Buses Bío
+          Bío, Pullman Bus y Pullman Santa María, que venden el tramo corto de rutas mayores; no hay contrato MTT ni
+          obligación de frecuencia. No tiene GTFS, BusPay ni app oficial, y en Concepción sale del Terminal Camilo
+          Henríquez (hoy en obra según OSM).
+        </p>
+        <p>
+          Cada 20 de enero y 20 de marzo la Fiesta de San Sebastián satura la Ruta 146 y los terminales, con 250-350
+          mil personas por jornada según la prensa.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[

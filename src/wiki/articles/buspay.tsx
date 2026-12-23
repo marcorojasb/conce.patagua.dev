@@ -11,11 +11,11 @@
 // dueño del tema: los artículos de perímetros y corredores enlazan acá.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   KeyValueList,
+  Lead,
   NewsPulse,
   PendingBanner,
   Section,
@@ -41,51 +41,37 @@ export default function BusPay() {
         Biotrén, y qué pasa si el validador de la micro no funciona.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-12-14"
-        items={[
-          { label: 'Marcha blanca', value: 'desde 1-dic-2026' },
-          { label: '100% electrónico', value: '1-mar-2027 (podría correrse)' },
-          { label: 'Pagos electrónicos', value: 'más de 90 mil al 10-dic' },
-          { label: 'Tarifa adulto', value: '$580' },
-          { label: 'Tarjeta', value: '$1.550' },
-          { label: 'Recarga', value: '$580 a $25.000' },
-          { label: 'Operador', value: 'Consorcio Buspay (Busmatick)' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Sistema de pago electrónico para las micros del Gran
-            Concepción. Tarjeta <strong>Gran Concepción Conectado</strong>,
-            tarjeta bancaria o celular sin contacto, o código QR en la app
-            BusApp.
-          </>,
-          <>
-            <strong>Marcha blanca desde el martes 1-dic-2026</strong> en
-            cerca de 2.000 buses: se puede pagar en efectivo o electrónico.
-            Desde el <strong>1-mar-2027</strong> se elimina el efectivo a
-            bordo. Siguen las fallas de validadores, tarjetas bancarias y
-            TNE; la seremi las espera resueltas a fines de enero y no
-            descarta alargar la marcha blanca.
-          </>,
-          <>
-            La tarjeta cuesta <strong>$1.550</strong>. La tarifa adulto no
-            cambia: <strong>$580</strong>.
-          </>,
-          <>
-            Cubre 9 comunas y 38 empresas según la prensa del arranque
-            (11 comunas según Subtrans en ene-2026). El Biotrén sigue con
-            Conecta; la integración no estuvo al inicio.
-          </>,
-          <>
-            Los 4 centros de atención y los comercios de recarga están en
-            el mapa del visor:{' '}
-            <a href="/?recarga=1" className={LINK}>capa Recarga BusApp</a>.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-12-14"
+            items={[
+              { label: 'Marcha blanca', value: 'desde 1-dic-2026' },
+              { label: '100% electrónico', value: '1-mar-2027 (podría correrse)' },
+              { label: 'Pagos electrónicos', value: 'más de 90 mil al 10-dic' },
+              { label: 'Tarifa adulto', value: '$580' },
+              { label: 'Tarjeta', value: '$1.550' },
+              { label: 'Recarga', value: '$580 a $25.000' },
+              { label: 'Operador', value: 'Consorcio Buspay (Busmatick)' },
+            ]}
+          />
+        }
+      >
+        <p>
+          <strong>BusPay</strong> es el sistema de pago electrónico de las micros del Gran Concepción: se paga con la
+          tarjeta <strong>Gran Concepción Conectado</strong>, con tarjeta bancaria o celular sin contacto, o con un
+          código QR en la app BusApp. La tarjeta cuesta $1.550 y la tarifa adulto no cambia: $580. Cubre 9 comunas y
+          38 empresas según la prensa del arranque (11 comunas según Subtrans en ene-2026).
+          El <a href="/wiki/biotren">Biotrén</a> sigue con su tarjeta Conecta; la integración no estuvo al inicio.
+        </p>
+        <p>
+          La <strong>marcha blanca</strong> partió el martes 1-dic-2026 en cerca de 2.000 buses, que aceptan efectivo
+          o pago electrónico; desde el <strong>1-mar-2027</strong> se elimina el efectivo a bordo. Siguen las fallas
+          de validadores, tarjetas bancarias y TNE: la seremi las espera resueltas a fines de enero y no descarta
+          alargar la marcha blanca. Los 4 centros de atención y los comercios de recarga están en el mapa del visor,
+          en la <a href="/?recarga=1">capa Recarga BusApp</a>.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[

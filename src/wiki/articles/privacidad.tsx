@@ -4,7 +4,7 @@
 // dato en recordUse de worker/index.ts), este artículo cambia en el mismo PR.
 
 import { CONTACT_EMAIL, contactMailto } from '@/lib/contact';
-import { ArticleSummary, DataTable, FactStrip, Section, SourceLink, Sources } from './_components';
+import { DataTable, FactStrip, Lead, Section, SourceLink, Sources } from './_components';
 
 const REPO = 'https://github.com/marcorojasb/conce.patagua.dev';
 
@@ -22,32 +22,32 @@ function Rows({ rows }: { rows: [string, string, string][] }) {
 export default function Privacidad() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
-      <FactStrip
-        items={[
-          { label: 'Cuentas', value: 'No hay' },
-          { label: 'Cookies propias', value: 'Ninguna' },
-          { label: 'Visitas', value: 'Cloudflare Web Analytics, sin cookies' },
-          { label: 'Servidor', value: 'Cuenta llamadas por ruta, sin IP' },
-          { label: 'Publicidad', value: 'No hay' },
-        ]}
-        snapshot="2026-12-07"
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>No hay cuentas, publicidad ni cookies propias. Nada de lo que haces en el visor queda asociado a ti en el servidor.</>,
-          <>Las visitas se cuentan con Cloudflare Web Analytics, que no usa cookies ni identifica a las personas.</>,
-          <>
-            El servidor cuenta cuántas llamadas recibe y de qué tipo, para saber si el plan gratis alcanza. No guarda la IP, el
-            navegador ni qué paradero consultaste.
-          </>,
-          <>Tu ubicación, la tarjeta que guardes y el tema claro u oscuro quedan en tu teléfono o computador.</>,
-          <>
-            Algunas funciones le piden datos a otros servicios (el mapa base, el trazado a pie): esos servicios ven tu IP, como
-            cualquier sitio que visitas.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            items={[
+              { label: 'Cuentas', value: 'No hay' },
+              { label: 'Cookies propias', value: 'Ninguna' },
+              { label: 'Visitas', value: 'Cloudflare Web Analytics, sin cookies' },
+              { label: 'Servidor', value: 'Cuenta llamadas por ruta, sin IP' },
+              { label: 'Publicidad', value: 'No hay' },
+            ]}
+            snapshot="2026-12-07"
+          />
+        }
+      >
+        <p>
+          El visor cuida la <strong>privacidad</strong> sin cuentas, publicidad ni cookies propias: nada de lo que
+          haces en él queda asociado a ti en el servidor. Las visitas se cuentan con Cloudflare Web Analytics, que no
+          usa cookies ni identifica a las personas. El servidor cuenta cuántas llamadas recibe y de qué tipo, para
+          saber si el plan gratis alcanza, pero no guarda la IP, el navegador ni qué paradero consultaste.
+        </p>
+        <p>
+          Tu ubicación, la tarjeta que guardes y el tema claro u oscuro quedan en tu teléfono o computador. Algunas
+          funciones le piden datos a otros servicios (el mapa base, el trazado a pie), y esos servicios ven tu IP,
+          como cualquier sitio que visitas.
+        </p>
+      </Lead>
 
       <Section title="Qué se cuenta y para qué">
         <p>

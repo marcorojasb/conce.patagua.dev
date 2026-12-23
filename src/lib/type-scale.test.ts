@@ -77,11 +77,14 @@ describe('escala de letras', () => {
     const css = readFileSync(join(SRC, 'index.css'), 'utf8');
     const allowed = new Set(TYPE_SCALE.map((step) => step.px));
     // Créditos del mapa (10 px), la cifra de la calidad del aire en su círculo de 20 px (9 px)
-    // y el texto del wiki (16 y 15 px, su escala de lectura).
+    // y el texto del wiki (16 y 15 px, su escala de lectura, con el título del artículo y los de
+    // sus secciones en serif, como en un wiki).
     const exceptions = new Map([
       ['.leaflet-control-attribution', [10]],
       ['.aq-marker', [9]],
       ['.wiki-body > div', [16, 15]],
+      ['.wiki-title', [30, 36]],
+      ['.wiki-h2', [23, 25]],
     ]);
     const offenders: string[] = [];
     for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {

@@ -14,16 +14,12 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
 import { Pictogram } from '@/components/brand/pictogram';
-import { ArrivalRow, groupByLineAndDirection, stopDetourOf } from '@/components/live-arrivals-block';
 import { NearbyStation } from '@/components/nearby-station';
-import { useStopDetouredDirections } from '@/components/service-notice';
+import { NextArrivals } from '@/components/next-arrivals';
 import { StopRow } from '@/components/stop-row';
 import { List, ListRow } from '@/components/ui/list';
-import { ROUTES, useRoutesVersion } from '@/data/routes';
-import { useClock } from '@/hooks/use-clock';
-import { useAppMinutesCorrection } from '@/hooks/use-app-minutes-correction';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
-import { formatAge, indexLiveServices, LIVE_CLOCK_TICK_MS, liveStopCode, liveView } from '@/realtime/live-arrivals';
+import { liveStopCode } from '@/realtime/live-arrivals';
 import { getMyLocation, setMyLocationFollow, subscribeMyLocation } from '@/lib/my-location';
 import { dismissNearby, getNearby, NEARBY_RADIUS_M, subscribeNearby, walkLabel } from '@/lib/nearby';
 import { linesAtStop, stopCode } from '@/lib/stop-lines';
@@ -125,7 +121,7 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
                   setMyLocationFollow(false);
                   onSelectStop(item.id);
                 }}
-                after={index === 0 && liveHere ? <NearbyArrivals live={live} stopId={item.id} /> : undefined}
+                after={index === 0 && liveHere ? <NextArrivals live={live} stopId={item.id} lines={LINES_SHOWN} className="pb-1" listClassName="border-t" /> : undefined}
               />
             ))}
           </List>
@@ -176,72 +172,5 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
         </button>
       </div>
     </section>
-  );
-}
-
-/**
- * Las próximas micros del paradero más cercano según la fuente en vivo, en la
- * misma fila con hora que la ficha del paradero (ArrivalRow compacta): una por
- * línea y sentido, en un renglón, con la insignia chica, su destino, sus
- * minutos (en verde con GPS; «~» y «sin GPS» sin él) y los símbolos de esa
- * micro. Así cabe con el pie de la tarjeta en un teléfono. Antes eran insignias sueltas
- * con la hora al lado y una leyenda «verde: con GPS»: un tercer formato de
- * llegada. Si la fuente está caída o no está activada no se dice nada: la
- * ficha del paradero lo explica. Una línea que no pasa por el paradero (un
- * desvío de hoy, o sus micros van por otra calle) lo dice junto a su hora.
- */
-function NearbyArrivals({ live, stopId }: { live: LiveArrivalsSnapshot; stopId: string }) {
-  const now = useClock(LIVE_CLOCK_TICK_MS);
-  const routesVersion = useRoutesVersion();
-  const services = useMemo(() => {
-    void routesVersion;
-    return indexLiveServices(ROUTES);
-  }, [routesVersion]);
-  const detoured = useStopDetouredDirections(stopId, ROUTES, now);
-  const correct = useAppMinutesCorrection(stopId, services);
-  const view = liveView(live.state, now, live.loading, correct);
-
-  if (view.kind === 'live' || view.kind === 'stale') {
-    const stale = view.kind === 'stale';
-    const groups = groupByLineAndDirection(view.arrivals, services).slice(0, LINES_SHOWN);
-    return (
-      <div className="pb-1" data-nearby-live={view.kind} aria-label="Próximas micros en este paradero">
-        <List lines className="border-t">
-          {groups.map((group) => (
-            <ArrivalRow
-              key={`${group.next.route}-${group.next.direction ?? ''}`}
-              group={group}
-              match={services.get(group.next.route)}
-              detour={stopDetourOf(detoured, services.get(group.next.route))}
-              onShowOnMap={undefined}
-              now={now}
-              fetchedAt={view.fetchedAt}
-              stale={stale}
-              compact
-            />
-          ))}
-        </List>
-        {stale && view.ageMs != null && (
-          <p className="text-nota leading-4 text-muted-foreground">
-            <Pictogram kind="dato-viejo" className="mr-1 inline size-3 align-[-2px] text-stale" />
-            Dato de {formatAge(view.ageMs)}
-          </p>
-        )}
-      </div>
-    );
-  }
-  const text =
-    view.kind === 'loading'
-      ? 'Consultando micros en camino…'
-      : view.kind === 'empty'
-        ? 'Sin micros en camino.'
-        : view.kind === 'no-live-data'
-          ? 'Ninguna micro con GPS en camino ahora.'
-          : null;
-  if (!text) return null;
-  return (
-    <p className="pb-1.5 text-detalle text-muted-foreground" data-nearby-live={view.kind}>
-      {text}
-    </p>
   );
 }

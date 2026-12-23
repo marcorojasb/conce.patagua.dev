@@ -11,11 +11,11 @@
 // existen. Migrar el pipeline a esas relations es trabajo futuro.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   KeyValueList,
+  Lead,
   PendingBanner,
   Section,
   SourceLink,
@@ -35,36 +35,30 @@ export default function OpenstreetmapFuenteVisor() {
         confirmaron en Overpass el 16-may-2026 y no se han vuelto a cotejar.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25 (relations L1 y L2)"
-        items={[
-          { label: 'Licencia', value: 'ODbL 1.0' },
-          { label: 'Biotrén', value: 'L1 y L2 · estaciones y vía' },
-          { label: 'Relations', value: '6857223 · 6857222' },
-          { label: 'Interurbanos', value: 'Desde el GTFS, no OSM' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            OSM aporta la geografía que el GTFS no trae: estaciones y vía del
-            Biotrén, terminales, los caminos de Florida y Yumbel, capas y el basemap.
-          </>,
-          <>
-            Los trazados de 201, 401, 411 y 421 ya no salen de OSM: vienen del{' '}
-            <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">
-              GTFS oficial DTPR
-            </a>{' '}
-            desde el 24-nov-2026.
-          </>,
-          <>
-            El visor no consulta OSM en vivo. Los datos se generan al sincronizar,
-            y cada cambio queda como diff revisable.
-          </>,
-          <>Para corregir un dato, edita OSM: se verá en la siguiente sincronización.</>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25 (relations L1 y L2)"
+            items={[
+              { label: 'Licencia', value: 'ODbL 1.0' },
+              { label: 'Biotrén', value: 'L1 y L2 · estaciones y vía' },
+              { label: 'Relations', value: '6857223 · 6857222' },
+              { label: 'Interurbanos', value: 'Desde el GTFS, no OSM' },
+            ]}
+          />
+        }
+      >
+        <p>
+          <strong>OpenStreetMap</strong> (OSM) aporta la geografía que el GTFS no trae: las estaciones y la vía
+          del <a href="/wiki/biotren">Biotrén</a>, los terminales, los caminos de Florida y Yumbel, capas y el mapa
+          base. Los trazados de la 201, 401, 411 y 421 ya no salen de OSM: vienen
+          del <a href="/wiki/gtfs-gran-concepcion">GTFS oficial DTPR</a> desde el 24-nov-2026.
+        </p>
+        <p>
+          El visor no consulta OSM en vivo: los datos se generan al sincronizar y cada cambio queda como diff
+          revisable. Para corregir un dato, edita OSM; se verá en la siguiente sincronización.
+        </p>
+      </Lead>
 
       <Section title="Qué datos del visor vienen de OSM">
         <DataTable columns={['Dataset', 'Filtro y referencia OSM', 'Script · salida']}>

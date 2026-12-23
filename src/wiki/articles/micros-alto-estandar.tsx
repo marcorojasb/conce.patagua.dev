@@ -23,9 +23,9 @@ import { accessDaysLabel, accessTimePercent, daysWithoutAccess, RECURRENT_ACCESS
 import { useGpsFleet, type GpsFleet } from '@/realtime/gps-fleet';
 import { readableDate } from '@/wiki/article-context';
 import {
-  ArticleSummary,
   DataTable,
   FactStrip,
+  Lead,
   Section,
   SourceLink,
   Timeline,
@@ -330,69 +330,61 @@ export default function MicrosAltoEstandar() {
         Wifi, aire y cargadores no se pueden contar por micro: salen de cada anuncio.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-12-08"
-        items={[
-          { label: 'Alto estándar, según la Seremi', value: '«poco más de 80» (sep-2026)' },
-          {
-            label: `Con acceso universal, según el GPS (${count.days} días)`,
-            value: `${formatCount(count.universal)} de ${formatCount(count.vehicles)} micros`,
-          },
-          { label: 'Líneas con alguna', value: count.linesWithUniversal },
-          { label: 'Año de fabricación, la mitad', value: MEDIAN_YEAR ? `${MEDIAN_YEAR} o antes` : '—' },
-          { label: 'Entraron al registro desde 2025', value: `${formatCount(RECENT.length)} de ${formatCount(RECORDED.length)} con ficha` },
-          { label: 'Próxima tanda', value: '14 eléctricas de Las Galaxias, tras Contraloría' },
-          { label: 'Eléctricas en el visor', value: 'por su modelo en el Registro Nacional (desde el 15-dic-2026)' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            «Alto estándar» o «estándar Red» es la micro nueva que exige el Ministerio: piso bajo sin
-            escalones, rampa y espacio para silla de ruedas, aire acondicionado y cargador USB. Wifi,
-            cámaras y pantalla dependen de la tanda.
-          </>,
-          <>
-            Según la Seremi hay «poco más de 80» (sep-2026). El GPS reconoce{' '}
-            <strong>
-              {formatCount(count.universal)} con acceso universal de {formatCount(count.vehicles)} micros
-            </strong>{' '}
-            que salieron a la calle en {count.days} días ({percent(count.universal, count.vehicles)}), en{' '}
-            {count.linesWithUniversal} líneas.
-          </>,
-          <>
-            La diferencia viene de la fuente en vivo: no marca todas las eléctricas de Ruta Las Playas
-            ni las nuevas de Las Galaxias, y dejó de decir qué micros son eléctricas. Desde el
-            15-dic-2026 el visor las reconoce por el modelo de cada micro en el Registro Nacional.
-          </>,
-          <>
-            Micro por micro, según el Registro Nacional: de {formatCount(RECORDED.length)} micros que
-            salieron a la calle, la mitad es de {MEDIAN_YEAR} o antes y {formatCount(RECENT.length)} (
-            {share(RECENT.length, RECORDED.length)}) entraron al registro desde 2025. La marca más común es{' '}
-            {MAKES[0]?.make ?? '—'}.
-          </>,
-          <>
-            Ninguna micro urbana entra por concurso: las líneas operan bajo el Perímetro de Exclusión y
-            las micros nuevas las compra cada empresa, casi siempre con Renueva tu Micro, que paga el
-            Gobierno Regional. La 201 de Santa Juana sí es licitada.
-          </>,
-          <>
-            La <a href="/wiki/recorrido-80tc-las-galaxias" className="underline underline-offset-2">80 TC</a>,
-            anunciada con 8 eléctricas, anda sobre todo con las micros de siempre de la línea 80: 6
-            eléctricas de 55 micros vistas del 17 al 20-dic-2026. Viene mucho más: unas 200 micros nuevas
-            anunciadas desde fines de 2026, 14 eléctricas más de Las Galaxias, 94 eléctricas de Renueva tu
-            Micro en 2027 y diésel estándar Red en al menos 6 líneas en 2027.
-          </>,
-          <>
-            En el visor, cada micro con acceso universal lleva el símbolo azul en el paradero y en el
-            mapa; un recorrido lo lleva junto a su insignia en la barra, su ficha, el paradero, el buscador
-            y el planificador si el GPS ve andar en él alguna así la mayoría de los días. Su ficha dice
-            cuántas de sus micros lo traen; en cuántos días y cuánto rato, la tabla de abajo. Las dos
-            líneas del Biotrén lo llevan siempre: todos sus trenes lo tienen.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-12-08"
+            items={[
+              { label: 'Alto estándar, según la Seremi', value: '«poco más de 80» (sep-2026)' },
+              {
+                label: `Con acceso universal, según el GPS (${count.days} días)`,
+                value: `${formatCount(count.universal)} de ${formatCount(count.vehicles)} micros`,
+              },
+              { label: 'Líneas con alguna', value: count.linesWithUniversal },
+              { label: 'Año de fabricación, la mitad', value: MEDIAN_YEAR ? `${MEDIAN_YEAR} o antes` : '—' },
+              { label: 'Entraron al registro desde 2025', value: `${formatCount(RECENT.length)} de ${formatCount(RECORDED.length)} con ficha` },
+              { label: 'Próxima tanda', value: '14 eléctricas de Las Galaxias, tras Contraloría' },
+              { label: 'Eléctricas en el visor', value: 'por su modelo en el Registro Nacional (desde el 15-dic-2026)' },
+            ]}
+          />
+        }
+      >
+        <p>
+          Una micro de <strong>alto estándar</strong>, o «estándar Red», es la micro nueva que exige el Ministerio:
+          piso bajo sin escalones, rampa y espacio para silla de ruedas, aire acondicionado y cargador USB; wifi,
+          cámaras y pantalla dependen de la tanda. Según la Seremi hay «poco más de 80» (sep-2026). El GPS
+          reconoce <strong>{formatCount(count.universal)} con acceso universal
+          de {formatCount(count.vehicles)} micros</strong> que salieron a la calle en {count.days} días
+          ({percent(count.universal, count.vehicles)}), en {count.linesWithUniversal} líneas.
+        </p>
+        <p>
+          La diferencia viene de la fuente en vivo, que no marca todas las eléctricas de Ruta Las Playas ni las nuevas
+          de Las Galaxias y dejó de decir qué micros son eléctricas; desde el 15-dic-2026 el visor las reconoce por el
+          modelo de cada micro en el Registro Nacional. Según ese registro, de {formatCount(RECORDED.length)} micros
+          que salieron a la calle, la mitad es de {MEDIAN_YEAR} o antes
+          y {formatCount(RECENT.length)} ({share(RECENT.length, RECORDED.length)}) entraron desde 2025. La marca más
+          común es {MAKES[0]?.make ?? '—'}.
+        </p>
+        <p>
+          Ninguna micro urbana entra por concurso: las líneas operan bajo
+          el <a href="/wiki/perimetro-exclusion-gran-concepcion-2024">Perímetro de Exclusión</a> y las micros nuevas
+          las compra cada empresa, casi siempre con Renueva tu Micro, que paga el Gobierno Regional;
+          la <a href="/wiki/ruta-201-santa-juana">201 de Santa Juana</a> sí es licitada.
+          La <a href="/wiki/recorrido-80tc-las-galaxias">80 TC</a>, anunciada con 8 eléctricas, anda sobre todo con
+          las micros de siempre de la línea 80: 6 eléctricas de 55 micros vistas del 17 al 20-dic-2026.
+        </p>
+        <p>
+          Viene mucho más: unas 200 micros nuevas anunciadas desde fines de 2026, 14 eléctricas más de Las Galaxias,
+          94 eléctricas de Renueva tu Micro en 2027 y diésel estándar Red en al menos 6 líneas en 2027. En el visor,
+          cada micro con acceso universal lleva el símbolo azul en el paradero y en el mapa.
+        </p>
+        <p>
+          Un recorrido lo lleva junto a su insignia en la barra, su ficha, el paradero, el buscador y el planificador
+          si el GPS ve andar en él alguna así la mayoría de los días; su ficha dice cuántas de sus micros lo traen y
+          la tabla de abajo, en cuántos días y cuánto rato. Las dos líneas del <a href="/wiki/biotren">Biotrén</a> lo
+          llevan siempre: todos sus trenes lo tienen.
+        </p>
+      </Lead>
 
       <Section title="Qué trae cada tanda y cómo se pagó">
         <p>

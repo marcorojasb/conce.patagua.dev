@@ -1011,6 +1011,122 @@
   margin-top: 0.75rem;
 }
 
+/* Forma de wiki (src/wiki/article-page.tsx, wiki-home.tsx,
+   articles/_components.tsx): títulos en serif con filete, enlaces en su
+   color, cajas cuadradas con filete gris sobre un gris muy claro (ficha,
+   avisos, caja de navegación, categorías). Los colores y la letra van en
+   variables para que el sistema gráfico los cambie en un solo lugar. */
+:root {
+  --font-wiki-heading: 'Libertinus Serif', 'Linux Libertine', Georgia, 'Times New Roman', serif;
+  /* Azul de enlace (no el turquesa de la marca ni el verde de «en vivo»). */
+  --wiki-link: 224 76% 48%;
+  --wiki-border: 214 18% 74%;
+  --wiki-surface: 210 40% 98%;
+  --wiki-band: 214 32% 92%;
+}
+.dark {
+  --wiki-link: 213 94% 78%;
+  --wiki-border: 213 14% 30%;
+  --wiki-surface: 210 30% 9%;
+  --wiki-band: 212 26% 15%;
+}
+
+.wiki-title,
+.wiki-h2 {
+  font-family: var(--font-wiki-heading);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.wiki-title {
+  font-size: 30px;
+  line-height: 1.2;
+}
+.wiki-h2 {
+  font-size: 23px;
+  line-height: 1.3;
+  border-bottom: 1px solid hsl(var(--wiki-border));
+  padding-bottom: 0.2rem;
+}
+@media (min-width: 768px) {
+  .wiki-title {
+    font-size: 36px;
+  }
+  .wiki-h2 {
+    font-size: 25px;
+  }
+}
+
+/* Enlaces del artículo en el color de los wikis, sin subrayar hasta pasar
+   encima. Pesa más que el «underline» que traen los artículos en su clase. */
+:where(.wiki-body, .wiki-link-zone) a:not(.wiki-plain),
+.wiki-link {
+  color: hsl(var(--wiki-link));
+  text-decoration-line: none;
+}
+/* En un párrafo, una lista o una tabla el enlace lleva además un subrayado
+   suave: el color solo no basta para distinguirlo del texto (WCAG 1.4.1, la
+   regla link-in-text-block de axe que mide smoke:visual). La llamada [3] no,
+   que ya va arriba y entre corchetes. */
+:where(.wiki-body, .wiki-link-zone) :where(p, li, dd, td) a:not(.wiki-plain, .wiki-cite a),
+:where(p) .wiki-link {
+  text-decoration-line: underline;
+  text-decoration-color: hsl(var(--wiki-link) / 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+/* En la caja de navegación los enlaces van en fila, separados por puntos y
+   sin otro texto: como en un wiki, sin subrayado hasta pasar encima. */
+.wiki-navbox p .wiki-link:not(:hover) {
+  text-decoration-line: none;
+}
+:where(.wiki-body, .wiki-link-zone) a:not(.wiki-plain):hover,
+.wiki-link:hover {
+  text-decoration-line: underline;
+  text-decoration-color: currentColor;
+  text-underline-offset: 2px;
+}
+
+/* Llamada a una referencia: [3], arriba y chica, sin cambiar la interlínea. */
+.wiki-cite {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: super;
+  white-space: nowrap;
+  margin-left: 1px;
+}
+.wiki-ref[data-highlight] {
+  background: hsl(var(--wiki-band));
+  transition: background-color 0.6s;
+}
+
+.wiki-box {
+  border: 1px solid hsl(var(--wiki-border));
+  background: hsl(var(--wiki-surface));
+}
+
+/* La llamada [3] en el teléfono o con el dedo: 40 px de alto para el dedo y al menos 24
+   de ancho (WCAG 2.5.8), sin agrandar la línea (margen negativo) ni pisar a
+   la llamada de al lado (sin margen negativo a los lados). */
+@media (max-width: 767px), (pointer: coarse) {
+  .wiki-cite a {
+    display: inline-block;
+    min-width: 24px;
+    min-height: 40px;
+    margin: -15px 0;
+    padding: 15px 4px;
+    line-height: 1;
+    text-align: center;
+  }
+}
+
+/* En el teléfono las secciones plegadas van una bajo otra, como la lista de
+   secciones de un wiki móvil, sin el aire que separa los bloques abiertos. */
+@media (max-width: 767px) {
+  :is(.wiki-body > div, .wiki-footer) > [data-fold] + [data-fold] {
+    margin-top: 0.25rem;
+  }
+}
+
 @property --scroll-fade-top {
   syntax: '<length>';
   inherits: false;
