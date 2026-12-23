@@ -8,7 +8,7 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { Pictogram } from '@/components/brand/pictogram';
 import { StopRow } from '@/components/stop-row';
 import { STOPS, useRoutesVersion } from '@/data/routes';
-import { matchStops } from '@/lib/stop-search';
+import { findStops } from '@/lib/stop-search';
 import { linesAtStop, stopCode } from '@/lib/stop-lines';
 import { cn } from '@/lib/utils';
 import { stopKind, TEXT_BUTTON } from './shared';
@@ -29,7 +29,7 @@ export function StopResults({
   const routesVersion = useRoutesVersion();
   const matches = useMemo(() => {
     void routesVersion;
-    return matchStops(STOPS, query);
+    return findStops(STOPS, query).items;
   }, [query, routesVersion]);
   if (matches.length === 0) return null;
   const shown = matches.slice(0, SIDEBAR_STOPS);

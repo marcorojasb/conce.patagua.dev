@@ -235,7 +235,7 @@ export default function MicrosUrbanasGranConcepcion() {
               </li>
               <li>
                 Si la app deja fuera una micro que su GPS ve venir (6 % de las veces, en todas las líneas), la ficha la suma
-                marcada «no la anuncia la app».
+                con una campana tachada, y el título de la lista dice cuántas van «sin anunciar».
               </li>
               <li>
                 Debajo, «Más tarde»: las demás líneas del paradero, con cada cuánto pasan según el GPS, las salidas de hora

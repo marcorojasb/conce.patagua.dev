@@ -1,4 +1,4 @@
-import { Crosshair, Map as MapIcon } from 'lucide-react';
+import { Crosshair, Map as MapIcon, MapPinned } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { SHEET_TOOL } from '@/components/sheet-context';
@@ -34,8 +34,28 @@ export function SheetActions({ children }: { children: ReactNode }) {
   );
 }
 
-/** «Centrar»: lleva el mapa a lo que muestra la ficha. El nombre accesible dice el resto. */
-export function CenterOnMapButton({ onClick }: { onClick: () => void }) {
+/**
+ * Las acciones de una ficha con pestañas (la de una línea), al lado del título:
+ * la principal con su texto y «Centrar» con su ícono. En su propia fila, más las
+ * pestañas, dejaban el contenido bajo el borde de la media altura.
+ */
+export function TitleActions({ children }: { children: ReactNode }) {
+  return (
+    <div data-sheet-actions className="flex shrink-0 items-center gap-1.5 [&>*]:gap-1.5 max-[299px]:[&>*]:gap-0">
+      {children}
+    </div>
+  );
+}
+
+/** «Centrar»: lleva el mapa a lo que muestra la ficha. El nombre accesible dice el resto; `iconOnly`, al lado del título. */
+export function CenterOnMapButton({ onClick, iconOnly = false }: { onClick: () => void; iconOnly?: boolean }) {
+  if (iconOnly) {
+    return (
+      <Button type="button" size="iconSm" variant="outline" aria-label="Centrar en el mapa" title="Centrar en el mapa" onClick={onClick}>
+        <Crosshair className="size-4 shrink-0" aria-hidden />
+      </Button>
+    );
+  }
   return (
     <Button type="button" size="sm" variant="outline" aria-label="Centrar en el mapa" title="Centrar en el mapa" onClick={onClick}>
       <Crosshair className="size-3.5 shrink-0" aria-hidden />
@@ -53,5 +73,32 @@ export function OsmLinkTool({ href }: { href: string }) {
         <span className="sr-only">Ver en OSM (abre en otra pestaña)</span>
       </a>
     </Button>
+  );
+}
+
+/**
+ * El lugar de un aviso (el tramo de calle, el desvío, el corte) con «Ver en el
+ * mapa» a su lado, en su ícono: repetido con su texto bajo cada uno, el botón
+ * pesaba más que el dato. Sin `onShow` (nada que dibujar), solo el lugar.
+ */
+export function WithMapButton({ onShow, className, children }: { onShow?: () => void; className?: string; children: ReactNode }) {
+  return (
+    <div className={cn('flex items-start gap-2', className)}>
+      <div className="min-w-0 flex-1">{children}</div>
+      {onShow && (
+        <Button
+          type="button"
+          size="iconSm"
+          variant="outline"
+          className="shrink-0"
+          aria-label="Ver en el mapa"
+          title="Ver en el mapa"
+          onClick={onShow}
+          data-detour-show
+        >
+          <MapPinned className="size-4 text-stale" aria-hidden />
+        </Button>
+      )}
+    </div>
   );
 }

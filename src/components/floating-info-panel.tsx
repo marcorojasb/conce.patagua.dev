@@ -9,6 +9,7 @@ import {
 import { ArrowLeft, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { PlacePair } from '@/components/place-pair';
 import { SHEET_TOOL, SheetContext, type SheetControls } from '@/components/sheet-context';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
@@ -17,7 +18,7 @@ import { cn } from '@/lib/utils';
 import type { FloatingInfoPanelProps } from '@/types/ui-contracts';
 
 interface Props extends FloatingInfoPanelProps {
-  /** En escritorio el panel mide lo que su contenido (hasta el alto disponible) en vez de ocupar toda la altura. */
+  /** El panel mide lo que su contenido, hasta el alto disponible (en el teléfono, hasta la media altura), en vez de ocuparlo todo. */
   fit?: boolean;
 }
 
@@ -46,6 +47,8 @@ const SNAP_HEIGHT: Record<SheetSnap, string> = {
   // Deja a la vista el header (h-12) más un respiro, también bajo un notch.
   full: 'h-[min(calc(90dvh+0.5rem-var(--sheet-bottom)),calc(100dvh-3.5rem-env(safe-area-inset-top)-var(--sheet-bottom)))]',
 };
+/** La media altura de una ficha corta (`fit`): lo que mide su contenido, con el tope de la media. */
+const FIT_HALF_HEIGHT = 'h-auto max-h-[max(min(58dvh,calc(100dvh-18.5rem-var(--sheet-bottom))),min(58dvh,15rem))]';
 /** Lo que queda sobre la hoja expandida a mano: el header (h-12) y 8 px. */
 const DRAG_TOP_PX = 56;
 /** Menos alto que esto a la vista para lo recién pedido: la hoja sube entera. */
@@ -91,6 +94,8 @@ export function FloatingInfoPanel({
   description,
   eyebrow,
   eyebrowLine = 'text',
+  titleIcon,
+  titleActions,
   actions,
   headerTools,
   children,
@@ -294,7 +299,7 @@ export function FloatingInfoPanel({
       data-snap={shown}
       className={cn(
         'pointer-events-none fixed inset-x-2 bottom-[var(--sheet-bottom)] z-30 sm:pb-[env(safe-area-inset-bottom)]',
-        SNAP_HEIGHT[shown],
+        fit && shown === 'half' ? FIT_HALF_HEIGHT : SNAP_HEIGHT[shown],
         'transition-[height] duration-300 ease-out motion-reduce:transition-none',
         'sm:left-auto sm:right-[64px] sm:bottom-3 sm:top-16 sm:h-auto sm:max-h-none sm:transition-none',
         fit && 'sm:bottom-auto',
@@ -328,7 +333,7 @@ export function FloatingInfoPanel({
             al navegador los desplazamientos horizontales de las acciones y nos
             entrega los verticales. */}
         <div
-          className="touch-pan-x sm:touch-auto"
+          className="relative touch-pan-x sm:touch-auto"
           onPointerDown={onDragStart}
           onPointerMove={onDragMove}
           onPointerUp={onDragEnd}
@@ -340,12 +345,15 @@ export function FloatingInfoPanel({
             onClick={() => applySnap(toggleSnap(shown))}
             aria-label={shown === 'full' ? 'Reducir panel' : 'Expandir panel'}
             aria-expanded={shown === 'full'}
-            className="flex h-10 w-full items-center justify-center rounded-t-lg focus-ring sm:hidden"
+            // Sobre el borde de la cabecera y no en un renglón propio: se dibuja de
+            // 24 px (con el dedo, 44: la regla de index.css) y no le quita alto al
+            // contenido. Los íconos de la cabecera van encima si se cruzan.
+            className="absolute left-1/2 top-0 flex h-6 w-24 -translate-x-1/2 items-center justify-center rounded-md focus-ring sm:hidden"
           >
             <span className="h-1 w-10 rounded-full bg-muted-foreground/40" />
           </button>
 
-          <div className={cn('px-5 pb-3 sm:py-4', !peek && 'border-b', peek && 'sm:border-b')}>
+          <div className={cn('px-5 pb-3 pt-7 sm:py-4', !peek && 'border-b', peek && 'sm:border-b')}>
             {/* La "×" (y los íconos de headerTools) flota arriba a la derecha:
                 el eyebrow o "Volver" la rodean y el título, más abajo, usa todo
                 el ancho. El flotante mide lo que la primera línea (Volver, el
@@ -358,7 +366,7 @@ export function FloatingInfoPanel({
             <div className="flow-root">
               <div
                 className={cn(
-                  'float-right -mr-2.5 ml-3 flex items-center coarse:-mr-3',
+                  'relative z-10 float-right -mr-2.5 ml-3 flex items-center coarse:-mr-3',
                   firstLine(back != null, eyebrow != null, eyebrowLine, peek),
                 )}
                 data-sheet-tools
@@ -380,7 +388,7 @@ export function FloatingInfoPanel({
                   type="button"
                   onClick={back.onBack}
                   aria-label={`Volver a ${back.label}`}
-                  className="-ml-1.5 mb-1 inline-flex h-10 max-w-full items-center gap-1 rounded-md px-1.5 text-detalle leading-4 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:h-7"
+                  className="relative z-10 -ml-1.5 mb-1 inline-flex h-10 max-w-full items-center gap-1 rounded-md px-1.5 text-detalle leading-4 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:h-7"
                 >
                   <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
                   <span className="truncate">{back.label}</span>
@@ -388,6 +396,7 @@ export function FloatingInfoPanel({
               )}
               {eyebrow && (
                 <div
+                  data-sheet-eyebrow
                   className={cn(
                     'mb-1 flex min-w-0 items-center gap-1.5 text-detalle leading-4 text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
                     peekHidden,
@@ -396,14 +405,24 @@ export function FloatingInfoPanel({
                   {eyebrow}
                 </div>
               )}
-              <h2
-                className={cn(
-                  'text-titulo font-semibold leading-tight tracking-tight text-foreground',
-                  (peek || compactShown) && 'max-sm:truncate',
-                )}
-              >
-                {title}
-              </h2>
+              <div className={cn(titleActions && 'flex items-center gap-3')}>
+                <h2
+                  className={cn(
+                    'min-w-0 text-titulo font-semibold leading-tight tracking-tight text-foreground',
+                    titleActions && 'flex-1 text-balance',
+                    // Con las acciones al lado, el título ocupa hasta dos renglones y no se corta.
+                    (peek || compactShown) && !titleActions && 'max-sm:truncate',
+                  )}
+                >
+                  {titleIcon && (
+                    <span aria-hidden className="mr-2 inline-flex align-[-3px] text-muted-foreground [&_svg]:size-[18px]">
+                      {titleIcon}
+                    </span>
+                  )}
+                  {typeof title === 'string' ? <PlacePair>{title}</PlacePair> : title}
+                </h2>
+                {titleActions}
+              </div>
             </div>
             {(description || actions) && (
               // Se pliega con grid-rows 1fr → 0fr. El margen negativo con su

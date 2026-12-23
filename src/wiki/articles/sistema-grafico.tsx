@@ -13,6 +13,8 @@ import { CircleMarkerSwatch, LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } 
 import {
   airportPinHtml,
   corridorPinHtml,
+  lineEndDotHtml,
+  lineEndNameHtml,
   nearbyStopPinHtml,
   plannerPinHtml,
   poiPinHtml,
@@ -237,6 +239,7 @@ const GROUP_LABEL: Record<PictogramGroup, string> = {
   pago: 'Pago',
   atributo: 'Atributos de la micro',
   dato: 'Estado del dato',
+  aviso: 'Avisos',
 };
 const GROUPS = Object.keys(GROUP_LABEL) as PictogramGroup[];
 /** La escala de letras del visor, cada tamaño escrito en sí mismo. */
@@ -313,7 +316,7 @@ function StateChip({ kind, label, tone }: { kind: PictogramId; label: string; to
 function SampleRow({ sample, title, children }: { sample: ReactNode; title: string; children: ReactNode }) {
   return (
     <li className="flex items-start gap-3 px-3 py-2.5">
-      <span className="grid w-14 shrink-0 place-items-center">{sample}</span>
+      <span className="grid w-[var(--sample,3.5rem)] shrink-0 place-items-center">{sample}</span>
       <div className="min-w-0 text-[13px] leading-snug">
         <div className="font-medium">{title}</div>
         <div className="text-[12px] text-muted-foreground">{children}</div>
@@ -406,7 +409,7 @@ export default function SistemaGrafico() {
           </li>
           <li>
             <strong>Nunca solo color.</strong> Cada estado lleva también una palabra o una forma: la micro con
-            GPS es cuadrada y la estimada es redonda; el código de línea siempre va escrito.
+            GPS va llena y la estimada, hueca; el código de línea siempre va escrito.
           </li>
           <li>
             <strong>Norma antes que invento.</strong> Los modos de transporte siguen las vistas de la norma
@@ -720,7 +723,7 @@ export default function SistemaGrafico() {
               'Código de línea',
               <>
                 <span className="font-condensed font-bold">Roboto Condensed</span> en 700, la letra de la insignia: 22 px en
-                la insignia y 13 px en la chica, y la lengüeta de una micro en el mapa. Donde se escribe un código suelto
+                la insignia, 13 px en la chica y dentro de una micro en el mapa. Donde se escribe un código suelto
                 (una tabla del wiki), la misma letra.
               </>,
             ],
@@ -767,8 +770,8 @@ export default function SistemaGrafico() {
         <p>
           Hay dos familias de íconos y cada una tiene su trabajo. Los de <strong>acción</strong> (buscar,
           cerrar, centrar el mapa, compartir) son de Lucide, de trazo. Los de <strong>transporte</strong>{' '}
-          (modos, lugares, pago, atributos de la micro y estado del dato) son pictogramas propios, rellenos,
-          para que se distingan de un botón y se lean chicos sobre el mapa.
+          (modos, lugares, pago, atributos de la micro, estado del dato y avisos) son pictogramas propios,
+          rellenos, para que se distingan de un botón y se lean chicos sobre el mapa.
         </p>
         <PictogramGrid />
         <KeyValueList
@@ -854,18 +857,18 @@ export default function SistemaGrafico() {
           <SampleRow sample={<VehicleSwatch kind="gps" size={28} />} title="En vivo">
             <StateChip kind="en-vivo" label="En vivo" tone="text-live" />
             <br />
-            Posición del GPS de menos de 2 min. La micro es cuadrada, con anillo.
+            Posición del GPS de menos de 2 min. La micro va llena.
           </SampleRow>
           <SampleRow sample={<VehicleSwatch kind="gpsStale" size={28} />} title="Dato viejo">
             <StateChip kind="dato-viejo" label="Hace 6 min" tone="text-stale" />
             <br />
-            El último GPS tiene más de 2 min: la señal se cortó. Anillo punteado.
+            El último GPS tiene más de 2 min: la señal se cortó. Desteñida, con un punto ámbar.
           </SampleRow>
           <SampleRow sample={<VehicleSwatch kind="estimate" size={28} />} title="Estimada">
             <StateChip kind="horario" label="Estimada con la frecuencia medida" tone="text-muted-foreground" />
             <br />
             Solo donde no hay GPS: según la frecuencia que midió el GPS, el programa o el itinerario. La micro
-            es redonda y plana.
+            va hueca.
           </SampleRow>
         </ul>
         <p>
@@ -884,15 +887,40 @@ export default function SistemaGrafico() {
           El mapa es la pieza principal del sistema. Lo que es de la red (líneas, paradas, micros) se dibuja
           en el canvas con el color de la línea; lo que es un lugar va en un pin con su pictograma.
         </p>
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y rounded-md border [--sample:6rem]">
           <SampleRow sample={<LineSwatch color="#0d7215" width={40} height={10} />} title="Línea">
             Trazado con su color de pantalla y un borde del color de la tierra, para despegarlo del mapa base.
+          </SampleRow>
+          <SampleRow
+            sample={
+              <span className="flex flex-col items-center gap-1">
+                {[33, 26, 13].map((size) => (
+                  <VehicleSwatch key={size} kind="gps" size={size} line={{ code: '24F', color: '#ce5504' }} />
+                ))}
+              </span>
+            }
+            title="Micro"
+          >
+            Una gota del color de su línea, con la punta hacia donde va. De cerca lleva su código; más lejos, el
+            pictograma de su medio; con la ciudad entera va sola. Si dos no caben juntas, una se achica: nunca se
+            tapan ni tapan el código de otra.
           </SampleRow>
           <SampleRow sample={<StopSwatch size={24} />} title="Paradero">
             Disco blanco con borde de la línea: el mismo paradero del isotipo.
           </SampleRow>
           <SampleRow sample={<StopSwatch station size={24} />} title="Estación del Biotrén">
             Más grande y con un borde más grueso.
+          </SampleRow>
+          <SampleRow
+            sample={
+              <span className="flex h-7 w-24 items-center pl-2.5">
+                <PinSwatch html={lineEndDotHtml('#0d7215') + lineEndNameHtml('Higueras', '#0d7215', 'right')} scale={1} />
+              </span>
+            }
+            title="Cabecera de la línea abierta"
+          >
+            El anillo del paradero, más grueso, y el nombre del letrero del lado que la línea deja libre. De lejos se
+            ven solo las cabeceras; los paraderos aparecen cuando caben separados.
           </SampleRow>
           <SampleRow sample={<PinSwatch html={nearbyStopPinHtml(4)} scale={1} />} title="Paradero cerca de ti">
             Con los minutos a pie.
@@ -1128,7 +1156,7 @@ export default function SistemaGrafico() {
           </li>
           <li>
             Los pines del mapa están en <code className="font-mono">src/components/map/pin-html.ts</code> y las
-            micros en <code className="font-mono">map-paint.ts</code>: esta página los muestra con el mismo
+            micros en <code className="font-mono">vehicle-symbol.ts</code>: esta página los muestra con el mismo
             código.
           </li>
         </ul>

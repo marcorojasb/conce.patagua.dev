@@ -334,7 +334,7 @@ const SCENARIOS: Scenario[] = [
         const m = await sheet(run).evaluate((surface) => {
           const tools = surface.querySelector('[data-sheet-tools]');
           const title = surface.querySelector('h2');
-          const eyebrow = title?.previousElementSibling?.firstElementChild;
+          const eyebrow = surface.querySelector('[data-sheet-eyebrow]')?.firstElementChild;
           if (!tools || !title || !eyebrow) return null;
           const center = (r: DOMRect) => r.y + r.height / 2;
           const buttons = [...tools.querySelectorAll('button, a')]
@@ -367,7 +367,7 @@ const SCENARIOS: Scenario[] = [
     url: '/?route=30QE&lineas=30QE',
     run: async (run) => {
       const { page } = run.c;
-      if (!(await stays(run, sheet(run), 'la ficha'))) return;
+      if (!(await stays(run, sheet(run), 'la ficha', AFTER_NAVIGATION_MS))) return;
       await tapOn(run, page.getByRole('tab', { name: UI.tabRoute }));
       await wait(700);
       run.steps.push(`tab=${param(run, 'tab')}`);
@@ -494,7 +494,7 @@ const SCENARIOS: Scenario[] = [
     run: async (run) => {
       const { page } = run.c;
       const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
-      if (!(await stays(run, planner, 'el planificador'))) return;
+      if (!(await stays(run, planner, 'el planificador', AFTER_NAVIGATION_MS))) return;
       const row = planner.locator('[data-planner-journey]').first();
       if (!(await row.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false))) {
         run.fail('el planificador no muestra opciones de la Plaza a Perú norte');
@@ -507,14 +507,15 @@ const SCENARIOS: Scenario[] = [
         if (!drawn) run.fail('la opción abierta no se dibujó en el mapa');
       }
 
-      const when = planner.getByRole('radiogroup', { name: 'Cuándo' });
-      await tapOn(run, when.getByRole('radio', { name: 'Salir a las' }));
+      // La lista la abre el sistema: se elige la opción, sin tocarla.
+      const when = planner.getByRole('combobox', { name: 'Cuándo' });
+      await when.selectOption({ label: 'Salir a las' });
       const time = planner.locator(DATA.plannerWhenTime);
       if (await stays(run, time, 'la hora de «Salir a las»')) {
         if (run.c.device.input === 'ios') await focusWithoutZoom(run, time, 'hora del planificador');
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       }
-      await tapOn(run, when.getByRole('radio', { name: 'Salir ahora' }));
+      await when.selectOption({ label: 'Salir ahora' });
       await wait(400);
 
       const about = planner.locator(DATA.plannerAbout);
@@ -542,7 +543,7 @@ const SCENARIOS: Scenario[] = [
     needs: 'touch',
     run: async (run) => {
       const { page } = run.c;
-      if (!(await stays(run, sheet(run), 'la ficha'))) return;
+      if (!(await stays(run, sheet(run), 'la ficha', AFTER_NAVIGATION_MS))) return;
       const size = page.viewportSize()!;
       await page.setViewportSize({ width: size.height, height: size.width });
       await wait(900);
@@ -575,7 +576,7 @@ const SCENARIOS: Scenario[] = [
     url: '/?route=201&lineas=gtfs-route-949',
     run: async (run) => {
       const { page } = run.c;
-      if (!(await stays(run, sheet(run), 'la ficha'))) return;
+      if (!(await stays(run, sheet(run), 'la ficha', AFTER_NAVIGATION_MS))) return;
       await page.evaluate(() => {
         Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
@@ -599,7 +600,7 @@ const SCENARIOS: Scenario[] = [
     full: true,
     run: async (run) => {
       const { page } = run.c;
-      if (!(await stays(run, sheet(run), 'la ficha'))) return;
+      if (!(await stays(run, sheet(run), 'la ficha', AFTER_NAVIGATION_MS))) return;
       run.session.setLiveUp(false);
       const offlineFrom = run.session.errors.length;
       await page.context().setOffline(true);

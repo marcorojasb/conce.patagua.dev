@@ -54,31 +54,50 @@ interface Searchable {
 }
 
 /**
- * Los que tienen todas las palabras de lo buscado (cada una dentro de alguna
- * palabra del nombre), de mejor a peor: los que empiezan con lo buscado, los
- * que lo traen seguido desde el comienzo de una palabra, los que tienen cada
- * palabra al comienzo de una del nombre y el resto, cada grupo en el orden de
- * la lista.
+ * Cada palabra buscada calza con una palabra distinta del nombre: «colo colo»
+ * es Colo Colo y no Loma Colorada, donde las dos caían en «colorada».
  */
-export function searchStops<T extends Searchable>(stops: readonly T[], query: string): T[] {
+function eachInItsOwnWord(queryWords: readonly string[], words: readonly string[], fits: (word: string, q: string) => boolean): boolean {
+  const [q, ...rest] = queryWords;
+  if (q === undefined) return true;
+  return words.some((word, i) => fits(word, q) && eachInItsOwnWord(rest, words.filter((_, j) => j !== i), fits));
+}
+
+/** Qué tan bien calza un nombre, de mejor (0) a peor (3). */
+export type StopMatchScore = 0 | 1 | 2 | 3;
+
+/**
+ * Los que tienen todas las palabras de lo buscado (cada una dentro de una
+ * palabra distinta del nombre), de mejor a peor: los que empiezan con lo
+ * buscado (0), los que lo traen seguido desde el comienzo de una palabra, o
+ * escrito junto («bio bio» en Biobío) (1), los que tienen cada palabra al
+ * comienzo de una del nombre (2) y el resto (3), cada grupo en el orden de la
+ * lista.
+ */
+export function rankStops<T extends Searchable>(stops: readonly T[], query: string): Array<{ item: T; score: StopMatchScore }> {
   const queryWords = withAliases(searchWords(query)).map(sound);
   if (queryWords.length === 0) return [];
   const phrase = queryWords.join(' ');
-  const scored: Array<{ stop: T; score: number; index: number }> = [];
-  stops.forEach((stop, index) => {
-    const words = searchWords(stop.name).map(sound);
-    if (!queryWords.every((q) => words.some((w) => w.includes(q)))) return;
+  const squashed = queryWords.join('');
+  const score = (name: string): StopMatchScore | null => {
+    const words = searchWords(name).map(sound);
     const joined = words.join(' ');
-    const score = joined.startsWith(phrase)
-      ? 0
-      : ` ${joined}`.includes(` ${phrase}`)
-        ? 1
-        : queryWords.every((q) => words.some((w) => w.startsWith(q)))
-          ? 2
-          : 3;
-    scored.push({ stop, score, index });
-  });
-  return scored.sort((a, b) => a.score - b.score || a.index - b.index).map((s) => s.stop);
+    if (joined.startsWith(phrase)) return 0;
+    if (` ${joined}`.includes(` ${phrase}`) || words.some((word) => word.startsWith(squashed))) return 1;
+    if (eachInItsOwnWord(queryWords, words, (word, q) => word.startsWith(q))) return 2;
+    return eachInItsOwnWord(queryWords, words, (word, q) => word.includes(q)) ? 3 : null;
+  };
+  return stops
+    .flatMap((item) => {
+      const fit = score(item.name);
+      return fit === null ? [] : [{ item, score: fit }];
+    })
+    .sort((a, b) => a.score - b.score);
+}
+
+/** Los que calzan, de mejor a peor (rankStops). */
+export function searchStops<T extends Searchable>(stops: readonly T[], query: string): T[] {
+  return rankStops(stops, query).map(({ item }) => item);
 }
 
 /**
@@ -104,11 +123,14 @@ export function searchStopsByCode<T extends { id: string }>(stops: readonly T[],
   return first.concat(stops.filter((stop) => stop.id !== exact && stop.id.startsWith(exact)));
 }
 
-/** Lo que calza con lo escrito: primero por el código de la ficha («38520», «P38520») y después por el nombre. */
-export function matchStops<T extends { id: string; name: string }>(stops: readonly T[], query: string): T[] {
+/**
+ * Paraderos por código («38520», «P38520») y después por nombre, y qué tan
+ * bien calza el primero, para decidir si van antes que los lugares.
+ */
+export function findStops<T extends Searchable & { id: string }>(stops: readonly T[], query: string): { items: T[]; best: StopMatchScore | null } {
   const byCode = searchStopsByCode(stops, query);
-  const listed = new Set(byCode);
-  return byCode.concat(searchStops(stops, query).filter((stop) => !listed.has(stop)));
+  const byName = rankStops(stops, query).filter(({ item }) => !byCode.includes(item));
+  return { items: byCode.concat(byName.map(({ item }) => item)), best: byCode.length > 0 ? 0 : (byName[0]?.score ?? null) };
 }
 
 /** Una línea que se detiene en el paradero, como la dibujan StopRow y LineLabel. */

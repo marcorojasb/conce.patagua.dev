@@ -40,7 +40,6 @@ import { formatServiceClock } from '@/lib/stop-services';
 import { isRouteOperatingAt } from '@/lib/operating-hours';
 import { directionKey, headwayRange, keysMeasuredAt, measuredHours, serviceMinute, waitRange } from '@/lib/measured-frequency';
 import { summarizeDay, summarizeProgramDay, summarizeToday } from '@/lib/route-schedule-summary';
-import { routeLiveryName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import { serviceMoment, useMeasuredFrequency, type MeasuredFrequency } from '@/realtime/frequency';
 import { useGpsFleet } from '@/realtime/gps-fleet';
@@ -84,6 +83,8 @@ export function InfoTab({
       <StatTile label="Recorrido" value={formatKm(routeKm)} detail="sin paraderos" />
     );
   const fleetTiles = <FleetTiles route={route} />;
+  // Cada sentido con su propio letrero («30Q» y «30E»), o los dos con el de la línea («201»).
+  const ownCodes = new Set(directions.map((direction) => direction.code)).size > 1;
   // Info habla de hoy: en un feriado, la 201 con la lista de los festivos.
   const data = schedule.status === 'ready' ? schedule.today : null;
   const holidayToday = schedule.status === 'ready' && schedule.holidayToday;
@@ -209,8 +210,12 @@ export function InfoTab({
                     aria-current={active ? 'true' : undefined}
                     className="group flex w-full items-center gap-2 py-2.5 text-left focus-ring"
                   >
-                    {/* La insignia con el nombre de la línea a la izquierda, a la altura de las dos líneas. */}
-                    <RouteBadge code={direction.code} color={route.color} livery={routeLiveryName(route)} />{' '}
+                    {/* Solo el letrero, y solo si distingue los sentidos («30Q» y «30E»): la línea y su nombre ya van en la cabecera. */}
+                    {ownCodes && (
+                      <>
+                        <RouteBadge code={direction.code} color={route.color} />{' '}
+                      </>
+                    )}
                     <div className="min-w-0 flex-1">
                       <ToDestination
                         destination={direction.destination}

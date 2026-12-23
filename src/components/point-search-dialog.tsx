@@ -9,29 +9,24 @@
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { GraduationCap, HeartPulse, Locate, MapPin, Milestone, X } from 'lucide-react';
 import { Pictogram, TerminalPictogram } from '@/components/brand/pictogram';
-import { useFavorites } from '@/components/favorite-button';
+import { useFavoriteItems } from '@/hooks/use-favorite-items';
 import { POI_CATEGORY_ICON, POI_CATEGORY_LABEL } from '@/components/poi-detail-sheet';
 import { SCHOOL_KIND_LABEL } from '@/components/schools-layer';
 import { StopRowContent } from '@/components/stop-row';
 import { Button } from '@/components/ui/button';
-import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, SEARCH_DIALOG, SEARCH_LIST } from '@/components/ui/command';
 import { ROUTES_BY_ID, STOPS, useRoutesVersion } from '@/data/routes';
 import { TERMINALS } from '@/data/terminals.generated';
 import { allPlaces, loadEducationPlaces, loadHealthPlaces, type Place } from '@/lib/places';
 import { searchCorners, useCornerIndex, type CornerHit } from '@/lib/street-corners';
 import { stopCode } from '@/lib/stop-lines';
-import { findStop } from '@/lib/stop-index';
-import { searchStops, searchStopsByCode, stopLineRefs, type StopLineRef } from '@/lib/stop-search';
+import { findStops, rankStops, stopLineRefs, type StopLineRef } from '@/lib/stop-search';
 import type { StopWithRoutes } from '@/types/transport';
 import type { LatLng } from '@/types/ui-contracts';
 
 const MAX_STOPS = 5;
 const MAX_PLACES = 5;
 const MAX_CORNERS = 5;
-
-/** Mismo diálogo que el buscador de la cabecera: a pantalla completa en el teléfono. */
-const DIALOG_LAYOUT =
-  'flex max-h-[calc(82dvh-0.5rem)] flex-col [&>[cmdk-root]]:min-h-0 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none max-sm:border-0 max-sm:[&>[cmdk-root]]:flex-1';
 
 interface PlaceHit {
   id: string;
@@ -129,31 +124,53 @@ export default function PointSearchDialog({ open, target, onOpenChange, onChoose
   const routesVersion = useRoutesVersion();
   const stopHits = useMemo(() => {
     void routesVersion;
-    if (!typed) return { shown: [] as StopWithRoutes[], more: 0 };
-    // El código de la ficha («38520», «P38520») antes que los nombres.
-    const byCode = searchStopsByCode(STOPS, typed);
-    const all = byCode.concat(searchStops(STOPS, typed).filter((stop) => !byCode.includes(stop)));
-    return { shown: all.slice(0, MAX_STOPS), more: Math.max(0, all.length - MAX_STOPS) };
+    const { items, best } = findStops(STOPS, typed);
+    return { shown: items.slice(0, MAX_STOPS), more: Math.max(0, items.length - MAX_STOPS), best };
   }, [typed, routesVersion]);
   const placeHits = useMemo(() => {
     void placesVersion;
     if (!typed) return [];
     const places = [...allPlaces().map(placeHit), ...TERMINAL_HITS];
-    return searchStops(places, typed).slice(0, MAX_PLACES);
+    return rankStops(places, typed).slice(0, MAX_PLACES);
   }, [typed, placesVersion]);
   const cornerHits = useMemo<CornerHit[]>(() => (typed && corners ? searchCorners(corners, typed, MAX_CORNERS) : []), [typed, corners]);
 
-  const favorites = useFavorites();
-  const favoriteStops = useMemo(() => {
-    void routesVersion;
-    return favorites.stops.map((id) => findStop(id)).filter((stop): stop is StopWithRoutes => !!stop);
-  }, [favorites, routesVersion]);
+  const { stops: favoriteStops } = useFavoriteItems();
 
   const choose = (point: LatLng, label: string) => {
     onOpenChange(false);
     onChoose(target, { lat: Math.round(point.lat * 1e5) / 1e5, lng: Math.round(point.lng * 1e5) / 1e5 }, label);
   };
   const nothing = typed && stopHits.shown.length === 0 && placeHits.length === 0 && cornerHits.length === 0;
+
+  const stopsFirst = stopHits.best !== null && stopHits.best < (placeHits[0]?.score ?? Infinity);
+  const placesGroup = placeHits.length > 0 && (
+    <CommandGroup heading="Lugares">
+      {placeHits.map(({ item: place }) => (
+        <CommandItem key={place.id} value={`place-${place.id}`} onSelect={() => choose(place, place.name)} className="items-start" data-point-hit="place">
+          <place.Icon className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-medium">{place.name}</span>
+            <span className="text-nota text-muted-foreground">{place.label}</span>
+          </span>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  );
+  const stopsGroup = stopHits.shown.length > 0 && (
+    <CommandGroup heading="Paraderos y estaciones">
+      {stopHits.shown.map((stop) => (
+        <CommandItem key={stop.id} value={stop.id} onSelect={() => choose(stop, stopLabel(stop))} className="items-start" data-point-hit="stop">
+          <StopRowContent name={stop.name} code={stopCode(stop.id)} kind={stopKind(stop)} lines={stopLines(stop)} />
+        </CommandItem>
+      ))}
+      {stopHits.more > 0 && (
+        <p className="px-2 pb-1 pt-0.5 text-nota text-muted-foreground">
+          {stopHits.more === 1 ? '1 paradero más' : `${stopHits.more} paraderos más`}
+        </p>
+      )}
+    </CommandGroup>
+  );
 
   return (
     <CommandDialog
@@ -162,7 +179,7 @@ export default function PointSearchDialog({ open, target, onOpenChange, onChoose
       shouldFilter={false}
       title={`Buscar ${noun}`}
       description={`Paradero, lugar o esquina como ${noun} del viaje`}
-      contentClassName={DIALOG_LAYOUT}
+      contentClassName={SEARCH_DIALOG}
     >
       <CommandInput
         value={query}
@@ -186,7 +203,7 @@ export default function PointSearchDialog({ open, target, onOpenChange, onChoose
       >
         <X className="size-5" />
       </Button>
-      <CommandList className="min-h-0 max-sm:max-h-none max-sm:flex-1" data-point-search-results>
+      <CommandList className={SEARCH_LIST} data-point-search-results>
         {nothing && (
           <CommandEmpty>
             {corners ? `Sin resultados para «${typed}».` : 'Buscando…'}
@@ -228,33 +245,9 @@ export default function PointSearchDialog({ open, target, onOpenChange, onChoose
             ))}
           </CommandGroup>
         )}
-        {placeHits.length > 0 && (
-          <CommandGroup heading="Lugares">
-            {placeHits.map((place) => (
-              <CommandItem key={place.id} value={`place-${place.id}`} onSelect={() => choose(place, place.name)} className="items-start" data-point-hit="place">
-                <place.Icon className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-medium">{place.name}</span>
-                  <span className="text-nota text-muted-foreground">{place.label}</span>
-                </span>
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        )}
-        {stopHits.shown.length > 0 && (
-          <CommandGroup heading="Paraderos y estaciones">
-            {stopHits.shown.map((stop) => (
-              <CommandItem key={stop.id} value={stop.id} onSelect={() => choose(stop, stopLabel(stop))} className="items-start" data-point-hit="stop">
-                <StopRowContent name={stop.name} code={stopCode(stop.id)} kind={stopKind(stop)} lines={stopLines(stop)} />
-              </CommandItem>
-            ))}
-            {stopHits.more > 0 && (
-              <p className="px-2 pb-1 pt-0.5 text-nota text-muted-foreground">
-                {stopHits.more === 1 ? '1 paradero más' : `${stopHits.more} paraderos más`}
-              </p>
-            )}
-          </CommandGroup>
-        )}
+        {/* Primero lo que mejor calza, como en el buscador. */}
+        {stopsFirst ? stopsGroup : placesGroup}
+        {stopsFirst ? placesGroup : stopsGroup}
         {cornerHits.length > 0 && (
           <CommandGroup heading="Esquinas">
             {cornerHits.map((corner) => (

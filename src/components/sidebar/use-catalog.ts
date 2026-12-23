@@ -3,13 +3,12 @@
 // que existen en el visor.
 
 import { useMemo } from 'react';
-import { useFavorites } from '@/components/favorite-button';
-import { findRoute, useRoutesVersion } from '@/data/routes';
+import { useRoutesVersion } from '@/data/routes';
+import { useFavoriteItems } from '@/hooks/use-favorite-items';
 import { isRouteOperatingNow } from '@/lib/operating-hours';
 import { groupByCorridor, groupByLine, rankRoutes, searchGroups } from '@/lib/route-labels';
-import { findStop } from '@/lib/stop-index';
 import { useMeasuredServiceToday } from '@/realtime/measured-service';
-import type { Route, StopWithRoutes } from '@/types/transport';
+import type { Route } from '@/types/transport';
 import { kindOf, routeCount, type Catalog, type ListFilter, type ListGroup } from './shared';
 
 export function useCatalog({
@@ -84,19 +83,7 @@ export function useCatalog({
   }, [matching, onlyOperatingNow, showOnlyOnMap, onMap, measuredToday]);
 
   // Favoritos que existen en el visor (las micros, recién al llegar su chunk).
-  const favorites = useFavorites();
-  const favoriteRoutes = useMemo(() => {
-    void routesVersion;
-    const found = favorites.lines.flatMap((code) => {
-      const match = findRoute(code);
-      return match ? [match.route] : [];
-    });
-    return [...new Set(found)];
-  }, [favorites.lines, routesVersion]);
-  const favoriteStops = useMemo(() => {
-    void routesVersion;
-    return favorites.stops.map((id) => findStop(id)).filter((stop): stop is StopWithRoutes => !!stop);
-  }, [favorites.stops, routesVersion]);
+  const { routes: favoriteRoutes, stops: favoriteStops } = useFavoriteItems();
 
   return {
     sections,

@@ -2,8 +2,8 @@
 // selector de medio.
 
 import type { ReactNode, RefObject } from 'react';
-import { Clock, LayoutGrid, Search, X } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+import { Clock, LayoutGrid } from 'lucide-react';
+import { FilterField } from '@/components/ui/filter-field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Pictogram } from '@/components/brand/pictogram';
 import { cn } from '@/lib/utils';
@@ -47,27 +47,14 @@ export function SearchBar({
   return (
     <div className="space-y-2 border-b p-3">
       <div className="flex items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute inset-y-0 left-2.5 my-auto size-3.5 text-muted-foreground" />
-          <Input
-            ref={searchRef}
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            placeholder="Línea o paradero"
-            aria-label="Buscar recorrido por número, empresa o destino, o un paradero"
-            className={cn('pl-8', query ? 'pr-10 md:pr-8' : 'pr-2')}
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={onClear}
-              aria-label="Borrar búsqueda"
-              className="absolute inset-y-0 right-0 my-auto grid size-10 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-ring md:right-1.5 md:size-6"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
+        <FilterField
+          ref={searchRef}
+          value={query}
+          onChange={onQueryChange}
+          onClear={onClear}
+          placeholder="Línea o paradero"
+          aria-label="Buscar recorrido por número, empresa o destino, o un paradero"
+        />
         {/* Filtro de la lista y del mapa, al lado del buscador: un botón que
             queda apretado, no un renglón entero para un interruptor. */}
         <button

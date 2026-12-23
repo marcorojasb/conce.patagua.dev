@@ -58,6 +58,7 @@ import type {
   SimulationScope,
   SurfaceChrome,
   ToolId,
+  StartActions,
 } from '@/types/ui-contracts';
 
 const EMPTY_IDS = new Set<string>();
@@ -329,19 +330,16 @@ export default function App() {
       run: () => restoreFavorites(before),
     });
   }, [pushNotice]);
-  const onShowOperatorRoutes = useCallback(
-    (operator: string) => {
+  const onSetOperatorVisible = useCallback(
+    (operator: string, visible: boolean) => {
       const before = getNavState().prefs.lines;
       const current = new Set(resolveLines(before, LINES_CATALOG).ids);
       const ids = ROUTES.filter((r) => r.operator === operator).map((r) => r.id);
-      const added = ids.filter((id) => !current.has(id)).length;
-      if (added === 0) {
-        pushNotice('Esos recorridos ya están en el mapa');
-        return;
-      }
+      const changed = ids.filter((id) => current.has(id) !== visible).length;
+      if (changed === 0) return;
       hideWelcome();
-      setPrefs({ lines: setLinesVisible(before, ids, true, LINES_CATALOG) });
-      pushNotice(`Agregados ${added} ${added === 1 ? 'recorrido' : 'recorridos'}`, {
+      setPrefs({ lines: setLinesVisible(before, ids, visible, LINES_CATALOG) });
+      pushNotice(`${visible ? 'Agregados' : 'Quitados'} ${changed} ${changed === 1 ? 'recorrido' : 'recorridos'}`, {
         label: 'Deshacer',
         run: () => setPrefs({ lines: before }),
       });
@@ -464,6 +462,22 @@ export default function App() {
   // Sola aparece sin nada abierto; pedida con "?" aparece igual sobre una ficha.
   // Con "Cerca de ti" ya hay una tarjeta abierta: sola, no se suma la de inicio.
   const showWelcome = welcome.visible && !overlay && (welcome.requested || (!surfaceOpen && !locationOn));
+  const start = useMemo<StartActions>(() => {
+    // Cada puerta deja atrás la tarjeta de inicio, como elegir algo.
+    const then = (action: () => void) => () => {
+      hideWelcome();
+      action();
+    };
+    return {
+      // Con la barra a la vista, sus líneas y favoritos ya están al lado.
+      onOpenLines: sidebarOpen ? undefined : then(onOpenLines),
+      onShowStops,
+      onOpenPlanner: then(onOpenPlanner),
+      onShowAll: prefs.scope === 'all' ? undefined : then(() => setPrefs({ scope: 'all', micros: 'on' })),
+      onSelectRoute: onSelectRouteFromList,
+      onSelectStop: onSelectStopFromList,
+    };
+  }, [hideWelcome, sidebarOpen, onOpenLines, onShowStops, onOpenPlanner, prefs.scope, setPrefs, onSelectRouteFromList, onSelectStopFromList]);
   // El detalle GPS por línea (largo) se pliega si debajo hay avisos o la
   // tarjeta de inicio, o si una ficha ocupa la derecha: taparía lo encuadrado.
   const gpsDetailCollapsed =
@@ -585,7 +599,8 @@ export default function App() {
                 routes={gpsRoutes}
                 selectedRouteId={selectedRouteId}
                 stopLive={liveSource ? live : null}
-                onOpenLines={onOpenLines}
+                // Con una ficha abierta o la tarjeta de inicio (que trae las mismas puertas), sin líneas la barra no va.
+                start={surfaceOpen || showWelcome ? undefined : start}
                 compact={surfaceOpen && !isDesktop}
                 detailCollapsed={gpsDetailCollapsed}
                 onRetrySchedule={onRetrySchedule}
@@ -618,7 +633,7 @@ export default function App() {
               <OverlayItem className="animate-fade-in">
                 <WelcomeCard
                   onSearch={onSearch}
-                  onShowStops={onShowStops}
+                  start={start}
                   onDismiss={hideWelcome}
                 />
               </OverlayItem>
@@ -653,7 +668,7 @@ export default function App() {
           onSelect={selectAndHideWelcome}
           onRefineRoute={refineRoute}
           onSetLineVisible={onSetLineVisible}
-          onShowOperatorRoutes={onShowOperatorRoutes}
+          onSetOperatorVisible={onSetOperatorVisible}
           onShowMicros={onShowMicros}
           onShowRecharge={onShowRecharge}
           onPlanFrom={planner.onPlanFrom}

@@ -175,7 +175,7 @@ const STATES: State[] = [
     options: { travelTimes: 'fixtures' },
     async ready(page) {
       await page.locator(DATA.plannerBar).first().waitFor({ timeout: 15_000 });
-      await page.getByRole('radiogroup', { name: 'Cuándo' }).getByRole('radio', { name: 'Llegar a las' }).click();
+      await page.getByRole('combobox', { name: 'Cuándo' }).selectOption({ label: 'Llegar a las' });
       await page.locator(DATA.plannerWhenTime).fill('09:00');
       await page.locator('[data-planner-journey]').first().getByText(/sal a las/).waitFor();
       await page.locator(DATA.plannerWhen).scrollIntoViewIfNeeded();

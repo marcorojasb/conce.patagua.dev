@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchStops, searchStops, searchStopsByCode, searchWords, stopCodeQuery, stopLineRefs } from './stop-search';
+import { findStops, rankStops, searchStops, searchStopsByCode, searchWords, stopCodeQuery, stopLineRefs } from './stop-search';
 import type { Route } from '@/types/transport';
 
 const STOPS = [
@@ -79,6 +79,32 @@ describe('searchStops', () => {
   });
 });
 
+describe('rankStops', () => {
+  const names = (list: readonly string[], query: string) => rankStops(list.map((name) => ({ name })), query).map(({ item, score }) => [item.name, score]);
+
+  it('cada palabra buscada va con una distinta del nombre', () => {
+    expect(names(['CESFAM Loma Colorada', "Colo Colo esq. O'Higgins", 'Barros Arana esq. Colo Colo'], 'colo colo')).toEqual([
+      ["Colo Colo esq. O'Higgins", 0],
+      ['Barros Arana esq. Colo Colo', 1],
+    ]);
+  });
+
+  it('encuentra junto lo que se escribió separado', () => {
+    expect(names(['Hospital Biobío', 'Bilbao'], 'bio bio')).toEqual([['Hospital Biobío', 1]]);
+  });
+
+  it('dice qué tan bien calza, para ordenar paraderos y lugares', () => {
+    expect(names(['Salas esq. Maipú', 'Las Salinas'], 'sal')).toEqual([
+      ['Salas esq. Maipú', 0],
+      ['Las Salinas', 1],
+    ]);
+    const stops = [{ id: 'gtfs-stop-38520', name: 'Maipú esq. Salas' }];
+    expect(findStops(stops, '38520').best).toBe(0);
+    expect(findStops(stops, 'salas').best).toBe(1);
+    expect(findStops(stops, 'zzz')).toEqual({ items: [], best: null });
+  });
+});
+
 describe('stopCodeQuery', () => {
   it('lee el código como lo muestra la ficha o el letrero', () => {
     expect(stopCodeQuery('38520')).toBe('38520');
@@ -116,13 +142,13 @@ describe('searchStopsByCode', () => {
   });
 });
 
-describe('matchStops', () => {
+describe('findStops', () => {
   const MIXED = [
     { id: 'gtfs-stop-50048', name: 'Maipú esq. Serrano' },
     { id: 'gtfs-stop-38520', name: 'Paradero 50048 Norte' },
     { id: 'gtfs-stop-39631', name: 'Freire esq. Serrano' },
   ];
-  const ids = (query: string) => matchStops(MIXED, query).map((s) => s.id);
+  const ids = (query: string) => findStops(MIXED, query).items.map((s) => s.id);
 
   it('pone primero el código de la ficha y después los nombres, sin repetir', () => {
     expect(ids('50048')).toEqual(['gtfs-stop-50048', 'gtfs-stop-38520']);

@@ -17,9 +17,10 @@
 //                            cortes y eventos que avisan la Seremi de
 //                            Transportes y la UOCT en Transporte Informa
 //                            Biobío (lib/official-notices.ts del recolector,
-//                            que mira el sitio cada hora): título, tipo,
-//                            comuna, calles, desde y hasta, dónde y el
-//                            enlace a su ficha
+//                            que mira el sitio cada hora) y en X, @MTTBiobio
+//                            y @TTIBiobio (lib/x-posts.ts, cada 5 min):
+//                            título, tipo, comuna, calles, desde y hasta,
+//                            dónde y el enlace a su ficha o a su post
 //   GET /api/fleet           micros vistas en 14 días por línea y recorrido,
 //                            y cuántas con acceso universal o eléctricas
 //                            (lib/fleet.ts del recolector, rehecha una vez al
@@ -645,7 +646,7 @@ export const OFFICIAL_NOTICE_PAGE = 'https://biobio.transporteinforma.cl/estado-
 /** El final de la dirección de una ficha, como lo arma WordPress. */
 const OFFICIAL_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_OFFICIAL_SLUG = 240;
-/** El recolector mira el sitio una vez por hora; un aviso nuevo no tiene apuro de minutos. */
+/** El recolector mira el sitio una vez por hora y X cada 5 min. */
 const OFFICIAL_NOTICES_SECONDS = 300;
 /** Lo que se guarda de la lista: el recolector manda las de 14 días, unas pocas por semana. */
 const MAX_OFFICIAL_NOTICES = 100;
@@ -658,9 +659,16 @@ const MAX_NOTICE_SPAN_MS = 32 * 86_400_000;
 const OFFICIAL_ENDED_KEEP_MS = 86_400_000;
 
 export interface OfficialNoticeBody {
-  /** El final de su dirección en Transporte Informa, único. */
+  /**
+   * El final de su dirección en Transporte Informa, único; los de X, «x-» y
+   * el id de su primer post.
+   */
   id: string;
-  /** Su ficha, armada aquí con el id: nunca otra dirección. */
+  /** De dónde sale: la ficha de Transporte Informa o un post de @TTIBiobio o @MTTBiobio en X. */
+  source: 'transporte-informa' | 'x';
+  /** Quién escribió el post de X (sin «@»), para su dirección; null en los de Transporte Informa. */
+  author: string | null;
+  /** Su ficha o su post, armada aquí con el id (y la cuenta): nunca otra dirección. */
   url: string;
   title: string;
   /** Como lo clasifica la fuente («Evento», «Trabajos»); vacío si no lo dice. */
@@ -672,9 +680,17 @@ export interface OfficialNoticeBody {
   modifiedAt: string;
   /** Si corta o cambia el tránsito; false si avisa que vuelve a la normalidad. */
   closes: boolean;
+  /**
+   * Si corta una calle: sale solo, aunque el GPS no vea nada, entre los cortes
+   * de hoy. Un choque o semáforos apagados de X cambian el tránsito, pero solo
+   * se muestran junto a un desvío o un taco del GPS.
+   */
+  blocks: boolean;
   /** Desde y hasta, según su texto; null si el recolector no lo entendió. */
   from: string | null;
   to: string | null;
+  /** Si el fin es lo que suele durar algo así (un choque, unas 2 h), porque nadie lo dijo: solo en los de X. */
+  estimatedEnd: boolean;
   /** Dónde: puntos [lat, lng] y líneas, del mapa de la ficha o, sin mapa, de las esquinas que nombra (`placed`). */
   points: [number, number][];
   lines: [number, number][][];
@@ -683,8 +699,10 @@ export interface OfficialNoticeBody {
 }
 
 export interface OfficialNoticesBody {
-  /** Cuándo miró el recolector el sitio por última vez con éxito; null si nunca. */
+  /** Cuándo miró el recolector el sitio por última vez con éxito; null si nunca (o si esta vez no respondió). */
   fetchedAt: string | null;
+  /** Cuándo leyó por última vez las cuentas de X; null si nunca o si no respondió. */
+  xFetchedAt: string | null;
   notices: OfficialNoticeBody[];
 }
 
@@ -733,6 +751,8 @@ function readOfficialNotice(raw: unknown): OfficialNoticeBody | null {
   const somewhere = points.length > 0 || lines.length > 0;
   return {
     id: raw.id,
+    source: 'transporte-informa',
+    author: null,
     url: `${OFFICIAL_NOTICE_PAGE}${raw.id}/`,
     title,
     kind: plainText(raw.kind, 40) ?? '',
@@ -741,8 +761,10 @@ function readOfficialNotice(raw: unknown): OfficialNoticeBody | null {
     publishedAt,
     modifiedAt: isoOrNull(raw.modifiedAt) ?? publishedAt,
     closes: raw.closes,
+    blocks: raw.closes,
     from,
     to,
+    estimatedEnd: false,
     points,
     lines,
     // Sin la marca (el recolector de antes): con puntos, del mapa de la ficha.
@@ -756,7 +778,7 @@ function readOfficialNotice(raw: unknown): OfficialNoticeBody | null {
  * dónde, validados; nunca otra dirección que la de su ficha. Los que
  * terminaron hace más de un día no van.
  */
-export function readOfficialNotices(raw: unknown, now = Date.now()): OfficialNoticesBody | null {
+export function readOfficialNotices(raw: unknown, now = Date.now()): Omit<OfficialNoticesBody, 'xFetchedAt'> | null {
   if (!isRecord(raw) || !Array.isArray(raw.notices)) return null;
   const notices: OfficialNoticeBody[] = [];
   const seen = new Set<string>();
@@ -770,6 +792,160 @@ export function readOfficialNotices(raw: unknown, now = Date.now()): OfficialNot
     notices.push(notice);
   }
   return { fetchedAt: raw.fetchedAt == null ? null : isoOrNull(raw.fetchedAt), notices };
+}
+
+/** Los posts de X: la cuenta (sin «@») y el id, con lo que se arma su dirección. */
+const X_POST_PAGE = 'https://x.com/';
+const X_ACCOUNT = /^[A-Za-z0-9_]{1,15}$/;
+const X_POST_ID = /^\d{5,25}$/;
+/** De las últimas 24 h, los eventos de un día hábil son unos 10 a 20. */
+const MAX_X_NOTICES = 60;
+/**
+ * Lo de X que estorba a las micros, con su tipo como lo escribe el visor
+ * (noticeKind: «Trabajos» y «Evento» tienen su ícono); lo demás (tránsito
+ * fluido, el Biotrén, el clima) no va.
+ */
+const X_NOTICE_KINDS: Readonly<Record<string, string>> = {
+  recorridos: 'Cambio de recorrido',
+  choque: 'Choque',
+  semaforos: 'Semáforos',
+  desperfecto: 'Vehículo en panne',
+  pista: 'Pista cortada',
+  emergencia: 'Emergencia',
+  evento: 'Evento',
+  obras: 'Trabajos',
+  corte: 'Corte',
+  congestion: 'Congestión',
+};
+/** Los que cortan una calle, si el post lo dice: van entre los cortes de hoy. Un choque o una pista cortada, solo junto al GPS. */
+const X_BLOCKING_KINDS: ReadonlySet<string> = new Set(['corte', 'obras', 'evento', 'emergencia']);
+/**
+ * El rótulo con que empiezan los posts («PRECAUCIÓN (10:58)», «18:10
+ * #Precaución», «🚍 ¡ATENCIÓN!»): en mayúsculas o como etiqueta, para no
+ * comerse un «Atención de incendio…».
+ */
+const X_LEAD =
+  /^(?:[\s\p{Extended_Pictographic}\uFE0F¡!:|·-]|(?:ATENCI[OÓ]N|PRECAUCI[OÓ]N|AHORA|ACTUALIZACI[OÓ]N|IMPORTANTE|AVISO|URGENTE)(?!\p{L})|#(?:[Aa]tenci[oó]n|[Pp]recauci[oó]n|[Aa]hora|[Aa]ctualizaci[oó]n|[Ii]mportante|[Aa]viso|[Uu]rgente)(?!\p{L})|\(?\d{1,2}:\d{2}\)?)+/u;
+/** Su primera oración: hasta un punto que no sea de «Av.», «Gral.» o «N°.». */
+const X_SENTENCE = /^(.{20,}?(?<!\b(?:Av|Avda|Gral|Pdte|Sta|Sto|Pje|Sr|Sra|Dr|Ing|Km|km|N°|Nº))[.!?])(?:\s|$)/u;
+const X_TITLE_MAX = 200;
+
+/**
+ * El título de un post: sin su rótulo ni enlaces, los «#Concepción» como
+ * «Concepción» y hasta su primer punto, o cortado en una palabra si es más
+ * largo que X_TITLE_MAX.
+ */
+export function xNoticeTitle(text: string): string | null {
+  const plain = plainText(text.replace(/https?:\/\/\S+/g, ' '), 10_000);
+  if (!plain) return null;
+  const body = plain.replace(X_LEAD, '').replace(/#(\p{L}[\p{L}\p{N}_]*)/gu, '$1').trim();
+  if (!body) return null;
+  const sentence = X_SENTENCE.exec(body)?.[1] ?? body;
+  if (sentence.length <= X_TITLE_MAX) return sentence;
+  const cut = sentence.slice(0, X_TITLE_MAX);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), X_TITLE_MAX / 2)).trimEnd()}…`;
+}
+
+/**
+ * Los avisos de @TTIBiobio (UOCT) y @MTTBiobio (Seremi) en X que lee el
+ * recolector cada 5 min (GET /x-posts, lib/x-posts.ts): un aviso por evento
+ * (un hilo de posts) ubicado, de lo que estorba a las micros, que siga o haya
+ * terminado hace menos de un día. La dirección se arma con la cuenta y el id
+ * de su primer post; el título, las calles y la fecha salen de él.
+ */
+export function readXNotices(raw: unknown, now = Date.now()): { fetchedAt: string | null; notices: OfficialNoticeBody[] } | null {
+  if (!isRecord(raw) || !Array.isArray(raw.events) || !Array.isArray(raw.posts)) return null;
+  const posts = new Map<string, Record<string, unknown>>();
+  for (const post of raw.posts) if (isRecord(post) && typeof post.id === 'string' && X_POST_ID.test(post.id)) posts.set(post.id, post);
+  const notices: OfficialNoticeBody[] = [];
+  const seen = new Set<string>();
+  for (const event of raw.events) {
+    if (notices.length >= MAX_X_NOTICES) break;
+    if (!isRecord(event) || typeof event.id !== 'string' || !X_POST_ID.test(event.id) || seen.has(event.id)) continue;
+    const kind = typeof event.kind === 'string' && Object.hasOwn(X_NOTICE_KINDS, event.kind) ? event.kind : null;
+    const first = posts.get(event.id);
+    if (!kind || !first || typeof first.author !== 'string' || !X_ACCOUNT.test(first.author)) continue;
+    const title = typeof first.text === 'string' ? xNoticeTitle(first.text) : null;
+    const publishedAt = isoOrNull(first.postedAt);
+    const from = isoOrNull(event.from);
+    const to = isoOrNull(event.to);
+    if (!title || !publishedAt || !from || !to) continue;
+    const span = Date.parse(to) - Date.parse(from);
+    if (span <= 0 || span > MAX_NOTICE_SPAN_MS || now - Date.parse(to) > OFFICIAL_ENDED_KEEP_MS) continue;
+    const points = Array.isArray(event.points)
+      ? event.points.slice(0, MAX_NOTICE_POINTS).flatMap((p) => {
+          const at = noticePoint(p);
+          return at ? [at] : [];
+        })
+      : [];
+    const lines = Array.isArray(event.lines)
+      ? event.lines.slice(0, MAX_NOTICE_LINES).flatMap((line) => {
+          if (!Array.isArray(line) || line.length > MAX_NOTICE_LINE_POINTS) return [];
+          const at = line.map(noticePoint);
+          return at.length >= 2 && at.every((p) => p != null) ? [at as [number, number][]] : [];
+        })
+      : [];
+    // Sin dónde, no explica nada de lo que ve el GPS ni se puede dibujar.
+    if (points.length === 0 && lines.length === 0) continue;
+    const thread: Record<string, unknown>[] = [];
+    for (const id of Array.isArray(event.posts) ? event.posts : []) {
+      const post = typeof id === 'string' ? posts.get(id) : undefined;
+      if (post) thread.push(post);
+    }
+    const placed = thread.find((p) => typeof p.placed === 'string' && Array.isArray(p.streets) && p.streets.length > 0) ?? first;
+    const streets: unknown[] = Array.isArray(placed.streets) ? placed.streets : [];
+    const modifiedAt = thread.reduce((last, p) => {
+      const at = isoOrNull(p.postedAt);
+      return at && Date.parse(at) > Date.parse(last) ? at : last;
+    }, publishedAt);
+    seen.add(event.id);
+    notices.push({
+      id: `x-${event.id}`,
+      source: 'x',
+      author: first.author,
+      url: `${X_POST_PAGE}${first.author}/status/${event.id}`,
+      title,
+      kind: X_NOTICE_KINDS[kind],
+      comuna: plainText(event.comuna, 60) ?? '',
+      streets: streets.slice(0, 8).flatMap((s) => plainText(s, 80) ?? []),
+      publishedAt,
+      modifiedAt,
+      closes: true,
+      blocks: event.cuts === true && X_BLOCKING_KINDS.has(kind),
+      from,
+      to,
+      estimatedEnd: event.until === 'estimado',
+      points,
+      lines,
+      placed: 'calles',
+    });
+  }
+  // La última lectura de alguna de las dos cuentas.
+  const read = isRecord(raw.fetchedAt) ? Object.values(raw.fetchedAt).flatMap((at) => isoOrNull(at) ?? []) : [];
+  const fetchedAt = read.reduce<string | null>((last, at) => (last && Date.parse(last) >= Date.parse(at) ? last : at), null);
+  return { fetchedAt, notices };
+}
+
+/** Si solo respondió una de las dos fuentes: se guarda menos, para que la otra vuelva pronto. */
+const OFFICIAL_PARTIAL_SECONDS = 60;
+
+/**
+ * /api/official-notices: los avisos de Transporte Informa Biobío y los de X
+ * en una lista. Si una de las dos no responde van los de la otra; si
+ * ninguna, 502.
+ */
+async function officialNoticesResponse(binding: ServiceBinding | undefined, now = Date.now()): Promise<Response> {
+  if (!binding) return fail('unconfigured', 503);
+  const [site, x] = await Promise.all([collectorJson(binding, '/official-notices'), collectorJson(binding, '/x-posts')]);
+  const official = readOfficialNotices(site, now);
+  const posts = readXNotices(x, now);
+  if (!official && !posts) return fail('upstream', 502);
+  const body: OfficialNoticesBody = {
+    fetchedAt: official?.fetchedAt ?? null,
+    xFetchedAt: posts?.fetchedAt ?? null,
+    notices: [...(official?.notices ?? []), ...(posts?.notices ?? [])],
+  };
+  return json(body, 200, `public, max-age=0, s-maxage=${official && posts ? OFFICIAL_NOTICES_SECONDS : OFFICIAL_PARTIAL_SECONDS}`);
 }
 
 export interface FleetLineBody {
@@ -1667,9 +1843,7 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/speed-segments': { GET: async () => fromCollector(binding, '/segments', readSegments, SEGMENTS_SECONDS) },
     '/api/speed-status': { GET: async () => fromCollector(binding, '/status', readStatusWithSource, SPEEDS_SECONDS) },
     '/api/detours': { GET: async () => fromCollector(binding, '/detours', (raw) => readDetours(raw), DETOURS_SECONDS) },
-    '/api/official-notices': {
-      GET: async () => fromCollector(binding, '/official-notices', (raw) => readOfficialNotices(raw), OFFICIAL_NOTICES_SECONDS),
-    },
+    '/api/official-notices': { GET: async () => officialNoticesResponse(binding) },
     '/api/fleet': {
       GET: async () =>
         fromCollector(binding, '/fleet', (raw) => readFleet(raw), (body) => (body.electricPlates ? FLEET_SECONDS : FLEET_WARMING_SECONDS)),

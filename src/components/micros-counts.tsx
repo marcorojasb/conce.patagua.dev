@@ -22,7 +22,8 @@ export function ActionLink({ onClick, children }: { onClick: () => void; childre
   );
 }
 
-export type BarState = GpsHeadline['state'] | 'off';
+/** Sin líneas en el mapa la barra no cuenta nada (micros-control.tsx). */
+export type BarState = Exclude<GpsHeadline['state'], 'no-lines'> | 'off';
 
 /**
  * Lo que dibuja el mapa, en dos renglones: las micros con GPS y la hora del
@@ -32,12 +33,10 @@ export function MicrosCounts({
   state,
   gps,
   now,
-  onOpenLines,
 }: {
   state: BarState;
   gps: GpsModeView;
   now: number;
-  onOpenLines: () => void;
 }) {
   const icon = (node: ReactNode) => <span className="grid size-4 shrink-0 place-items-center">{node}</span>;
   const lines: ReactNode[] = [];
@@ -45,10 +44,6 @@ export function MicrosCounts({
   switch (state) {
     case 'off':
       lines.push(<span className="text-muted-foreground">Micros ocultas</span>);
-      break;
-    case 'no-lines':
-      lines.push('Sin líneas en el mapa');
-      lines.push(<ActionLink onClick={onOpenLines}>Elegir líneas</ActionLink>);
       break;
     case 'loading':
       lines.push(

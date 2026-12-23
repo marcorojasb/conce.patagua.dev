@@ -291,6 +291,34 @@
       mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
     }
   }
+
+  /* Fila que se desplaza de lado (ScrollRow): sin barra, que ocuparía el alto de
+     un renglón, salvo con mouse. Se difumina el borde por donde sigue. */
+  .scroll-row {
+    --more-start: 0px;
+    --more-end: 0px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .scroll-row[data-more='start'],
+  .scroll-row[data-more='both'] {
+    --more-start: 24px;
+  }
+  .scroll-row[data-more='end'],
+  .scroll-row[data-more='both'] {
+    --more-end: 24px;
+  }
+  .scroll-row:not([data-more='none']) {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--more-start), #000 calc(100% - var(--more-end)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--more-start), #000 calc(100% - var(--more-end)), transparent);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .scroll-row {
+      scrollbar-width: thin;
+      scrollbar-color: hsl(var(--border)) transparent;
+    }
+  }
 }
 
 /* Leaflet — make controls + attribution match the shadcn look */
@@ -649,6 +677,55 @@
 .dark .journey-line-pin {
   background: var(--route-dark);
   color: var(--route-fg-dark);
+}
+
+/* Cabecera de la línea abierta (src/components/map/line-ends-layer.tsx): el
+   anillo y el nombre al lado que deja libre el trazado. Sin eventos: debajo
+   se sigue tocando el paradero. */
+.line-end-wrap,
+.line-end {
+  pointer-events: none;
+}
+.line-end-dot,
+.line-end-name {
+  position: absolute;
+}
+.line-end-dot {
+  width: 16px;
+  height: 16px;
+  margin: -8px;
+  border: 4px solid var(--line);
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 0 2px hsl(var(--background));
+}
+.line-end-name {
+  padding: 3px 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.line-end[data-side='right'] .line-end-name {
+  left: 16px;
+  transform: translateY(-50%);
+}
+.line-end[data-side='left'] .line-end-name {
+  right: 16px;
+  transform: translateY(-50%);
+}
+.line-end[data-side='top'] .line-end-name {
+  bottom: 16px;
+  transform: translateX(-50%);
+}
+.line-end[data-side='bottom'] .line-end-name {
+  top: 16px;
+  transform: translateX(-50%);
 }
 
 /* Micros: se dibujan en un canvas propio (src/components/map/vehicle-canvas-layer.ts),

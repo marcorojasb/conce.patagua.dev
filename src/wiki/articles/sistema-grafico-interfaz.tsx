@@ -5,19 +5,43 @@
 // la red están en sistema-grafico.tsx. Sin datos GTFS.
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Accessibility, ArrowDownToDot, ArrowRight, ArrowUpFromDot, Info, Navigation2, Radio } from 'lucide-react';
+import {
+  Accessibility,
+  ArrowDownToDot,
+  ArrowRight,
+  ArrowUpFromDot,
+  BusFront,
+  Clock,
+  Gauge,
+  Info,
+  Navigation2,
+  Plus,
+  Radio,
+  Ruler,
+  Store,
+  Ticket,
+} from 'lucide-react';
 import { AccessSymbol } from '@/components/access-symbol';
 import { SymbolStack } from '@/components/symbol-stack';
 import { JourneyBar, JourneyBarLegend } from '@/components/journey-bar';
 import { ServiceDayAxis, ServiceDayStrip } from '@/components/route-detail/service-day-strip';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
 import { RouteBadge } from '@/components/route-badge';
-import { SheetActions } from '@/components/sheet-actions';
+import { PlacePair } from '@/components/place-pair';
+import { CenterOnMapButton, SheetActions, TitleActions, WithMapButton } from '@/components/sheet-actions';
 import { Button } from '@/components/ui/button';
 import { Checkbox, type CheckboxState } from '@/components/ui/checkbox';
 import { CompareBars } from '@/components/ui/compare-bars';
 import { DataRows, SourceChip, TermList } from '@/components/ui/data-rows';
+import { FactLine } from '@/components/ui/fact-line';
 import { FigureRow } from '@/components/ui/figure-row';
+import { FilterField } from '@/components/ui/filter-field';
+import { LayerSwatch } from '@/components/map/layer-swatches';
+import { BareSwatches } from '@/components/map/map-swatches';
+import { StartPoints } from '@/components/start-points';
+import type { StartActions } from '@/types/ui-contracts';
+import { MAP_LAYER_BY_KEY, type MapLayerKey } from '@/lib/map-layers';
+import { HeadwayTicks } from '@/components/ui/headway-ticks';
 import { ScheduleGrid } from '@/components/ui/schedule-grid';
 import { StageSteps } from '@/components/ui/stage-steps';
 import { StopStrip } from '@/components/ui/stop-strip';
@@ -26,10 +50,13 @@ import { WeekDays } from '@/components/ui/week-days';
 import { Kbd } from '@/components/ui/kbd';
 import { List } from '@/components/ui/list';
 import { ScaleRamp } from '@/components/ui/scale-ramp';
+import { ScrollRow } from '@/components/ui/scroll-row';
+import { LineBadges, type BadgeLine } from '@/components/line-badges';
 import { LineRow } from '@/components/line-row';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SelectChip } from '@/components/ui/select-chip';
 import { StatTile } from '@/components/ui/stat-tile';
 import { StatusChip } from '@/components/ui/status-chip';
 import { StatusDot } from '@/components/ui/status-dot';
@@ -421,6 +448,78 @@ function SegmentedSample() {
         { value: 'all', label: 'Toda la red' },
       ]}
     />
+  );
+}
+
+/** Los filtros del planificador: uno como viene y otro cambiado. */
+const noop = () => {};
+/** Las del teléfono, con «Líneas»: en el computador la barra de recorridos ya está a la vista. */
+/** Tres tacos de la misma lista, contra la escala del más largo. */
+const SCALE_SAMPLE = [
+  { street: 'Avenida Los Carrera', today: 21, usual: 1 },
+  { street: 'Colón', today: 9, usual: 3 },
+  { street: 'Paicaví', today: 3, usual: 1 },
+];
+
+const BADGES_SAMPLE: BadgeLine[] = (
+  [
+  ['02A/D', '#b38800'], ['10J/L', '#4e0963'], ['13G/S', '#ce5504'], ['17M/C', '#0071ca'],
+  ['20Z/W', '#0071ca'], ['22X/E', '#0071ca'], ['23N/T', '#ad0101'], ['30R/D', '#049684'],
+  ['41C/R', '#ad0101'], ['44E/U', '#ce5504'], ['60Y/K', '#b38800'], ['63K/P', '#b38800'],
+  ['71Z/I', '#ad0101'], ['80L/Z', '#0b7a1e'],
+  ['81S/C', '#b38800'], ['30Q/E', '#0b7a1e'], ['56G/N', '#0071ca'],
+  ] as const
+).map(([code, color]) => ({ service: code, code, color, routeId: code, directionId: null }));
+
+const START_SAMPLE: StartActions = {
+  onOpenLines: noop,
+  onShowStops: noop,
+  onOpenPlanner: noop,
+  onShowAll: noop,
+  onSelectRoute: noop,
+  onSelectStop: noop,
+};
+
+/** Una de cada forma: punto, pin, trazo, escala, puntos por tipo y áreas. */
+const LAYER_SAMPLES: readonly MapLayerKey[] = ['paraderos', 'terminals', 'rural', 'speeds', 'health', 'greenspace'];
+
+function FilterFieldSample() {
+  const [query, setQuery] = useState('62');
+  return (
+    <div className="flex w-full max-w-xs">
+      <FilterField value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder="Línea o destino" aria-label="Filtro (muestra)" />
+    </div>
+  );
+}
+
+function SelectChipSample() {
+  const [when, setWhen] = useState<'now' | 'arrive'>('now');
+  const [kind, setKind] = useState<'adult' | 'student'>('student');
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <SelectChip
+        label="Cuándo (muestra)"
+        icon={<Clock />}
+        value={when}
+        onChange={setWhen}
+        changed={when !== 'now'}
+        options={[
+          { value: 'now', label: 'Ahora', option: 'Salir ahora' },
+          { value: 'arrive', label: 'Llegar a las' },
+        ]}
+      />
+      <SelectChip
+        label="Pasaje de (muestra)"
+        icon={<Ticket />}
+        value={kind}
+        onChange={setKind}
+        changed={kind !== 'adult'}
+        options={[
+          { value: 'adult', label: 'Adulto' },
+          { value: 'student', label: 'Estudiante', option: 'Estudiante (TNE)' },
+        ]}
+      />
+    </div>
   );
 }
 
@@ -870,6 +969,18 @@ export default function SistemaGraficoInterfaz() {
                 </Button>
               </SheetActions>
             </div>
+            <div className="flex w-[21rem] max-w-full items-center gap-3">
+              <span className="min-w-0 flex-1 text-balance text-titulo font-semibold leading-tight tracking-tight">
+                <PlacePair>Las Higueras ↔ Quiñenco</PlacePair>
+              </span>
+              <TitleActions>
+                <Button type="button" size="sm" variant="outline" className="px-2.5">
+                  <Plus className="size-3.5 shrink-0" />
+                  Agregar
+                </Button>
+                <CenterOnMapButton iconOnly onClick={() => {}} />
+              </TitleActions>
+            </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm">
                 <Navigation2 className="size-3.5 shrink-0 fill-current" />
@@ -890,6 +1001,45 @@ export default function SistemaGraficoInterfaz() {
             rule="Opciones que se excluyen en un riel gris; la elegida en el color de control, con sombra y negrita. Se maneja con las flechas."
           >
             <SegmentedSample />
+          </Specimen>
+
+          <Specimen
+            name="Botón de menú"
+            rule="Una elección que se cambia poco: muestra lo elegido y abre sus opciones en la lista del teléfono. Varios van en una fila. Con borde oscuro y fondo si no es lo de siempre. Si las opciones se comparan entre sí, va el selector."
+          >
+            <SelectChipSample />
+          </Specimen>
+
+          <Specimen
+            name="Puertas del mapa vacío"
+            rule="El visor abre sin líneas: en vez de decir que no hay nada, la barra del mapa ofrece por dónde partir, con ícono y una o dos palabras. En el teléfono, debajo, los favoritos en una sola fila y los avisos al final. Dos filas bajas como máximo: lo que mida de más se le quita al mapa. Con líneas en el mapa vuelve a contar micros, y con una ficha abierta y nada que contar no va."
+            className="items-stretch"
+          >
+            <div className="surface-control w-full max-w-xs p-1">
+              <StartPoints actions={START_SAMPLE} />
+            </div>
+          </Specimen>
+
+          <Specimen
+            name="Fila que se desliza"
+            rule="Cosas cortas que no caben a lo ancho y que en varios renglones taparían el mapa, como los favoritos en el teléfono. El borde por donde sigue se difumina; si cabe entera, nada. Nunca para lo que hay que ver completo, como una lista de paraderos."
+            className="items-stretch"
+          >
+            <div className="surface-control w-full max-w-xs">
+              <ScrollRow className="gap-2 px-2 py-1.5" role="group" aria-label="Líneas (muestra)" tabIndex={0}>
+                {BADGES_SAMPLE.slice(0, 10).map(({ code, color }) => (
+                  <RouteBadge key={code} code={code} color={color} />
+                ))}
+              </ScrollRow>
+            </div>
+          </Specimen>
+
+          <Specimen
+            name="Filtro de una lista"
+            rule="Busca dentro de lo que ya está a la vista: la barra de recorridos, un paradero con 12 líneas o más. Lupa a la izquierda, «×» a la derecha. En una ficha se abre desde la lupa de su cabecera, con el foco puesto, y no ocupa lugar mientras no se usa."
+            className="items-stretch"
+          >
+            <FilterFieldSample />
           </Specimen>
 
           <Specimen
@@ -916,10 +1066,40 @@ export default function SistemaGraficoInterfaz() {
           </Specimen>
 
           <Specimen
+            name="Muestra de capa"
+            rule="Lo que una capa va a dibujar, con el mismo trazo, punto, pin o escala del mapa. Va delante de su nombre en Capas, prendida o apagada, y es la misma de la leyenda. No se arma otra a mano ni se cambia por un ícono gris."
+          >
+            <BareSwatches>
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
+                {LAYER_SAMPLES.map((key) => (
+                  <li key={key} className="flex items-center gap-2">
+                    <LayerSwatch layer={key} />
+                    {MAP_LAYER_BY_KEY[key].label}
+                  </li>
+                ))}
+              </ul>
+            </BareSwatches>
+          </Specimen>
+
+          <Specimen
             name="Regla de escala"
             rule="Una escala de datos en la leyenda del mapa (velocidad, tráfico, distancia al paradero): un paso de color por nivel, en el orden del eje, y debajo los cortes entre un paso y el siguiente. Reemplaza a una fila por nivel. Los colores salen de la escala de severidad, nunca de otra."
           >
             <ScaleRampSample theme={theme} />
+          </Specimen>
+
+          <Specimen
+            name="Rayas de frecuencia"
+            rule="Cada cuánto pasa una línea: una hora de largo y una raya por micro, separadas como las micros. Junto a la cifra, que es la que se lee: en una lista se ve de un vistazo cuál pasa más seguido. Solo con lo que midió el GPS, nunca con el programa."
+          >
+            <div className="flex flex-wrap gap-x-6 gap-y-3 text-[13px]">
+              {[5, 13, 23].map((minutes) => (
+                <span key={minutes} className="flex flex-col items-end gap-1">
+                  <span className="font-semibold tabular-nums">cada ~{minutes} min</span>
+                  <HeadwayTicks minutes={minutes} />
+                </span>
+              ))}
+            </div>
           </Specimen>
 
           <Specimen
@@ -955,6 +1135,73 @@ export default function SistemaGraficoInterfaz() {
                 { key: 'flota', label: 'flota real', value: 23, display: '23', tone: 'foreground' },
               ]}
             />
+          </Specimen>
+
+          <Specimen
+            name="Escala compartida"
+            rule="Varias comparaciones seguidas usan una sola escala, la de la cifra más alta de la lista, y sus barras parten del mismo lugar: el taco de 21 minutos se ve siete veces el de 3. Cada una contra sí misma, todas parecían iguales."
+            className="items-stretch"
+          >
+            {SCALE_SAMPLE.map(({ street, today, usual }) => (
+              <div key={street} className="grid w-full max-w-xs gap-1">
+                <span className="text-cuerpo font-semibold leading-tight">{street}</span>
+                <CompareBars
+                  max={21}
+                  columns="grid-cols-[3.125rem_3.25rem_1fr]"
+                  bars={[
+                    { key: 'hoy', label: 'hoy', value: today, display: `${today} min`, tone: 'stale', emphasis: true },
+                    { key: 'comun', label: 'lo común', value: usual, display: `${usual} min` },
+                  ]}
+                />
+              </div>
+            ))}
+          </Specimen>
+
+          <Specimen
+            name="Datos con ícono"
+            rule="Los datos sueltos de una fila en un renglón: el ícono dice qué mide y el dato va al lado, en gris y sin fondo. El chip queda para un estado o una causa: con cada dato en su pastilla, todo pesaba lo mismo."
+          >
+            <FactLine
+              facts={[
+                { key: 'desde', icon: <Clock />, value: 'desde las 18:05' },
+                { key: 'velocidad', icon: <Gauge />, value: '4 km/h' },
+                { key: 'largo', icon: <Ruler />, value: '1,4 km' },
+                { key: 'micros', icon: <BusFront />, value: '6 de 6 lentas', spoken: '6 de 6 micros lentas' },
+              ]}
+            />
+            <StatusChip tone="stale" icon={<Store />}>
+              Feria libre
+            </StatusChip>
+          </Specimen>
+
+          <Specimen
+            name="Lugar con su mapa"
+            rule="Un lugar que se puede mirar en el mapa lleva el botón a su derecha, en su ícono y con «Ver en el mapa» para quien no lo ve. En una lista, escrito bajo cada lugar, el botón pesaba más que el dato."
+            className="items-stretch"
+          >
+            <WithMapButton className="w-full max-w-xs" onShow={() => {}}>
+              <span className="block text-cuerpo font-semibold leading-tight">Avenida Los Carrera</span>
+              <span className="block text-detalle text-muted-foreground">de Caupolicán a Tucapel</span>
+            </WithMapButton>
+          </Specimen>
+
+          <Specimen
+            name="Líneas en insignias"
+            rule="Las líneas de un aviso o de un operador, solo con su código: cada una abre su ficha. Con más de catorce van las doce primeras y «+N», que muestra las demás. Con el dedo cada una se toca en 32 px de alto sin verse más grande."
+          >
+            <LineBadges lines={BADGES_SAMPLE} onSelectRoute={() => {}} max={12} expandable />
+          </Specimen>
+
+          <Specimen
+            name="Dos lugares"
+            rule="«↔» une las dos puntas de un recorrido. Cada lugar va entero a su renglón mientras quepa y el corte es siempre después de la flecha; el «·» cierra el renglón, nunca lo abre."
+          >
+            <span className="w-44 rounded-md border bg-card px-2.5 py-1.5 text-cuerpo font-medium">
+              <PlacePair>Hualqui ↔ Mercado Talcahuano</PlacePair>
+            </span>
+            <span className="rounded-md border bg-card px-2.5 py-1.5 text-cuerpo font-medium">
+              <PlacePair>Coronel ↔ Concepción</PlacePair>
+            </span>
           </Specimen>
 
           <Specimen
@@ -1124,12 +1371,13 @@ export default function SistemaGraficoInterfaz() {
           <li>
             Acciones: lo que se hace con el mapa o el viaje («Seguir», «Desde aquí», «Hasta aquí», «Agregar al mapa»,
             «Centrar»), hasta tres botones con borde, iguales y en una sola fila; uno solo ocupa la mitad. Bajo 390 px
-            cada uno mide lo que su texto y, bajo 300, van sin ícono: nunca se parten en dos filas ni se cortan.
+            cada uno mide lo que su texto y, bajo 300, van sin ícono: nunca se parten en dos filas ni se cortan. En una
+            ficha con pestañas (la de una línea) son dos y van al lado del título: «Agregar» y el ícono de centrar.
           </li>
           <li>
             Junto a la «×», lo que no es una acción del viaje, en íconos: la estrella de favoritos (en la ficha de una
-            línea y en la de un paradero; llena cuando está guardada), Compartir, el wiki, OpenStreetMap y, en una
-            línea, reportar.
+            línea y en la de un paradero; llena cuando está guardada), Compartir, el wiki y OpenStreetMap. Reportar un
+            problema va al pie, como enlace.
             <ul className="mt-1 ml-4 list-disc space-y-0.5">
               <li>Miden lo mismo que la «×»: 40 px en el teléfono, 36 en el computador y 44 con el dedo.</li>
               <li>Van uno junto al otro, centrados en la primera línea de la cabecera: el eyebrow, la insignia o «Volver».</li>
@@ -1147,6 +1395,12 @@ export default function SistemaGraficoInterfaz() {
             explicación técnica va ahí, nunca arriba.
           </li>
         </ol>
+        <p>
+          El dato primero: en el teléfono, con la hoja a media altura, al menos cuatro décimas de la hoja son contenido. La
+          manija va sobre el borde y no en un renglón propio, y un control que repite lo que ya está más abajo sobra: en
+          Info los sentidos de una línea son filas que se tocan, así que el selector de sentido va solo en Recorrido y
+          Horarios.
+        </p>
         <p>
           En el teléfono, al bajar por la ficha la cabecera se encoge al sobretítulo y el título; la descripción y las
           acciones vuelven al subir hasta arriba. Así el contenido gana el alto que ocupaban.
@@ -1189,7 +1443,7 @@ export default function SistemaGraficoInterfaz() {
           <li>
             Cada línea de micros es un grupo que se abre (la flecha, a la derecha): la insignia de la línea entera
             en gris, «22 San Pedro» como en la micro (sus recorridos tienen colores distintos), de qué comuna a qué
-            comuna llega y cuántos recorridos tiene. Abierta, sus recorridos van solo con el código: la línea ya
+            comuna llega y, junto a la flecha, cuántos recorridos tiene, en número como la cuenta de cada medio. Abierta, sus recorridos van solo con el código: la línea ya
             está nombrada. Su casilla pone o saca la línea entera, a medias si solo algunos recorridos están en el
             mapa.
           </li>
@@ -1301,8 +1555,8 @@ export default function SistemaGraficoInterfaz() {
           <div>
             <h3 className="text-[13px] font-semibold">Sobre el mapa</h3>
             <ul>
-              <Swatch hex={mapTheme.live} label="Micro en vivo (anillo)" />
-              <Swatch hex={mapTheme.stale} label="Dato viejo (anillo cortado)" />
+              <Swatch hex={mapTheme.live} label="En vivo" />
+              <Swatch hex={mapTheme.stale} label="Dato viejo" />
               <Swatch hex={mapTheme.neutralStop} label="Paradero sin línea elegida" />
               <Swatch hex={mapTheme.cycleway} label="Ciclovías" />
               <Swatch hex={RECHARGE_COLOR} label="Recarga de la tarjeta" note="El verde del buscador de mibusapp.cl." />
