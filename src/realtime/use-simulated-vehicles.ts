@@ -25,7 +25,9 @@
 // con la duración del viaje que midió; los sentidos de micro que el GPS nunca
 // midió (la 302 y la 304, que la fuente no sigue) van con el programa
 // corregido por lo que el GPS mide en el resto de la red
-// (src/lib/measured-departures.ts).
+// (src/lib/measured-departures.ts). Entre la salida y la llegada, cada micro
+// avanza tramo a tramo al ritmo medido en la última hora (/api/speeds,
+// src/realtime/estimate-advance.ts); sin velocidades al día, pareja.
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { knownFleetOfRoute } from '@/data/fleets';
@@ -33,9 +35,12 @@ import { OPERATOR_TIMETABLES } from '@/data/operator-timetables';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { WEEKDAYS_OF_DAY_TYPE, withMeasuredFrequency } from '@/lib/measured-departures';
 import { measuredDirectionWindow } from '@/lib/measured-edges';
+import type { BusSpeeds } from '@/lib/bus-speeds';
 import { simulationCounts, type SimulationCounting } from '@/lib/micros-meta';
 import { gtfsStopPlace } from '@/lib/stop-index';
+import { distanceAtTime, timeProfile } from '@/realtime/estimate-advance';
 import type { MeasuredFrequency } from '@/realtime/frequency';
+import { usableSpeeds } from '@/realtime/gps-ahead';
 import { capToKnownFleets, loadHolidaySchedules, loadScheduleIndex } from '@/realtime/schedule-index';
 import { computeActiveVehicles, type SimulationRouteInput } from '@/realtime/simulated-vehicles';
 import type { RouteSchedule, SimulatedVehicle } from '@/types/transport';
@@ -49,9 +54,19 @@ export interface SimulationStatus {
   count: number;
   /** Las mismas, por recorrido. */
   byRoute: ReadonlyMap<string, number>;
+  /** De esas, las que no salen con lo medido en su sentido (`simulationCounts`). */
+  unmeasured: number;
+  unmeasuredByRoute: ReadonlyMap<string, number>;
 }
 
-const IDLE_STATUS: SimulationStatus = { loading: false, error: null, count: 0, byRoute: new Map() };
+const IDLE_STATUS: SimulationStatus = {
+  loading: false,
+  error: null,
+  count: 0,
+  byRoute: new Map(),
+  unmeasured: 0,
+  unmeasuredByRoute: new Map(),
+};
 
 function sameCounts(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
   if (a.size !== b.size) return false;
@@ -61,6 +76,7 @@ function sameCounts(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, numbe
 
 let vehicles: SimulatedVehicle[] = [];
 let status = IDLE_STATUS;
+let currentSpeeds: BusSpeeds | null = null;
 let schedules: SimulationSchedules | null = null;
 let schedulePromise: Promise<SimulationSchedules> | null = null;
 const vehicleListeners = new Set<(vehicles: SimulatedVehicle[]) => void>();
@@ -160,7 +176,9 @@ function setStatus(next: SimulationStatus): void {
     next.loading === status.loading &&
     next.error === status.error &&
     next.count === status.count &&
-    sameCounts(next.byRoute, status.byRoute)
+    next.unmeasured === status.unmeasured &&
+    sameCounts(next.byRoute, status.byRoute) &&
+    sameCounts(next.unmeasuredByRoute, status.unmeasuredByRoute)
   ) {
     return;
   }
@@ -208,6 +226,17 @@ interface Options {
   frequency?: MeasuredFrequency | null;
   /** Qué sentidos calcular en cada tic (map-vehicle-feed.ts: los sin GPS); sin ella, todos. */
   filter?: (route: SimulationRouteInput) => boolean;
+  /** Velocidades de la última hora por tramo (useBusSpeeds): el ritmo con que avanzan; sin ellas, parejo. */
+  speeds?: BusSpeeds | null;
+}
+
+/** Cómo avanza un sentido con estas velocidades: por tramos si tiene alguno medido; si no, null (parejo). */
+function advanceWith(speeds: BusSpeeds | null): ((route: SimulationRouteInput) => ((elapsed: number) => number) | null) | undefined {
+  if (!speeds) return undefined;
+  return (route) => {
+    const profile = route.direction ? timeProfile(route.direction, speeds) : null;
+    return profile ? (elapsed) => distanceAtTime(profile, elapsed) : null;
+  };
 }
 
 /**
@@ -215,7 +244,11 @@ interface Options {
  * vez. Con la pestaña oculta no calcula: al volver a la vista calcula en el
  * acto y retoma el tic.
  */
-export function useSimulationControl({ enabled, routes, counting, retryKey = 0, frequency = null, filter }: Options): void {
+export function useSimulationControl({ enabled, routes, counting, retryKey = 0, frequency = null, filter, speeds = null }: Options): void {
+  // Las velocidades cambian cada 5 min: el tic las lee sin volver a empezar.
+  useEffect(() => {
+    currentSpeeds = speeds;
+  }, [speeds]);
   useEffect(() => {
     if (!enabled) {
       publish([], counting);
@@ -226,7 +259,9 @@ export function useSimulationControl({ enabled, routes, counting, retryKey = 0, 
     const tick = () => {
       if (schedules) {
         const current = withMeasuredSchedules(schedules, frequency);
-        const active = computeActiveVehicles(new Date(), filter ? routes.filter(filter) : routes, current.schedules, current.holidaySchedules);
+        const now = new Date();
+        const advance = advanceWith(usableSpeeds(currentSpeeds, now.getTime()));
+        const active = computeActiveVehicles(now, filter ? routes.filter(filter) : routes, current.schedules, current.holidaySchedules, advance);
         // La medición es del tipo de día de servicio de ahora: de madrugada, el de ayer, que es el que corre.
         for (const vehicle of active) {
           if (current.measured?.has(vehicle.scheduleId)) vehicle.estimate = 'measured';
