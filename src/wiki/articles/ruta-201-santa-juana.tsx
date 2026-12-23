@@ -111,66 +111,6 @@ export default function Ruta201SantaJuana() {
         ]}
       />
 
-      <Section title="En el visor">
-        <p>
-          La 201 y la 201 AU vienen en el GTFS oficial de la DTPR (programa del 28-feb-2025; su calendario venció el
-          31-dic-2025, pero es la última publicación) como dos recorridos con el mismo trazado y paraderos distintos: la 201
-          AU tiene algunos que la 201 no (Los Pinares, Palco, Km 42,8 y otros de la Ruta de la Madera y de Lautaro), y al
-          revés.
-        </p>
-        <KeyValueList
-          items={[
-            [
-              'Un recorrido',
-              'El visor las junta en la 201, porque la 201 AU son los buses de la 201 con acceso universal, con los paraderos de las dos que quedan sobre el trazado.',
-            ],
-            ['Del GTFS', 'El trazado y los paraderos por sentido, rotulada «Interurbano Santa Juana».'],
-            [
-              'Salidas',
-              'Todos los días, festivos incluidos, la lista que vende el operador: el GTFS trae un programa a intervalo fijo, no un itinerario.',
-            ],
-            [
-              'En el mapa',
-              'Donde el GPS de la 201 no está, estima dónde debería ir cada bus según esas salidas, sin pasar de los 23 buses de la flota, y lo rotula «estimada».',
-            ],
-          ]}
-        />
-        <KeyValueList
-          items={[
-            ['201, lunes a viernes', '53 salidas desde Santa Juana (06:30 a 22:01) y 60 desde Concepción (06:15 a 23:05): de día, casi siempre cada 10 a 20 min y hasta 6 por hora en punta; de noche, huecos de 25 a 60 min. Viaje declarado de 1 h 54 min a 1 h 57 min. Es la lista de kupos.cl del miércoles 25-nov-2026: se asume igual de lunes a viernes y no dice qué salidas hacen los buses con acceso universal.'],
-            ['201, sábado', '33 salidas desde Santa Juana (06:30 a 21:02) y 34 desde Concepción (07:30 a 23:02): casi siempre cada 30 min, con tramos cada 20 min a media mañana, a mediodía y en la tarde. Es la lista de kupos.cl del sábado 5-dic-2026, que se asume igual todos los sábados. La página desde Santa Juana se generó a las 06:12: puede que falten salidas anteriores.'],
-            ['201, domingo y festivos', '20 salidas desde Santa Juana (06:30 a 20:45) y 21 desde Concepción (07:45 a 22:30): casi siempre una por hora, con algunas extra a mediodía y en la tarde. Es la lista de kupos.cl del domingo 6-dic-2026, que se asume igual todos los domingos y festivos. La página desde Santa Juana también se generó a las 06:12: puede que falten salidas anteriores.'],
-            ['GTFS (programa)', '220 + 200 salidas de la 201 y 55 + 29 de la 201 AU en día hábil, a intervalo fijo (cada 5, 15 y 30 min), de ~2 h 46 min cada una. Pondrían 86 buses en ruta a la vez, contra 23.'],
-            ['Acceso universal en el visor', 'Las llegadas en vivo y las micros con GPS llevan el símbolo de accesibilidad cuando la fuente da el bus como 201 AU o lo marca como bus con acceso universal. Las micros estimadas no lo saben: ni la lista del operador ni el programa lo dicen por salida.'],
-            ['Festivos', 'El GTFS no los declara. El martes festivo 8-dic-2026 kupos.cl vendió las mismas salidas que el domingo: las 21 desde Concepción y, desde Santa Juana, las del domingo sin la de 06:30 (la página se generó a las 06:19, cuando esa ya pudo haber salido de la venta). En un festivo el visor usa la lista del domingo, caiga el día que caiga.'],
-            ['Una sola hora por salida', 'La ficha del paradero muestra arriba las 201 con GPS y, debajo, en «Más tarde», la lista del operador solo para los sentidos sin una 201 en vivo. Si la micro que espera en la cabecera sale 10:45 y la lista decía 10:40, la ficha dice 10:45: la del GPS.'],
-          ]}
-        />
-        <p className="text-[12px] text-muted-foreground">
-          Con 23 buses y viajes de casi 2 h, la lista del operador pone hasta
-          20 buses en ruta a la vez: cabe en la flota. Calza con la prensa:
-          «hasta 60 frecuencias diarias en ambas direcciones» entre lunes y
-          viernes al partir (BioBioChile, jul-2024) y 63 salidas desde Santa
-          Juana en jul-2024 contra 46 en ene-2025 (Sabes.cl). Detalle del
-          programa en{' '}
-          <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">
-            GTFS Gran Concepción · Limitaciones
-          </a>
-          .
-        </p>
-        <p className="text-[12px]">
-          <MapLink route="201">Ver la 201 en el mapa →</MapLink>
-        </p>
-        <Sources>
-          <SourceLink href="https://kupos.cl/en/bus/tickets/santa-juana/concepcion">kupos.cl · Santa Juana → Concepción (25-nov-2026)</SourceLink>
-          <SourceLink href="https://kupos.cl/en/bus/tickets/concepcion/santa-juana">kupos.cl · Concepción → Santa Juana (25-nov-2026)</SourceLink>
-          <SourceLink href="https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/">DTPR · GTFS Gran Concepción (versión 20250228)</SourceLink>
-          <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/06/Ficha-Biobio-2026-vdef.pdf">DTPR · Ficha Biobío 2026 (jun-2026), 23 buses</SourceLink>
-          <SourceLink href="https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2024/07/15/importante-hito-en-santa-juana-inauguran-primer-servicio-de-transporte-subsidiado-en-la-comuna.shtml">BioBioChile 15-jul-2024</SourceLink>
-          <SourceLink href="https://sabes.cl/2025/01/16/santa-juana-acusa-disminucion-frecuencias-transporte-publico-comuna/">Sabes.cl 16-ene-2025</SourceLink>
-        </Sources>
-      </Section>
-
       <Section title="Códigos de servicio">
         <div className="grid gap-2 md:grid-cols-2">
           <div className="rounded-md border bg-card p-2">
@@ -209,12 +149,21 @@ export default function Ruta201SantaJuana() {
             ['Santa Juana → Concepción', 'Jul-2024 (MTT): primera 05:30, última 23:45. Lista del operador, nov-2026: 06:30 a 22:01, aunque la página de la empresa en kupos.cl dice que desde Santa Juana la primera sale a las 05:30.'],
             ['Concepción → Santa Juana', 'Jul-2024 (MTT): primera 06:45, última 23:20. Lista del operador, nov-2026: 06:15 a 23:05.'],
             ['Frecuencia máxima', '«La frecuencia máxima va a ser de 10 buses a la hora» (ministro Juan Carlos Muñoz, firma del contrato, 31-ene-2024). En la lista de nov-2026, hasta 6 por hora y sentido.'],
-            ['Salidas diarias', 'Operador (kupos.cl, 25-nov-2026): 53 desde Santa Juana y 60 desde Concepción, de lunes a viernes; el sábado (5-dic-2026), 33 y 34; el domingo (6-dic-2026), 20 y 21. Prensa: «hasta 60 frecuencias diarias en ambas direcciones» al partir (jul-2024); desde Santa Juana, 63 en jul-2024 y 46 en ene-2025. Las 420 + 84 del GTFS son un programa a intervalo fijo, no salidas reales.'],
-            ['Fin de semana y festivos', 'Sábado según el operador (kupos.cl, 5-dic-2026): 06:30 a 21:02 desde Santa Juana y 07:30 a 23:02 desde Concepción, 67 salidas, algo más de la mitad que en día hábil, como decía la prensa. Domingo según el operador (kupos.cl, 6-dic-2026): 06:30 a 20:45 desde Santa Juana y 07:45 a 22:30 desde Concepción, 41 salidas. Festivo (kupos.cl, martes 8-dic-2026): las mismas del domingo.'],
+            ['Lunes a viernes', '53 salidas desde Santa Juana (06:30 a 22:01) y 60 desde Concepción (06:15 a 23:05): de día, casi siempre cada 10 a 20 min y hasta 6 por hora en punta; de noche, huecos de 25 a 60 min. Viaje declarado de 1 h 54 min a 1 h 57 min. Es la lista de kupos.cl del miércoles 25-nov-2026: se asume igual de lunes a viernes y no dice qué salidas hacen los buses con acceso universal.'],
+            ['Sábado', '33 salidas desde Santa Juana (06:30 a 21:02) y 34 desde Concepción (07:30 a 23:02): casi siempre cada 30 min, con tramos cada 20 min a media mañana, a mediodía y en la tarde. Es la lista de kupos.cl del sábado 5-dic-2026, que se asume igual todos los sábados. La página desde Santa Juana se generó a las 06:12: puede que falten salidas anteriores.'],
+            ['Domingo y festivos', '20 salidas desde Santa Juana (06:30 a 20:45) y 21 desde Concepción (07:45 a 22:30): casi siempre una por hora, con algunas extra a mediodía y en la tarde. Es la lista de kupos.cl del domingo 6-dic-2026, que se asume igual todos los domingos y festivos. La página desde Santa Juana también se generó a las 06:12: puede que falten salidas anteriores.'],
+            ['Festivos', 'El GTFS no los declara. El martes festivo 8-dic-2026 kupos.cl vendió las mismas salidas que el domingo: las 21 desde Concepción y, desde Santa Juana, las del domingo sin la de 06:30 (la página se generó a las 06:19, cuando esa ya pudo haber salido de la venta). En un festivo el visor usa la lista del domingo, caiga el día que caiga.'],
             ['Tiempo de viaje', '1 h 54 min a 1 h 57 min según el operador (la de 07:01 desde Santa Juana, 2 h 23 min); ~2 h 46 min en el GTFS.'],
             ['Tiempo real', 'App Red Regional de Movilidad (buscar "201").'],
           ]}
         />
+        <p className="text-[12px] text-muted-foreground">
+          Con 23 buses y viajes de casi 2 h, la lista del operador pone hasta
+          20 buses en ruta a la vez: cabe en la flota. Calza con la prensa:
+          «hasta 60 frecuencias diarias en ambas direcciones» entre lunes y
+          viernes al partir (BioBioChile, jul-2024) y 63 salidas desde Santa
+          Juana en jul-2024 contra 46 en ene-2025 (Sabes.cl).
+        </p>
         <Sources>
           <SourceLink href="https://sabes.cl/2024/07/16/nuevo-transporte-publico-concepcion-santa-juana-esta-operativo-revisa-horarios-y-valores/">Sabes.cl, Comunicado MTT con ventana operativa</SourceLink>
           <SourceLink href="https://www.gob.cl/noticias/nuevo-servicio-transporte-publico-santa-juana-concepcion-buses-caracteristicas-tarifas-rebajadas/">Gob.cl, Frecuencia y app Red Regional</SourceLink>
@@ -302,7 +251,7 @@ export default function Ruta201SantaJuana() {
         <p>
           Cruza el Biobío por el <strong>Puente Juan Pablo II</strong> (no por
           Llacolén) y usa la Ruta 156 (Ruta de la Madera) entre Santa Juana y
-          San Pedro de la Paz. Hitos: Biotrén Juan Pablo II, Vega Monumental,
+          San Pedro de la Paz. Hitos: <a href="/wiki/biotren">Biotrén</a> Juan Pablo II, Vega Monumental,
           Av. Los Carrera, Estadio Ester Roa y Terminal Collao. Son ~52 km; el
           tiempo oficial del servicio licitado no está publicado.
         </p>
@@ -318,7 +267,7 @@ export default function Ruta201SantaJuana() {
           <strong>CTR0402</strong> viene de Lota y Coronel y también pasa por
           El Patagual, y el CTR0237 y el CTR0238 traen a los sectores rurales
           de la comuna. Horarios y contratos en{' '}
-          <a href="/wiki/servicios-rurales-subsidiados" className="underline underline-offset-2">buses rurales subsidiados</a>
+          <a href="/wiki/servicios-rurales-subsidiados">buses rurales subsidiados</a>
           {' · '}
           <MapLink rural="CTR0402">Ver el CTR0402 en el mapa →</MapLink>
         </p>
@@ -328,13 +277,13 @@ export default function Ruta201SantaJuana() {
         </Sources>
       </Section>
 
-      <Section title="Pago electrónico (BusPay)">
+      <Section title="Pago electrónico">
         <p>
           Santa Juana será el primer servicio rural del país con pago
           electrónico. Según BioBioChile (ago-2026), la marcha blanca partía en
           noviembre y la operación completa se esperaba hacia febrero de 2027;
           aún no hay confirmación de que la 201 cobre con tarjeta. Detalle en{' '}
-          <a href="/wiki/buspay" className="underline underline-offset-2">
+          <a href="/wiki/buspay">
             BusPay
           </a>
           .
@@ -358,7 +307,60 @@ export default function Ruta201SantaJuana() {
         </Sources>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Línea de tiempo">
+      <CollapsibleSection title="Problemas conocidos">
+        <IssueNotice title="Septiembre 2024 · Espacio entre filas de asientos">
+          La SEREMITT Biobío confirmó que la separación entre filas no cumplía
+          lo licitado. El operador se comprometió a quitar una fila de asientos
+          por bus. No hay verificación posterior del cumplimiento.
+          <Sources>
+            <SourceLink href="https://www.diarioconcepcion.cl/ciudad/2024/09/24/buses-a-santa-juana-todavia-no-se-corrige-la-poca-distancia-entre-asientos-para-pasajeros.html">Diario Concepción 24-sep-2024</SourceLink>
+          </Sources>
+        </IssueNotice>
+      </CollapsibleSection>
+
+      <Section title="En el visor">
+        <p>
+          La 201 y la 201 AU vienen en el GTFS oficial de la DTPR (programa del 28-feb-2025; su calendario venció el
+          31-dic-2025, pero es la última publicación) como dos recorridos con el mismo trazado y paraderos distintos: la 201
+          AU tiene algunos que la 201 no (Los Pinares, Palco, Km 42,8 y otros de la Ruta de la Madera y de Lautaro), y al
+          revés.
+        </p>
+        <KeyValueList
+          items={[
+            [
+              'Un recorrido',
+              'El visor las junta en la 201, porque la 201 AU son los buses de la 201 con acceso universal, con los paraderos de las dos que quedan sobre el trazado.',
+            ],
+            ['Del GTFS', 'El trazado y los paraderos por sentido, rotulada «Interurbano Santa Juana».'],
+            [
+              'Salidas',
+              'Todos los días, festivos incluidos, la lista que vende el operador: el GTFS trae un programa a intervalo fijo, no un itinerario.',
+            ],
+            [
+              'En el mapa',
+              'Donde el GPS de la 201 no está, estima dónde debería ir cada bus según esas salidas, sin pasar de los 23 buses de la flota, y lo rotula «estimada».',
+            ],
+            ['GTFS (programa)', '220 + 200 salidas de la 201 y 55 + 29 de la 201 AU en día hábil, a intervalo fijo (cada 5, 15 y 30 min), de ~2 h 46 min cada una. Pondrían 86 buses en ruta a la vez, contra 23.'],
+            ['Acceso universal', 'Las llegadas en vivo y las micros con GPS llevan el símbolo de accesibilidad cuando la fuente da el bus como 201 AU o lo marca como bus con acceso universal. Las micros estimadas no lo saben: ni la lista del operador ni el programa lo dicen por salida.'],
+            ['Una sola hora por salida', 'La ficha del paradero muestra arriba las 201 con GPS y, debajo, en «Más tarde», la lista del operador solo para los sentidos sin una 201 en vivo. Si la micro que espera en la cabecera sale 10:45 y la lista decía 10:40, la ficha dice 10:45: la del GPS.'],
+          ]}
+        />
+        <p className="text-[12px] text-muted-foreground">
+          Por qué el programa del GTFS no sirve como horario, en{' '}
+          <a href="/wiki/gtfs-gran-concepcion">GTFS Gran Concepción</a>.
+        </p>
+        <p className="text-[12px]">
+          <MapLink route="201">Ver la 201 en el mapa →</MapLink>
+        </p>
+        <Sources>
+          <SourceLink href="https://kupos.cl/en/bus/tickets/santa-juana/concepcion">kupos.cl · Santa Juana → Concepción (25-nov-2026)</SourceLink>
+          <SourceLink href="https://kupos.cl/en/bus/tickets/concepcion/santa-juana">kupos.cl · Concepción → Santa Juana (25-nov-2026)</SourceLink>
+          <SourceLink href="https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/">DTPR · GTFS Gran Concepción (versión 20250228)</SourceLink>
+          <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/06/Ficha-Biobio-2026-vdef.pdf">DTPR · Ficha Biobío 2026 (jun-2026), 23 buses</SourceLink>
+        </Sources>
+      </Section>
+
+      <CollapsibleSection title="Cronología">
         <Timeline
           items={[
             { date: 'Jun-ago 2023', event: 'Bases de la licitación ELC0007 y apertura de ofertas (3 postulantes).' },
@@ -397,17 +399,6 @@ export default function Ruta201SantaJuana() {
         </Sources>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Issues y críticas">
-        <IssueNotice title="Septiembre 2024 · Espacio entre filas de asientos">
-          La SEREMITT Biobío confirmó que la separación entre filas no cumplía
-          lo licitado. El operador se comprometió a quitar una fila de asientos
-          por bus. No hay verificación posterior del cumplimiento.
-          <Sources>
-            <SourceLink href="https://www.diarioconcepcion.cl/ciudad/2024/09/24/buses-a-santa-juana-todavia-no-se-corrige-la-poca-distancia-entre-asientos-para-pasajeros.html">Diario Concepción 24-sep-2024</SourceLink>
-          </Sources>
-        </IssueNotice>
-      </CollapsibleSection>
-
       <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Qué salidas de la lista del operador hacen los buses con acceso universal (no lo dice).</li>
@@ -418,12 +409,6 @@ export default function Ruta201SantaJuana() {
           <li>Duración del contrato (decreto N°93/2023 íntegro) y RUT de la sociedad.</li>
           <li>Cumplimiento del compromiso de espacio entre asientos.</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          ¿Tienes una foto del cartel de horarios de fin de semana, el tiempo
-          de viaje observado o una tarifa pagada con fecha? Abre un pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/ruta-201-santa-juana.tsx">ruta-201-santa-juana.tsx</SourceLink>
-          .
-        </p>
       </CollapsibleSection>
     </div>
   );

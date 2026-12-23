@@ -199,11 +199,14 @@ function Welcome({ lastUpdate }: { lastUpdate: string }) {
   );
 }
 
+/** El punto entre dos enlaces y, tras él, el espacio donde el renglón puede cortarse. */
 function Dot() {
   return (
-    <span aria-hidden className="px-1.5 text-muted-foreground">
-      ·
-    </span>
+    <>
+      <span aria-hidden className="pl-1.5 pr-0.5 text-muted-foreground">
+        ·
+      </span>{' '}
+    </>
   );
 }
 
@@ -381,7 +384,7 @@ function NetworkPlanBox({ className }: { className?: string }) {
             </a>
           </p>
           <h3 className="wiki-heading mt-4 text-[16px]">Por medio de transporte</h3>
-          <ul className="mt-2 grid grid-cols-4 gap-2">
+          <ul className="mt-2 grid grid-cols-2 gap-2 min-[360px]:grid-cols-4">
             {MODE_POSTERS.map((view) => (
               <li key={view}>
                 <ModePlan view={view} slug={MODE_PLAN_ARTICLES[view]} />

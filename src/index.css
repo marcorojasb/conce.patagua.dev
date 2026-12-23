@@ -121,6 +121,7 @@
      :where() no suma especificidad: la posición que ponga una clase
      (absolute, fixed, sticky) manda sobre este relative. Fuera quedan los
      enlaces dentro de un párrafo (la zona taparía el texto de al lado), las
+     listas al pie de un artículo del wiki (la de un renglón taparía el otro), las
      marcas del mapa (Leaflet mide su propio toque) y su atribución.
      El smoke U7 lo mide. */
   @media (pointer: coarse) {
@@ -135,8 +136,8 @@
         [role='menuitem'],
         summary,
         label:has(> input),
-        a[href]:not(p a, .wiki-body a)
-      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *)) {
+        a[href]:not(p a, .wiki-body a, .wiki-footer a)
+      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *, .wiki-ref *)) {
       position: relative;
     }
     :where(
@@ -150,8 +151,8 @@
         [role='menuitem'],
         summary,
         label:has(> input),
-        a[href]:not(p a, .wiki-body a)
-      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *))::after {
+        a[href]:not(p a, .wiki-body a, .wiki-footer a)
+      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *, .wiki-ref *))::after {
       content: '';
       position: absolute;
       left: 50%;
@@ -473,32 +474,88 @@
     0 0 0 4px hsl(var(--ring));
 }
 :root {
-  /* Una línea de 10 px (en el teléfono la parte larga se oculta, abajo). */
+  /* Una fila de 10 px: los créditos del mapa plegados, o desplegados en una fila. */
   --map-attribution-h: 14px;
-  /* La hoja móvil y Capas se apoyan sobre la atribución en vez de taparla a
-     medias. BasemapLayer mide su alto (--map-attribution-block): en una
-     pantalla de menos de ~320 px ocupa dos líneas. */
+  /* La hoja móvil y Capas se apoyan sobre los créditos en vez de taparlos a
+     medias. MapCredits mide su alto (--map-attribution-block): desplegados en
+     una pantalla de menos de ~320 px, o con Tráfico, ocupan dos filas. */
   --sheet-bottom: calc(var(--map-attribution-block, var(--map-attribution-h)) + env(safe-area-inset-bottom));
 }
-.leaflet-control-attribution {
+/* Créditos del mapa (map/map-credits.tsx): plegados, solo el (i) en la
+   esquina; desplegados, los créditos a su izquierda en la misma fila, en gris
+   y sin fondo propio por enlace. Los !important ganan a leaflet.css, que
+   carga después. */
+.leaflet-control-attribution.map-credits {
+  display: flex;
+  align-items: flex-end;
+  padding: 0 !important;
   background: hsl(var(--background) / 0.85) !important;
   color: hsl(var(--muted-foreground)) !important;
   font-size: 10px !important;
   line-height: var(--map-attribution-h) !important;
   border-top-left-radius: 6px;
 }
-.leaflet-control-attribution a {
-  color: hsl(var(--foreground)) !important;
-  /* Leaflet trae su propio `text-decoration: none` y su hoja carga después de
-     esta, así que hace falta !important (como en las reglas de arriba). Sus
-     enlaces viven dentro de un bloque de texto: sin subrayado se distinguen
-     solo por color, que es lo que prohíbe WCAG 1.4.1. */
-  text-decoration: underline !important;
+.map-credits-text {
+  padding-left: 6px;
 }
-/* Long-form license disclaimer is hidden in narrow viewports — full credit
-   lives in the Data Sources sheet so license requirements are still met. */
-@media (max-width: 640px) {
-  .leaflet-control-attribution .attr-long {
+.map-credits .credit {
+  white-space: nowrap;
+}
+.map-credits-text a {
+  color: inherit !important;
+  /* Enlaces dentro de un texto: con subrayado, porque solo por color no se
+     distinguen (WCAG 1.4.1); tenue, para que la fila siga siendo sobria. */
+  text-decoration: underline !important;
+  text-decoration-color: hsl(var(--muted-foreground) / 0.45) !important;
+  text-underline-offset: 2px;
+}
+.map-credits-text a:hover {
+  color: hsl(var(--foreground)) !important;
+  text-decoration-color: currentColor !important;
+}
+.map-credits-toggle {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: var(--map-attribution-h);
+  color: hsl(var(--muted-foreground));
+}
+.map-credits-toggle svg {
+  width: 11px;
+  height: 11px;
+}
+.map-credits-toggle:hover,
+.map-credits[data-open] .map-credits-toggle {
+  color: hsl(var(--foreground));
+}
+.map-credits-toggle:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+/* Plegado, el (i) se toca en 44 px de ancho y hasta el borde de «Mi
+   ubicación», 6 px más arriba, sin taparla (la regla general de 44 × 44 la
+   taparía). Desplegado, esa zona caería sobre los últimos créditos. */
+.map-credits:not([data-open]) .map-credits-toggle::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  height: calc(100% + 6px);
+}
+/* En el teléfono, lo que piden las licencias y las fuentes de la red; bajo
+   360 px, sin OpenFreeMap (opcional), para que quepa en una fila. El crédito
+   completo de cada fuente está en Fuentes de datos. */
+@media (max-width: 639px) {
+  .map-credits .credit-wide {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .map-credits .credit-mid {
     display: none;
   }
 }

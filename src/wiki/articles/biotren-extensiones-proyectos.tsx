@@ -8,6 +8,7 @@ import {
   CollapsibleSection,
   DataTable,
   FactStrip,
+  Hatnote,
   KeyValueList,
   Lead,
   NewsPulse,
@@ -25,6 +26,9 @@ import { TraceFigure } from '@/wiki/trace-figure';
 export default function BiotrenExtensionesProyectos() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
+      <Hatnote>
+        Este artículo trata de las extensiones en proyecto. El servicio de hoy va en <a href="/wiki/biotren">Biotrén</a>.
+      </Hatnote>
       <VerifiedBanner>
         <strong>Proyectos en estudio, no obras adjudicadas.</strong>{' '}
         Las extensiones a Penco-Lirquén y a Lota tienen estudios o
@@ -151,16 +155,16 @@ export default function BiotrenExtensionesProyectos() {
         <p>
           Penco tiene hoy servicio de bus urbano (17MC, 30MB, 30NC, 30QE,
           31DF, 50YP, 62HM del{' '}
-          <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">
+          <a href="/wiki/gtfs-gran-concepcion">
             GTFS Gran Concepción
           </a>
           ) e interurbano de Transportes Tomé (401/411/421). Para el eje
           norte completo ver{' '}
-          <a href="/wiki/concepcion-tome" className="underline underline-offset-2">
+          <a href="/wiki/concepcion-tome">
             Concepción ↔ Tomé
           </a>
           ; para Lota,{' '}
-          <a href="/wiki/concepcion-coronel-lota" className="underline underline-offset-2">
+          <a href="/wiki/concepcion-coronel-lota">
             Concepción ↔ Coronel ↔ Lota
           </a>
           .
@@ -214,14 +218,14 @@ export default function BiotrenExtensionesProyectos() {
         />
         <p>
           No hay licitación de obras, y la extensión Penco-Lirquén avanza en estudios. El detalle del corredor está en{' '}
-          <a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">
+          <a href="/wiki/corredores-transporte-publico-mop-biobio">
             Corredores de Transporte Público MOP
           </a>
           .
         </p>
       </Section>
 
-      <Section title="Cobertura del visor">
+      <Section title="En el visor">
         <KeyValueList
           items={[
             [
@@ -245,7 +249,7 @@ export default function BiotrenExtensionesProyectos() {
               'En servicio',
               <>
                 L1 y L2 (ver{' '}
-                <a href="/wiki/biotren" className="underline underline-offset-2">
+                <a href="/wiki/biotren">
                   Biotrén
                 </a>
                 ).
@@ -256,7 +260,7 @@ export default function BiotrenExtensionesProyectos() {
         <TraceFigure project="biotren-extension-coronel-lota" ends={['Estación Coronel', 'Antigua estación Lota']} />
       </Section>
 
-      <CollapsibleSection title="Línea temporal">
+      <CollapsibleSection title="Cronología">
         <Timeline
           items={[
             {
@@ -316,29 +320,15 @@ export default function BiotrenExtensionesProyectos() {
         </p>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Vínculos, datos pendientes y contribución">
-        <ul className="ml-5 list-disc space-y-1 text-[13px]">
-          <li>
-            <a href="/wiki/biotren" className="underline underline-offset-2">Biotrén</a>
-            : servicio operativo, tarifas y horarios.
-          </li>
-          <li>
-            <a href="/wiki/perimetro-exclusion-tome" className="underline underline-offset-2">Perímetro de Exclusión de Tomé</a>
-            : régimen de bus que hoy cubre Concepción ↔ Penco ↔ Tomé.
-          </li>
-          <li>Pendientes: posición actual del MTT y del MOP sobre tren vs bus; documentos de planificación regional (PROT Biobío, PRMC).</li>
+      <CollapsibleSection title="Datos pendientes">
+        <ul className="ml-5 list-disc space-y-1">
+          <li>Posición actual del MTT y del MOP sobre tren o bus en cada corredor.</li>
+          <li>Documentos de planificación regional (PROT Biobío, PRMC).</li>
+          <li>Bases de las consultorías y carta Gantt actualizada.</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Vías de cierre: Ley de Transparencia a EFE Sur, SUBTRANS Biobío y
-          MDSF; cartas de las municipalidades de Penco, Tomé y Lota.
-        </p>
-        <p className="text-[13px]">
-          ¿Tienes bases de las consultorías o la carta Gantt actualizada?
-          Abre un pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/biotren-extensiones-proyectos.tsx">
-            github.com/marcorojasb/conce.patagua.dev
-          </SourceLink>
-          .
+        <p>
+          Dónde buscarlos: Ley de Transparencia a EFE Sur, a la SUBTRANS y al MDSF, y
+          cartas de las municipalidades de Penco, Tomé y Lota.
         </p>
       </CollapsibleSection>
     </div>

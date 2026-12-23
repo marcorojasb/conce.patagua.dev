@@ -11,6 +11,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ChevronRight, History, House, Shuffle, type LucideIcon } from 'lucide-react';
 import { Pictogram } from '@/components/brand/pictogram';
+import { FOOTER_LINK, FOOTER_ROW } from '@/components/ui/footer-links';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MONTH_ABBREVIATIONS } from '@/lib/chile-time';
 import { CONTACT_PAGE } from '@/lib/contact';
@@ -32,10 +33,8 @@ export const INDEX_LABEL = 'Índice del wiki';
 // las líneas entre categorías (como en la barra de recorridos). Con el dedo,
 // 44 px de alto.
 const ROW =
-  '-ml-2 flex min-h-11 items-center gap-2 rounded-md px-2 py-1.5 text-left text-cuerpo leading-5 transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none lg:min-h-8';
+  '-ml-2 flex min-h-11 items-center gap-2 rounded-md px-2 py-1.5 text-left text-cuerpo leading-5 transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none lg:min-h-8 lg:coarse:min-h-11';
 const CURRENT = 'bg-accent font-medium text-accent-foreground hover:bg-accent';
-// Con el dedo, 40 px de alto; el ancho lo completa la zona de 44 px de index.css.
-const FOOTER_LINK = 'inline-flex min-h-10 items-center rounded-sm hover:text-foreground focus-ring lg:min-h-0';
 
 /** Un artículo cualquiera que no sea el que se está leyendo. */
 function randomArticle(current: string | null): string {
@@ -189,31 +188,27 @@ export function WikiIndex({
         </div>
       </ScrollArea>
 
-      {/* El pie de la barra de recorridos, con el visor en lugar del wiki. Pasa a dos renglones si no cabe. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 whitespace-nowrap border-t px-3 py-0.5 text-nota text-muted-foreground lg:py-2.5 lg:text-detalle">
-        <div className="flex flex-wrap items-center gap-x-3">
-          <a href="/" onClick={backToVisor} className={FOOTER_LINK}>
-            Visor
-          </a>
-          <a href="/?panel=planificador" className={FOOTER_LINK}>
-            Planificador
-          </a>
-          <a href="/?panel=fuentes" className={FOOTER_LINK}>
-            Fuentes de datos
-          </a>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3">
-          <a
-            href={CONTACT_PAGE}
-            onClick={(event) => followWikiLink(event, () => onNavigate(getSlugFromPath(CONTACT_PAGE)))}
-            className={FOOTER_LINK}
-          >
-            Contacto
-          </a>
-          <a href={REPO_BASE} target="_blank" rel="noopener noreferrer" className={FOOTER_LINK}>
-            Código abierto<span className="sr-only"> en GitHub (abre en otra pestaña)</span>
-          </a>
-        </div>
+      {/* El pie de la barra de recorridos, con el visor en lugar del wiki. */}
+      <div className={FOOTER_ROW}>
+        <a href="/" onClick={backToVisor} className={FOOTER_LINK}>
+          Visor
+        </a>
+        <a href="/?panel=planificador" className={FOOTER_LINK}>
+          Planificador
+        </a>
+        <a href="/?panel=fuentes" className={FOOTER_LINK}>
+          Fuentes<span className="sr-only"> de datos</span>
+        </a>
+        <a
+          href={CONTACT_PAGE}
+          onClick={(event) => followWikiLink(event, () => onNavigate(getSlugFromPath(CONTACT_PAGE)))}
+          className={FOOTER_LINK}
+        >
+          Contacto
+        </a>
+        <a href={REPO_BASE} target="_blank" rel="noopener noreferrer" className={FOOTER_LINK}>
+          Código<span className="sr-only"> abierto en GitHub (abre en otra pestaña)</span>
+        </a>
       </div>
     </div>
   );

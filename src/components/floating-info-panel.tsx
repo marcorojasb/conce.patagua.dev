@@ -59,7 +59,7 @@ function markScrolled(panel: HTMLElement, viewport: Element | null): void {
 }
 
 /**
- * Alto de la primera línea de la cabecera, el del flotante de los íconos:
+ * Alto de la primera línea de la cabecera, el de la celda de los íconos:
  * «Volver» (40 px, 28 en el computador), la insignia de una línea (30), el
  * eyebrow de texto (16) o el título (text-titulo leading-tight, 22,5). Con la hoja
  * asomada el eyebrow se esconde en el teléfono y la primera línea es el título.
@@ -260,19 +260,19 @@ export function FloatingInfoPanel({
           </button>
 
           <div className={cn('px-5 pb-3 pt-7 sm:py-4', !peek && 'border-b', peek && 'sm:border-b')}>
-            {/* La "×" (y los íconos de headerTools) flota arriba a la derecha:
-                el eyebrow o "Volver" la rodean y el título, más abajo, usa todo
-                el ancho. El flotante mide lo que la primera línea (Volver, el
-                eyebrow o, con la hoja asomada, el título) y los botones, más
-                altos, se centran en ella y sobresalen parejo arriba y abajo:
-                así los íconos quedan a la altura del eyebrow, todos en una
-                línea, sea cual sea su tamaño (40, 36 o 44 px con el dedo). Con
-                márgenes negativos fijos (-mt-2 -mb-3) quedaban 4 a 6 px bajo
-                el eyebrow, y uno más alto que los demás se descolgaba. */}
-            <div className="flow-root">
+            {/* La "×" (y los íconos de headerTools) van arriba a la derecha, al
+                lado de la primera línea (Volver, el eyebrow o, con la hoja
+                asomada, el título); lo que sigue usa todo el ancho. Su celda
+                mide lo que esa línea y los botones, más altos, se centran en
+                ella y sobresalen parejo arriba y abajo: así los íconos quedan a
+                la altura del eyebrow, todos en una línea, sea cual sea su
+                tamaño (40, 36 o 44 px con el dedo). En una grilla y no flotando:
+                junto a un flotante que cambia de alto, Safari deja el título
+                angosto y la cabecera alta después de asomar la hoja. */}
+            <div className="grid grid-cols-[minmax(0,1fr)_auto]">
               <div
                 className={cn(
-                  'relative z-10 float-right -mr-2.5 ml-3 flex items-center coarse:-mr-3',
+                  'relative z-10 col-start-2 row-start-1 -mr-2.5 ml-3 flex items-center coarse:-mr-3',
                   firstLine(back != null, eyebrow != null, eyebrowLine, peek),
                 )}
                 data-sheet-tools
@@ -294,7 +294,7 @@ export function FloatingInfoPanel({
                   type="button"
                   onClick={back.onBack}
                   aria-label={`Volver a ${back.label}`}
-                  className="relative z-10 -ml-1.5 mb-1 inline-flex h-10 max-w-full items-center gap-1 rounded-md px-1.5 text-detalle leading-4 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:h-7"
+                  className="relative z-10 -ml-1.5 mb-1 inline-flex h-10 max-w-full items-center gap-1 justify-self-start rounded-md px-1.5 text-detalle leading-4 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-ring md:h-7"
                 >
                   <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
                   <span className="truncate">{back.label}</span>
@@ -305,13 +305,22 @@ export function FloatingInfoPanel({
                   data-sheet-eyebrow
                   className={cn(
                     'mb-1 flex min-w-0 items-center gap-1.5 text-detalle leading-4 text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
+                    back && 'col-span-2',
                     peekHidden,
                   )}
                 >
                   {eyebrow}
                 </div>
               )}
-              <div className={cn(titleActions && 'flex items-center gap-3')}>
+              <div
+                className={cn(
+                  'min-w-0',
+                  titleActions && 'flex items-center gap-3',
+                  (back || eyebrow) && 'col-span-2',
+                  // Asomada en el teléfono el eyebrow se esconde y el título queda en la primera línea.
+                  peek && !back && 'max-sm:col-span-1',
+                )}
+              >
                 <h2
                   className={cn(
                     'min-w-0 font-display text-titulo font-bold leading-tight text-foreground',

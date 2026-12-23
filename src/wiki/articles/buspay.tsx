@@ -25,8 +25,6 @@ import {
   VerifiedBanner,
 } from './_components';
 
-const LINK = 'underline underline-offset-2';
-
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
 export default function BusPay() {
   return (
@@ -296,17 +294,17 @@ export default function BusPay() {
         <DataTable fitsPhone columns={['Régimen', 'Comunas', 'Detalle']}>
           <tr>
             <td className="px-3 py-2 font-medium">
-              <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>PE Gran Concepción</a>
+              <a href="/wiki/perimetro-exclusion-gran-concepcion-2024">PE Gran Concepción</a>
             </td>
             <td className="px-3 py-2">7 comunas</td>
             <td className="px-3 py-2 text-muted-foreground">Concepción, Talcahuano, Hualpén, San Pedro de la Paz, Chiguayante, Hualqui, Penco.</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">
-              <a href="/wiki/perimetro-exclusion-tome" className={LINK}>PE Tomé</a>
+              <a href="/wiki/perimetro-exclusion-tome">PE Tomé</a>
             </td>
             <td className="px-3 py-2">Tomé</td>
-            <td className="px-3 py-2 text-muted-foreground">401/411/421, ver <a href="/wiki/concepcion-tome" className={LINK}>Concepción ↔ Tomé</a>.</td>
+            <td className="px-3 py-2 text-muted-foreground">401/411/421, ver <a href="/wiki/concepcion-tome">Concepción ↔ Tomé</a>.</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Coronel-Lota</td>
@@ -316,14 +314,14 @@ export default function BusPay() {
           <tr>
             <td className="px-3 py-2 font-medium">Santa Juana</td>
             <td className="px-3 py-2">Santa Juana</td>
-            <td className="px-3 py-2 text-muted-foreground">201 y 201 AU, primer servicio rural con pago electrónico. Ver <a href="/wiki/ruta-201-santa-juana" className={LINK}>Ruta 201</a>.</td>
+            <td className="px-3 py-2 text-muted-foreground">201 y 201 AU, primer servicio rural con pago electrónico. Ver <a href="/wiki/ruta-201-santa-juana">Ruta 201</a>.</td>
           </tr>
         </DataTable>
         <p className="text-[12px] text-muted-foreground">
           Fuera de BusPay:{' '}
-          <a href="/wiki/biotren" className={LINK}>Biotrén</a>{' '}
+          <a href="/wiki/biotren">Biotrén</a>{' '}
           (sigue con Conecta),{' '}
-          <a href="/wiki/concepcion-florida" className={LINK}>Concepción-Florida</a>
+          <a href="/wiki/concepcion-florida">Concepción-Florida</a>
           , Concepción-Yumbel y El Pimentón (privados fuera del
           perímetro).
         </p>
@@ -434,96 +432,6 @@ export default function BusPay() {
         </Sources>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Historia y cronograma">
-        <p>
-          Concepción fue hasta 2026 la única gran ciudad del país sin
-          pago electrónico en sus buses urbanos. El Biotrén sí lo
-          tenía: tarjeta desde 2005, hoy Conecta
-          (
-          <SourceLink href="https://es.wikipedia.org/wiki/Transporte_p%C3%BAblico_en_el_Gran_Concepci%C3%B3n">
-            Wikipedia · transporte público Gran Concepción
-          </SourceLink>
-          ).
-        </p>
-        <Timeline
-          items={[
-            {
-              date: '2016',
-              event: <>Piloto Biobús fallido: más de <strong>50.000 tarjetas</strong> repartidas y la licitación 2002 no obligaba a instalar validadores.</>,
-              source: { href: 'https://www.diarioconcepcion.cl/ciudad/2024/11/29/pago-con-tarjeta-en-buses-empresa-que-opera-en-transantiago-espera-participar-en-licitacion-en-la-zona.html', label: 'Diario Concepción · 29-nov-2024' },
-            },
-            {
-              date: '1-ene-2024',
-              event: <>Entra en vigor el Perímetro de Exclusión, con obligación contractual de pago electrónico.</>,
-              source: { href: 'https://dprbiobio.dpr.gob.cl/2024/01/03/transporte-publico-del-gran-concepcion-opera-bajo-nueva-normativa-de-perimetro-de-exclusion/', label: 'DPR Biobío · 3-ene-2024' },
-            },
-            {
-              date: '23-sep-2025',
-              event: <>MTT recibe 6 ofertas para 11 comunas.</>,
-              source: { href: 'https://www.diarioconcepcion.cl/ciudad/2025/09/23/gran-concepcion-avanza-hacia-el-pago-electronico-en-buses-mtt-recibe-seis-ofertas.html', label: 'Diario Concepción · 23-sep-2025' },
-            },
-            {
-              date: '23-dic-2025 a 12-ene-2026',
-              event: <>Consulta ciudadana sobre el diseño de la tarjeta; gana el Campanil UdeC.</>,
-              source: { href: 'https://www.subtrans.gob.cl/biobio-consulta-online-definira-primer-diseno-de-tarjeta-de-pago-electronico/', label: 'Subtrans · 23-dic-2025' },
-            },
-            {
-              date: '28 y 30-ene-2026',
-              event: <>Adjudicación al Consorcio Buspay y visa de Contraloría.</>,
-              source: { href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/01/28/gobierno-adjudica-operacion-del-sistema-de-pago-electronico-en-micros-del-gran-concepcion.shtml', label: 'BioBioChile · 28-ene-2026' },
-            },
-            {
-              date: '27-feb-2026',
-              event: <>Reunión técnica con taxibuses (subsecretario Daza, Busmatick). Se anuncia retraso: marcha blanca en el último trimestre, contrato a fines de marzo.</>,
-              source: { href: 'https://www.radioudec.cl/empresa-a-cargo-del-pago-electronico-se-reune-con-operadores-del-transporte-publico-del-gran-concepcion/', label: 'Radio UdeC · 27-feb-2026' },
-            },
-            {
-              date: '22-jul-2026',
-              event: <>Seremi confirma 29.000 tarjetas gratuitas desde agosto y marcha blanca el 1-nov (fecha luego corrida).</>,
-              source: { href: 'https://www.canal9.cl/episodios/2026/07/21/comenzara-entrega-gratuita-de-29-mil-tarjetas-para-pago-electronico-de-micros-en-el-gran-concepcion', label: 'Canal 9 · 21-jul-2026' },
-            },
-            {
-              date: '25-sep a 30-oct-2026',
-              event: <>Operador fija marcha blanca 1-dic y pago 100% electrónico 1-mar-2027.</>,
-              source: { href: 'https://www.diarioconcepcion.cl/ciudad/2026/10/30/venta-tarjetas-transporte-publico-gran-concepcion.html', label: 'Diario Concepción · 30-oct-2026' },
-            },
-            {
-              date: '1-dic-2026',
-              event: <>Parte la marcha blanca en cerca de 2.000 buses, con validadores fallando y paro parcial en las líneas 43, 44 y 63.</>,
-              source: { href: 'https://www.elconquistadorconcepcion.cl/2026/12/01/cerca-de-2-mil-buses-iniciaron-marcha-blanca-del-pago-electronico-en-gran-concepcion/', label: 'El Conquistador · 1-dic-2026' },
-            },
-            {
-              date: '10-dic-2026',
-              event: <>Más de 90 mil pagos electrónicos; la seremi espera las fallas resueltas a fines de enero y no descarta alargar la marcha blanca.</>,
-              source: { href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/12/10/ante-fallas-evaluan-extender-marcha-blanca-de-pago-electronico-en-micros-del-gran-concepcion.shtml', label: 'BioBioChile · 10-dic-2026' },
-            },
-          ]}
-        />
-        <Sources>
-          <SourceLink href="https://www.diarioconcepcion.cl/ciudad/2026/07/22/entrega-tarjetas-gratuitas-pago-micros-gran-concepcion.html">
-            Diario Concepción · 22-jul-2026, 29.000 tarjetas gratuitas
-          </SourceLink>
-          <SourceLink href="https://www.biobiochile.cl/noticias/servicios/toma-nota/2026/02/19/cuando-inicia-el-nuevo-sistema-de-pago-electronico-del-transporte-en-el-gran-concepcion.shtml">
-            BioBioChile · 19-feb-2026, Inicio Q3 2026 (superado)
-          </SourceLink>
-          <SourceLink href="https://revistanos.cl/pago-electronico-llegara-al-transporte-publico-del-gran-concepcion-el-tercer-trimestre-de-2026/">
-            Revista Nos · 2026, Marcha blanca Q3 (superado)
-          </SourceLink>
-          <SourceLink href="https://www.saladeprensa.cl/alcanzara-a-estar-listo-en-2026-pago-electronico-en-el-gran-concepcion-sufre-nuevo-atraso/">
-            Sala de Prensa, Atraso; 14.500 tarjetas estudiantes + 14.500 AM
-          </SourceLink>
-          <SourceLink href="https://www.diarioconcepcion.cl/politica/2026/02/01/pago-electronico-gobierno-planea-que-este-implementado-100-durante-este-ano-en-el-gran-concepcion.html">
-            Diario Concepción · 1-feb-2026, Plan 100% durante 2026 (superado)
-          </SourceLink>
-          <SourceLink href="https://tiemporeal.periodismoudec.cl/2026/03/19/el-gran-concepcion-tendra-anhelado-pago-electronico-del-transporte-publico/">
-            Tiempo Real UdeC · 19-mar-2026, Biobús 2016, espera histórica
-          </SourceLink>
-          <SourceLink href="https://www.radioudec.cl/penquistas-eligieron-al-campanil-como-la-imagen-de-la-primera-tarjeta-de-pago-electronico-del-transporte-publico/">
-            Radio UdeC, Resultado consulta: Campanil UdeC
-          </SourceLink>
-        </Sources>
-      </CollapsibleSection>
-
       <CollapsibleSection title="Comparación con Bip!, Bipay y Antofagasta">
         <DataTable columns={['Aspecto', 'BusPay · Concepción', 'Bip! Santiago', 'Bipay · Temuco', 'Antofagasta Conectado']}>
           <tr>
@@ -619,11 +527,11 @@ export default function BusPay() {
         </Sources>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Cobertura del visor">
+      <CollapsibleSection title="En el visor">
         <ul className="ml-5 list-disc space-y-1.5 text-[13px]">
           <li>
             <strong>Capa Recarga BusApp</strong> (
-            <a href="/?recarga=1" className={LINK}>abrir</a>): los 4
+            <a href="/?recarga=1">abrir</a>): los 4
             centros de atención con su horario y los comercios de
             recarga, destacando los que venden la tarjeta. Sale del
             buscador público de mibusapp.cl y se actualiza a diario; no
@@ -632,7 +540,7 @@ export default function BusPay() {
           </li>
           <li>
             <strong>Tarjeta BusApp</strong> (
-            <a href="/?panel=tarjeta" className={LINK}>abrir</a>): escribe
+            <a href="/?panel=tarjeta">abrir</a>): escribe
             el número de tu tarjeta y el visor abre la recarga de
             mibusapp.cl con el número ya puesto, donde se ve el saldo y se
             paga. Calcula cuántos pasajes alcanzan con cada monto. El número
@@ -661,6 +569,96 @@ export default function BusPay() {
         </p>
       </CollapsibleSection>
 
+      <CollapsibleSection title="Historia">
+        <p>
+          Concepción fue hasta 2026 la única gran ciudad del país sin
+          pago electrónico en sus buses urbanos. El Biotrén sí lo
+          tenía: tarjeta desde 2005, hoy Conecta
+          (
+          <SourceLink href="https://es.wikipedia.org/wiki/Transporte_p%C3%BAblico_en_el_Gran_Concepci%C3%B3n">
+            Wikipedia · transporte público Gran Concepción
+          </SourceLink>
+          ).
+        </p>
+        <Timeline
+          items={[
+            {
+              date: '2016',
+              event: <>Piloto Biobús fallido: más de <strong>50.000 tarjetas</strong> repartidas y la licitación 2002 no obligaba a instalar validadores.</>,
+              source: { href: 'https://www.diarioconcepcion.cl/ciudad/2024/11/29/pago-con-tarjeta-en-buses-empresa-que-opera-en-transantiago-espera-participar-en-licitacion-en-la-zona.html', label: 'Diario Concepción · 29-nov-2024' },
+            },
+            {
+              date: '1-ene-2024',
+              event: <>Entra en vigor el Perímetro de Exclusión, con obligación contractual de pago electrónico.</>,
+              source: { href: 'https://dprbiobio.dpr.gob.cl/2024/01/03/transporte-publico-del-gran-concepcion-opera-bajo-nueva-normativa-de-perimetro-de-exclusion/', label: 'DPR Biobío · 3-ene-2024' },
+            },
+            {
+              date: '23-sep-2025',
+              event: <>MTT recibe 6 ofertas para 11 comunas.</>,
+              source: { href: 'https://www.diarioconcepcion.cl/ciudad/2025/09/23/gran-concepcion-avanza-hacia-el-pago-electronico-en-buses-mtt-recibe-seis-ofertas.html', label: 'Diario Concepción · 23-sep-2025' },
+            },
+            {
+              date: '23-dic-2025 a 12-ene-2026',
+              event: <>Consulta ciudadana sobre el diseño de la tarjeta; gana el Campanil UdeC.</>,
+              source: { href: 'https://www.subtrans.gob.cl/biobio-consulta-online-definira-primer-diseno-de-tarjeta-de-pago-electronico/', label: 'Subtrans · 23-dic-2025' },
+            },
+            {
+              date: '28 y 30-ene-2026',
+              event: <>Adjudicación al Consorcio Buspay y visa de Contraloría.</>,
+              source: { href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/01/28/gobierno-adjudica-operacion-del-sistema-de-pago-electronico-en-micros-del-gran-concepcion.shtml', label: 'BioBioChile · 28-ene-2026' },
+            },
+            {
+              date: '27-feb-2026',
+              event: <>Reunión técnica con taxibuses (subsecretario Daza, Busmatick). Se anuncia retraso: marcha blanca en el último trimestre, contrato a fines de marzo.</>,
+              source: { href: 'https://www.radioudec.cl/empresa-a-cargo-del-pago-electronico-se-reune-con-operadores-del-transporte-publico-del-gran-concepcion/', label: 'Radio UdeC · 27-feb-2026' },
+            },
+            {
+              date: '22-jul-2026',
+              event: <>Seremi confirma 29.000 tarjetas gratuitas desde agosto y marcha blanca el 1-nov (fecha luego corrida).</>,
+              source: { href: 'https://www.canal9.cl/episodios/2026/07/21/comenzara-entrega-gratuita-de-29-mil-tarjetas-para-pago-electronico-de-micros-en-el-gran-concepcion', label: 'Canal 9 · 21-jul-2026' },
+            },
+            {
+              date: '25-sep a 30-oct-2026',
+              event: <>Operador fija marcha blanca 1-dic y pago 100% electrónico 1-mar-2027.</>,
+              source: { href: 'https://www.diarioconcepcion.cl/ciudad/2026/10/30/venta-tarjetas-transporte-publico-gran-concepcion.html', label: 'Diario Concepción · 30-oct-2026' },
+            },
+            {
+              date: '1-dic-2026',
+              event: <>Parte la marcha blanca en cerca de 2.000 buses, con validadores fallando y paro parcial en las líneas 43, 44 y 63.</>,
+              source: { href: 'https://www.elconquistadorconcepcion.cl/2026/12/01/cerca-de-2-mil-buses-iniciaron-marcha-blanca-del-pago-electronico-en-gran-concepcion/', label: 'El Conquistador · 1-dic-2026' },
+            },
+            {
+              date: '10-dic-2026',
+              event: <>Más de 90 mil pagos electrónicos; la seremi espera las fallas resueltas a fines de enero y no descarta alargar la marcha blanca.</>,
+              source: { href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/12/10/ante-fallas-evaluan-extender-marcha-blanca-de-pago-electronico-en-micros-del-gran-concepcion.shtml', label: 'BioBioChile · 10-dic-2026' },
+            },
+          ]}
+        />
+        <Sources>
+          <SourceLink href="https://www.diarioconcepcion.cl/ciudad/2026/07/22/entrega-tarjetas-gratuitas-pago-micros-gran-concepcion.html">
+            Diario Concepción · 22-jul-2026, 29.000 tarjetas gratuitas
+          </SourceLink>
+          <SourceLink href="https://www.biobiochile.cl/noticias/servicios/toma-nota/2026/02/19/cuando-inicia-el-nuevo-sistema-de-pago-electronico-del-transporte-en-el-gran-concepcion.shtml">
+            BioBioChile · 19-feb-2026, Inicio Q3 2026 (superado)
+          </SourceLink>
+          <SourceLink href="https://revistanos.cl/pago-electronico-llegara-al-transporte-publico-del-gran-concepcion-el-tercer-trimestre-de-2026/">
+            Revista Nos · 2026, Marcha blanca Q3 (superado)
+          </SourceLink>
+          <SourceLink href="https://www.saladeprensa.cl/alcanzara-a-estar-listo-en-2026-pago-electronico-en-el-gran-concepcion-sufre-nuevo-atraso/">
+            Sala de Prensa, Atraso; 14.500 tarjetas estudiantes + 14.500 AM
+          </SourceLink>
+          <SourceLink href="https://www.diarioconcepcion.cl/politica/2026/02/01/pago-electronico-gobierno-planea-que-este-implementado-100-durante-este-ano-en-el-gran-concepcion.html">
+            Diario Concepción · 1-feb-2026, Plan 100% durante 2026 (superado)
+          </SourceLink>
+          <SourceLink href="https://tiemporeal.periodismoudec.cl/2026/03/19/el-gran-concepcion-tendra-anhelado-pago-electronico-del-transporte-publico/">
+            Tiempo Real UdeC · 19-mar-2026, Biobús 2016, espera histórica
+          </SourceLink>
+          <SourceLink href="https://www.radioudec.cl/penquistas-eligieron-al-campanil-como-la-imagen-de-la-primera-tarjeta-de-pago-electronico-del-transporte-publico/">
+            Radio UdeC, Resultado consulta: Campanil UdeC
+          </SourceLink>
+        </Sources>
+      </CollapsibleSection>
+
       <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Razón social, RUT y socios del Consorcio Buspay.</li>
@@ -675,26 +673,6 @@ export default function BusPay() {
           <li>Licencia de uso de los datos del buscador de mibusapp.cl.</li>
           <li>Texto del decreto de adjudicación.</li>
         </ul>
-      </CollapsibleSection>
-
-      <CollapsibleSection title="Vínculos con otros artículos">
-        <ul className="ml-5 list-disc space-y-1.5 text-[13px]">
-          <li><a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>Perímetro de Exclusión del Gran Concepción 2024</a></li>
-          <li><a href="/wiki/perimetro-exclusion-tome" className={LINK}>Perímetro de Exclusión de Tomé</a></li>
-          <li><a href="/wiki/ruta-201-santa-juana" className={LINK}>Ruta 201 Santa Juana</a></li>
-          <li><a href="/wiki/concepcion-tome" className={LINK}>Concepción ↔ Tomé</a></li>
-          <li><a href="/wiki/biotren" className={LINK}>Biotrén</a></li>
-          <li><a href="/wiki/concepcion-florida" className={LINK}>Concepción ↔ Florida</a></li>
-          <li><a href="/wiki/sobre-este-wiki" className={LINK}>Sobre este wiki</a></li>
-        </ul>
-        <p className="text-[12px]">
-          Para aportar un dato (ID de licitación, razón social, reglas
-          de transbordo):{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/buspay.tsx">
-            pull request en GitHub
-          </SourceLink>
-          .
-        </p>
       </CollapsibleSection>
     </div>
   );

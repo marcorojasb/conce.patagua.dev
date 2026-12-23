@@ -65,8 +65,6 @@ const CANAL9_1DIC = 'https://www.canal9.cl/episodios/2026/12/01/bio-bio-publican
 const DC_7NOV2025 = 'https://www.diarioconcepcion.cl/ciudad/2025/11/07/gran-concepcion-contara-con-mas-de-30-km-de-electrocorredores-los-primeros-fuera-de-santiago.html';
 const DC_1NOV2022 = 'https://www.diarioconcepcion.cl/ciudad/2022/11/01/nuevo-corredor-vial-de-la-ruta-150-puede-frenar-llegada-de-biotren-a-penco.html';
 
-const LINK = 'underline underline-offset-2';
-
 // Lo que dijo De Grange el 21-ago-2026 del paso a obra pública.
 const OBRA_PUBLICA_FIGURES: Figure[] = [
   { key: 'inversion', value: '−20 %', label: 'inversión, o más' },
@@ -546,7 +544,7 @@ export default function CorredoresTransportePublicoMOPBiobio() {
         </DataTable>
         <p>
           En el Tramo II, servicios a Hualpén y Talcahuano. La Ruta 150 en el visor, en{' '}
-          <a href="/wiki/concepcion-tome" className={LINK}>
+          <a href="/wiki/concepcion-tome">
             Concepción ↔ Tomé
           </a>
           .
@@ -571,7 +569,7 @@ export default function CorredoresTransportePublicoMOPBiobio() {
         <p>
           Los buses siguen en el régimen del
           Ministerio de Transportes y Telecomunicaciones (MTT) del{' '}
-          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>
+          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024">
             Perímetro de Exclusión 2024
           </a>
           . El anuncio de 2022 sumaba 200 buses eléctricos que licitaría el
@@ -590,14 +588,14 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           sumar Tomé a la extensión (
           <SourceLink href={DC_1NOV2022}>Diario Concepción · 1-nov-2022</SourceLink>
           ). Estado de cada extensión en{' '}
-          <a href="/wiki/biotren-extensiones-proyectos" className={LINK}>
+          <a href="/wiki/biotren-extensiones-proyectos">
             Biotrén · extensiones y proyectos
           </a>
           .
         </p>
         <p>
           <strong>Pago.</strong> La integración tarifaria depende de{' '}
-          <a href="/wiki/buspay" className={LINK}>
+          <a href="/wiki/buspay">
             BusPay
           </a>
           ; los corredores, de operar, llegarían cuando el sistema ya lleve
@@ -645,6 +643,62 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           <SourceLink href={`${DGC}/2025/03/lista1.pdf`}>MOP Concesiones · compradores de las bases de la Ruta 160</SourceLink>
         </Sources>
       </CollapsibleSection>
+
+      <CollapsibleSection title="Riesgos y críticas">
+        <div className="space-y-2">
+          <IssueNotice title="Plazos">
+            El MOP mantuvo la apertura a fines de 2031 el 6-ago-2026, pero el
+            estudio de la Ruta 160 dura 600 días y aún no se adjudica, la Ruta
+            150 no tiene su diseño licitado y no hay licitación de obras. Las
+            fichas de la concesión ya ponían la puesta en servicio en dic-2031
+            sin Resolución de Calificación Ambiental (RCA) o en ene-2033 con
+            ella.
+          </IssueNotice>
+          <IssueNotice title="Litigio posible">
+            Consultado el 6-ago-2026 por una posible demanda de la empresa
+            que iba en la licitación, De Grange dijo que los litigios
+            "podrían ocurrir a futuro" (
+            <SourceLink href={BBCL_6AGO}>BioBioChile · 6-ago-2026</SourceLink>
+            ). Al 2-dic-2026 la prensa no informa ninguna acción judicial de
+            Azvi o Cointer.
+          </IssueNotice>
+          <IssueNotice title="Oferta única y estudios de demanda">
+            Los dos llamados tuvieron un solo oferente, y los dos pidieron el
+            subsidio máximo. Los estudios de demanda no son públicos y los
+            operadores del perímetro no han fijado posición sobre flota.
+          </IssueNotice>
+        </div>
+        <p className="text-[12px] text-muted-foreground">
+          La RS es el resultado de la evaluación social del MDSF, no un permiso
+          ambiental. Las concesiones tuvieron informes favorables del MDSF en
+          2024; las RS de 2026 son de Vialidad y cubren solo la ingeniería de
+          detalle.
+        </p>
+        <p className="text-[12px] text-muted-foreground">
+          Cuando el exministro de Transportes Juan Carlos Muñoz lamentó en X
+          que "se descarta un trabajo de más de una década", De Grange le
+          respondió que "ya se obtuvieron ambas RS recientemente" (
+          <SourceLink href={DC_29OCT}>Diario Concepción · 29-oct-2026</SourceLink>
+          ). Ninguna fuente revisada menciona un ingreso de los corredores al
+          Sistema de Evaluación de Impacto Ambiental (SEIA); su buscador no se
+          pudo consultar.
+        </p>
+      </CollapsibleSection>
+
+      <Section title="En el visor">
+        <p className="text-[13px]">
+          Ningún corredor está en el visor como servicio: las pistas no
+          existen. La Ruta 160 se ve en la capa «Tramos futuros» con un
+          trazado de referencia: el eje de la ruta en OpenStreetMap entre los
+          extremos de las bases. La Ruta 150 y el Tramo II entran cuando haya
+          un documento oficial a la vista: el aviso de licitación de su
+          diseño o la ficha BIP de su RS.
+          Hoy se ven las líneas que comparten pista con el tráfico.
+        </p>
+        <p className="text-[12px]">
+          <MapLink project="corredor-ruta-160">Ver la Ruta 160 en el mapa →</MapLink>
+        </p>
+      </Section>
 
       <CollapsibleSection title="Cronología">
         <Timeline
@@ -758,63 +812,7 @@ export default function CorredoresTransportePublicoMOPBiobio() {
         />
       </CollapsibleSection>
 
-      <CollapsibleSection title="Riesgos y críticas">
-        <div className="space-y-2">
-          <IssueNotice title="Plazos">
-            El MOP mantuvo la apertura a fines de 2031 el 6-ago-2026, pero el
-            estudio de la Ruta 160 dura 600 días y aún no se adjudica, la Ruta
-            150 no tiene su diseño licitado y no hay licitación de obras. Las
-            fichas de la concesión ya ponían la puesta en servicio en dic-2031
-            sin Resolución de Calificación Ambiental (RCA) o en ene-2033 con
-            ella.
-          </IssueNotice>
-          <IssueNotice title="Litigio posible">
-            Consultado el 6-ago-2026 por una posible demanda de la empresa
-            que iba en la licitación, De Grange dijo que los litigios
-            "podrían ocurrir a futuro" (
-            <SourceLink href={BBCL_6AGO}>BioBioChile · 6-ago-2026</SourceLink>
-            ). Al 2-dic-2026 la prensa no informa ninguna acción judicial de
-            Azvi o Cointer.
-          </IssueNotice>
-          <IssueNotice title="Oferta única y estudios de demanda">
-            Los dos llamados tuvieron un solo oferente, y los dos pidieron el
-            subsidio máximo. Los estudios de demanda no son públicos y los
-            operadores del perímetro no han fijado posición sobre flota.
-          </IssueNotice>
-        </div>
-        <p className="text-[12px] text-muted-foreground">
-          La RS es el resultado de la evaluación social del MDSF, no un permiso
-          ambiental. Las concesiones tuvieron informes favorables del MDSF en
-          2024; las RS de 2026 son de Vialidad y cubren solo la ingeniería de
-          detalle.
-        </p>
-        <p className="text-[12px] text-muted-foreground">
-          Cuando el exministro de Transportes Juan Carlos Muñoz lamentó en X
-          que "se descarta un trabajo de más de una década", De Grange le
-          respondió que "ya se obtuvieron ambas RS recientemente" (
-          <SourceLink href={DC_29OCT}>Diario Concepción · 29-oct-2026</SourceLink>
-          ). Ninguna fuente revisada menciona un ingreso de los corredores al
-          Sistema de Evaluación de Impacto Ambiental (SEIA); su buscador no se
-          pudo consultar.
-        </p>
-      </CollapsibleSection>
-
-      <Section title="Cobertura del visor">
-        <p className="text-[13px]">
-          Ningún corredor está en el visor como servicio: las pistas no
-          existen. La Ruta 160 se ve en la capa «Tramos futuros» con un
-          trazado de referencia: el eje de la ruta en OpenStreetMap entre los
-          extremos de las bases. La Ruta 150 y el Tramo II entran cuando haya
-          un documento oficial a la vista: el aviso de licitación de su
-          diseño o la ficha BIP de su RS.
-          Hoy se ven las líneas que comparten pista con el tráfico.
-        </p>
-        <p className="text-[12px]">
-          <MapLink project="corredor-ruta-160">Ver la Ruta 160 en el mapa →</MapLink>
-        </p>
-      </Section>
-
-      <CollapsibleSection title="Datos pendientes y vínculos">
+      <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>
             Número y texto de las resoluciones de cierre de la DGC, oficio a
@@ -835,28 +833,14 @@ export default function CorredoresTransportePublicoMOPBiobio() {
           <li>Política de flota eléctrica y modelo de compra de buses.</li>
           <li>Integración tarifaria BusPay ↔ Biotrén (Conecta).</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Vías de cierre: Ley de Transparencia a la Dirección de Vialidad, a
-          Concesiones MOP y a Hacienda; el portal BIP del MDSF; Mercado
+        <p>
+          Dónde buscarlos: Ley de Transparencia a la Dirección de Vialidad, a
+          Concesiones MOP y a Hacienda, el portal BIP del MDSF y Mercado
           Público.
         </p>
-        <ul className="ml-5 list-disc space-y-1 text-[13px]">
-          <li>
-            <a href="/wiki/concepcion-tome" className={LINK}>
-              Concepción ↔ Tomé
-            </a>
-            : ficha del corredor norte (Ruta 150).
-          </li>
-          <li>
-            <a href="/wiki/recorridos-interurbanos" className={LINK}>
-              Recorridos interurbanos
-            </a>
-            : índice de los corredores troncales.
-          </li>
-        </ul>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Bibliografía y contribución">
+      <CollapsibleSection title="Bibliografía">
         <Sources>
           <SourceLink href={MP_DISENO_R160}>Mercado Público · 5048-74-O126, diseño de la Ruta 160</SourceLink>
           <SourceLink href={FICHA_R160}>MOP Concesiones · ficha R160 (dic-2025)</SourceLink>
@@ -874,14 +858,6 @@ export default function CorredoresTransportePublicoMOPBiobio() {
             OSM relation 6599805 · Ruta 150 (ref=150, decreto MOP 179/2013)
           </SourceLink>
         </Sources>
-        <p className="text-[13px]">
-          ¿Tienes las resoluciones de cierre, las bases del diseño o la ficha
-          BIP de las RS? Abre un pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/corredores-transporte-publico-mop-biobio.tsx">
-            github.com/marcorojasb/conce.patagua.dev
-          </SourceLink>
-          .
-        </p>
       </CollapsibleSection>
     </div>
   );

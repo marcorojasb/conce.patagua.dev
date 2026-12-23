@@ -368,7 +368,7 @@ function StopList({
             <button
               type="button"
               onClick={() => onSelectStop(stop.id)}
-              className="relative flex min-h-10 w-full items-start gap-2.5 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-muted focus-ring md:min-h-0"
+              className="relative flex min-h-10 w-full items-start gap-2.5 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-muted focus-ring md:min-h-0 md:coarse:min-h-10"
             >
               <span className="flex w-4 shrink-0 justify-center pt-1" aria-hidden>
                 <span

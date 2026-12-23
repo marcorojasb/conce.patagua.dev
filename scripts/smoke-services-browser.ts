@@ -4716,7 +4716,10 @@ step('TR1 tráfico: apagado no pide teselas; prendido las pide al Worker (nunca 
     await page.keyboard.press('Escape');
     await gone(page.getByRole('dialog', { name: UI.layers }), 'Escape closes Capas');
     await visible(page.locator('[data-legend-symbol="traffic-jammed"]'), 'legend row for the traffic layer');
-    await visible(attribution.filter({ hasText: 'TomTom' }), 'TomTom notice in the attribution');
+    // Plegados, los créditos del mapa llevan el aviso dentro: el (i) lo muestra.
+    const credits = page.getByRole('button', { name: UI.mapCredits });
+    if ((await credits.getAttribute('aria-expanded')) !== 'true') await credits.click();
+    await visible(attribution.getByText(/© 1992-\d{4}/), 'TomTom notice in the map credits');
     for (let i = 0; i < 50 && session.trafficTiles.length === 0; i++) await wait(200);
     if (session.trafficTiles.length === 0) fail('No traffic tile was requested with the layer on.');
     for (const query of session.trafficTiles) {
@@ -4918,10 +4921,9 @@ step('G15 leyenda: abierta y compacta en escritorio ancho, plegada a 768 px', as
     });
   for (const [url, max, label] of [
     ['/', 12, 'inicio'],
-    // Con líneas, "Detalle por línea" va abierto en escritorio (antes de este diseño, 13,9 %).
-    // +0,5: la atribución del mapa base vectorial (OpenFreeMap © OpenMapTiles © OSM)
-    // es ~30 px más ancha que la de Esri, y es obligatoria.
-    ['/?lineas=24MF,24TR,30QE,201-AU', 15.5, 'con líneas'],
+    // Con líneas, "Detalle por línea" va abierto en escritorio (antes de este diseño, 13,9 %;
+    // con los créditos del mapa plegados en un (i), 14,8 %).
+    ['/?lineas=24MF,24TR,30QE,201-AU', 15, 'con líneas'],
   ] as const) {
     await withSession({ viewport: { width: 1440, height: 900 }, url }, async ({ page }) => {
       const legend = page.getByRole('region', { name: UI.legendRegion });
@@ -4929,6 +4931,9 @@ step('G15 leyenda: abierta y compacta en escritorio ancho, plegada a 768 px', as
       if ((await legend.getByRole('button', { name: UI.legendToggle }).getAttribute('aria-expanded')) !== 'true') {
         fail(`Legend starts collapsed at 1440 px (${label}).`);
       }
+      // Lo que tapan quietos: los créditos del mapa se pliegan solos a los 5 s (H4).
+      const credits = page.getByRole('button', { name: UI.mapCredits });
+      if ((await credits.getAttribute('aria-expanded')) === 'true') await credits.click();
       await wait(600);
       const pct = await covered(page);
       if (pct > max) fail(`Map controls cover ${pct.toFixed(1)} % of the map at 1440×900 (${label}, max ${max} %).`);
@@ -6054,6 +6059,65 @@ step('H3 teléfono plegado de 280 px: la atribución entera, aunque ocupe dos l�
   }),
 );
 
+step('H4 créditos del mapa: desplegados al abrir, plegados a los 5 s o con un gesto sobre el mapa (no cuando el visor lo mueve), el (i) los despliega y con el mapa de Esri no se pliegan solos', async () => {
+  const toggle = (page: Page) => page.getByRole('button', { name: UI.mapCredits });
+  const isOpen = async (page: Page) => (await toggle(page).getAttribute('aria-expanded')) === 'true';
+  const folds = (page: Page, timeout: number, what: string) =>
+    page
+      .waitForFunction(() => document.querySelector('.map-credits-toggle')?.getAttribute('aria-expanded') === 'false', null, { timeout })
+      .catch(() => fail(what));
+  // Al abrir con una línea (el visor encuadra el mapa solo): desplegados en una
+  // fila, con OpenStreetMap enlazado a su licencia; a los 5 s, el (i) solo en la esquina.
+  await withSession({ mobile: true, url: '/?route=30QE' }, async ({ page }) => {
+    await visible(surface(page).first(), 'route sheet');
+    if (!(await isOpen(page))) fail('The map credits are not open when the viewer starts (did the viewer fitting the map fold them?).');
+    const osm = page.locator('.map-credits').getByRole('link', { name: '© OpenStreetMap' });
+    await visible(osm, 'OpenStreetMap credit');
+    if ((await osm.getAttribute('href')) !== 'https://www.openstreetmap.org/copyright') fail('The OpenStreetMap credit does not link to its licence.');
+    const row = await page.locator('.map-credits').evaluate((el) => el.getBoundingClientRect().height);
+    if (row > 15) fail(`Open map credits take ${row} px on a 390 px phone, expected one 14 px row.`);
+    await folds(page, 7_000, 'The map credits did not fold by themselves after 5 s.');
+    const chip = await page.locator('.map-credits').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { width: r.width, height: r.height, right: innerWidth - r.right, text: (el as HTMLElement).innerText.trim() };
+    });
+    if (chip.width > 24 || chip.height > 15 || Math.abs(chip.right) > 0.5 || chip.text) fail(`Folded credits are not a small (i) in the corner: ${JSON.stringify(chip)}.`);
+    const covered = await attributionCovered(page);
+    if (covered) fail(`The route sheet covers the folded map credits: ${covered}.`);
+  });
+  // Desplegados con el (i) no se pliegan solos; un toque al mapa sí.
+  await withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    await folds(page, 7_000, 'The map credits did not fold by themselves after 5 s.');
+    await toggle(page).tap();
+    await visible(page.locator('.map-credits').getByRole('link', { name: '© OpenStreetMap' }), 'credits after tapping (i)');
+    await wait(5_500);
+    if (!(await isOpen(page))) fail('Credits opened with (i) folded by themselves.');
+    await page.touchscreen.tap(160, 420);
+    await folds(page, 2_000, 'A tap on the map did not fold the credits opened with (i).');
+  });
+  // Una rueda sobre el mapa los pliega antes de los 5 s.
+  await withSession({ url: '/' }, async ({ page }) => {
+    if (!(await isOpen(page))) fail('The map credits are not open when the viewer starts on a desktop.');
+    const box = (await page.locator('.leaflet-container').boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -200);
+    await folds(page, 2_000, 'Zooming the map with the wheel did not fold the credits.');
+  });
+  // Sin WebGL2 queda el mapa de Esri, que pide sus nombres a la vista: no se pliegan solos.
+  await withSession({ mobile: true }, async ({ page }) => {
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, 'WebGL2RenderingContext');
+    });
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+    await page.route('**/server.arcgisonline.com/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: png }));
+    await goto(page, '/');
+    await visible(page.locator('.map-credits').getByRole('link', { name: 'Esri' }), 'Esri credit with the fallback basemap');
+    await page.touchscreen.tap(160, 420);
+    await wait(5_500);
+    if (!(await isOpen(page))) fail('With the Esri basemap the map credits folded by themselves.');
+  });
+});
+
 const fontSize = (locator: Locator) => locator.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 
 /** Textos a la vista bajo 11 px, sin la atribución del mapa (Leaflet la deja en 10 px). */
@@ -7116,7 +7180,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D19, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, map credits H4, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D19, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

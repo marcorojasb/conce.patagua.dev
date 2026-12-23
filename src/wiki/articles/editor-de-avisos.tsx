@@ -35,7 +35,6 @@ import {
 } from '@/lib/notice-draft';
 import { cn } from '@/lib/utils';
 
-const LINK = 'underline underline-offset-2';
 const LABEL = 'block text-[13px] font-medium';
 const HINT = 'text-[12px] leading-snug text-muted-foreground';
 const TEXTAREA =
@@ -405,7 +404,7 @@ export default function EditorDeAvisos() {
     <div className="space-y-5 text-[14px] leading-relaxed">
       <p>
         La pieza se arma con las reglas del{' '}
-        <a href="/wiki/sistema-grafico-piezas" className={LINK}>
+        <a href="/wiki/sistema-grafico-piezas">
           manual de piezas para compartir
         </a>
         : lleva siempre el logotipo, «Visor ciudadano» y la fuente, y lo que no cabe se corta con «…». Publica solo lo

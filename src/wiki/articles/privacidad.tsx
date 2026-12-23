@@ -102,7 +102,7 @@ export default function Privacidad() {
           </li>
         </ul>
         <p>
-          Tu ubicación se usa en el navegador para Cerca de ti, para elegir un punto en el planificador y para avisarte antes de
+          Tu ubicación se usa en el navegador para Cerca de ti, para elegir un punto en el <a href="/wiki/como-calcula-el-planificador">planificador</a> y para avisarte antes de
           bajar de la micro. No se guarda ni se envía al servidor del visor.
         </p>
         <ul className="ml-5 list-disc space-y-1 marker:text-muted-foreground">
@@ -182,7 +182,7 @@ export default function Privacidad() {
       <Section title="Preguntas o correcciones">
         <p>
           Si algo de esto no calza con lo que ves, o quieres preguntar por tus datos, escribe a{' '}
-          <a className="underline underline-offset-2" href={contactMailto({ subject: 'Privacidad en conce.patagua.dev' })}>
+          <a href={contactMailto({ subject: 'Privacidad en conce.patagua.dev' })}>
             {CONTACT_EMAIL}
           </a>{' '}
           (o abre un reporte en <SourceLink href={`${REPO}/issues`}>GitHub</SourceLink>). El código del sitio es público, bajo

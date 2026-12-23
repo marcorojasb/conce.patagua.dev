@@ -152,34 +152,6 @@ export default function ConcepcionYumbel() {
         </Sources>
       </Section>
 
-      <Section title="Cobertura del visor">
-        <p>
-          <strong>No es un recorrido del visor.</strong> El{' '}
-          <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">GTFS oficial</a>{' '}
-          cubre la red urbana y los interurbanos 201 (Santa Juana), 401/411/421
-          (Tomé) y 302/304 (Lota); ningún servicio representa a Yumbel, porque
-          son buses privados sin feed y sin licitación que obligue a publicarlo.
-        </p>
-        <ul className="ml-5 list-disc space-y-0.5 text-[13px]">
-          <li>
-            La capa de corredores interurbanos lo dibuja con un{' '}
-            <strong>trazado aproximado</strong>: del Terminal Collao (OSM way
-            597586612), junto a la entrada de la Ruta 146, por la autopista y la
-            Q-630 hasta el Terminal San Francisco de Yumbel (OSM way 116413519).
-            Sin paraderos ni horario.
-          </li>
-          <li>
-            Su ficha repite operadores, tiempo de viaje y tarifa de referencia de
-            este artículo. El Terminal Camilo Henríquez (OSM way 114474600) figura
-            en obra, por eso el visor no lo lista.
-          </li>
-        </ul>
-        <Sources>
-          <SourceLink href="https://www.openstreetmap.org/way/114474600">OSM way 114474600 · Terminal Camilo Henríquez</SourceLink>
-          <SourceLink href="https://www.openstreetmap.org/way/597586612">OSM way 597586612 · Terminal Collao</SourceLink>
-        </Sources>
-      </Section>
-
       <Section title="Conexiones intermodales">
         <p className="text-[12px]">
           <MapLink corridor="concepcion-yumbel">Ver corredor Yumbel en el mapa →</MapLink>
@@ -207,7 +179,7 @@ export default function ConcepcionYumbel() {
           <strong>No.</strong> Al 25-nov-2026 no hay contrato MTT para el
           troncal, que sigue privado y sin obligación de frecuencia (mismo
           problema que{' '}
-          <a href="/wiki/concepcion-florida" className="underline underline-offset-2">Florida</a>
+          <a href="/wiki/concepcion-florida">Florida</a>
           ). Lo más cercano es el Decreto Exento N°5863/2025 (24-dic-2025),
           con $11.106.265.700 en subsidios CTR para 21 comunas; su ruta CTR0224
           (La Mata ↔ Monte Águila ↔ Cabrero) toca el entorno de Yumbel, pero no
@@ -271,7 +243,84 @@ export default function ConcepcionYumbel() {
         </Sources>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Historia y línea de tiempo">
+      <CollapsibleSection title="Problemas conocidos">
+        <div className="space-y-2">
+          <IssueNotice title="Peregrinación sin plan de contingencia publicado">
+            Las jornadas del 20-ene y 20-mar saturan la Ruta 146, el peaje
+            Huinanco y los terminales; no hay plan MOP-MTT-Carabineros público
+            más allá de los 400 efectivos de 2025.
+          </IssueNotice>
+          <IssueNotice title="Régimen privado y conflictos municipales">
+            El MTT no puede obligar a subir la frecuencia, y el caso Pullman Bus
+            (2023-2024) muestra la operación expuesta a ordenanzas locales.
+          </IssueNotice>
+        </div>
+      </CollapsibleSection>
+
+      <CollapsibleSection title="Comparación con los otros corredores">
+        <DataTable columns={['Corredor', 'Eje vial', 'Régimen', 'En el visor']}>
+          <tr>
+            <td className="px-3 py-2 font-medium">
+              <a href="/wiki/ruta-201-santa-juana">201 Santa Juana</a>
+            </td>
+            <td className="px-3 py-2">Ruta 156 (Ruta de la Madera)</td>
+            <td className="px-3 py-2">Licitación DTPR ELC0007</td>
+            <td className="px-3 py-2">Recorrido 201</td>
+          </tr>
+          <tr>
+            <td className="px-3 py-2 font-medium">
+              <a href="/wiki/concepcion-tome">Concepción ↔ Tomé</a>
+            </td>
+            <td className="px-3 py-2">Ruta 150 (costa norte)</td>
+            <td className="px-3 py-2">Perímetro de exclusión (Tomé 2016/2022)</td>
+            <td className="px-3 py-2">Recorridos 401, 411 y 421</td>
+          </tr>
+          <tr>
+            <td className="px-3 py-2 font-medium">
+              <a href="/wiki/concepcion-florida">Concepción ↔ Florida</a>
+            </td>
+            <td className="px-3 py-2">Ruta 148 + Ruta del Itata</td>
+            <td className="px-3 py-2">Privados + capas subsidiadas 2025</td>
+            <td className="px-3 py-2">Trazado aproximado, sin GTFS</td>
+          </tr>
+          <tr>
+            <td className="px-3 py-2 font-medium"><strong>Concepción ↔ Yumbel</strong> (este artículo)</td>
+            <td className="px-3 py-2"><strong>Ruta 146</strong> (valle central)</td>
+            <td className="px-3 py-2"><strong>Privado puro</strong></td>
+            <td className="px-3 py-2">Trazado aproximado, sin GTFS</td>
+          </tr>
+        </DataTable>
+      </CollapsibleSection>
+
+      <Section title="En el visor">
+        <p>
+          <strong>No es un recorrido del visor.</strong> El{' '}
+          <a href="/wiki/gtfs-gran-concepcion">GTFS oficial</a>{' '}
+          cubre la red urbana y los interurbanos 201 (Santa Juana), 401/411/421
+          (Tomé) y 302/304 (Lota); ningún servicio representa a Yumbel, porque
+          son buses privados sin feed y sin licitación que obligue a publicarlo.
+        </p>
+        <ul className="ml-5 list-disc space-y-0.5 text-[13px]">
+          <li>
+            La capa de corredores interurbanos lo dibuja con un{' '}
+            <strong>trazado aproximado</strong>: del Terminal Collao (OSM way
+            597586612), junto a la entrada de la Ruta 146, por la autopista y la
+            Q-630 hasta el Terminal San Francisco de Yumbel (OSM way 116413519).
+            Sin paraderos ni horario.
+          </li>
+          <li>
+            Su ficha repite operadores, tiempo de viaje y tarifa de referencia de
+            este artículo. El Terminal Camilo Henríquez (OSM way 114474600) figura
+            en obra, por eso el visor no lo lista.
+          </li>
+        </ul>
+        <Sources>
+          <SourceLink href="https://www.openstreetmap.org/way/114474600">OSM way 114474600 · Terminal Camilo Henríquez</SourceLink>
+          <SourceLink href="https://www.openstreetmap.org/way/597586612">OSM way 597586612 · Terminal Collao</SourceLink>
+        </Sources>
+      </Section>
+
+      <CollapsibleSection title="Historia">
         <p>
           Yumbel nació el 8-may-1585 como Fuerte San Felipe de Austria (Alonso
           de Sotomayor) y es ciudad desde el 16-mar-1871. El bus quedó como
@@ -300,61 +349,7 @@ export default function ConcepcionYumbel() {
         </Sources>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Issues conocidos">
-        <div className="space-y-2">
-          <IssueNotice title="Peregrinación sin plan de contingencia publicado">
-            Las jornadas del 20-ene y 20-mar saturan la Ruta 146, el peaje
-            Huinanco y los terminales; no hay plan MOP-MTT-Carabineros público
-            más allá de los 400 efectivos de 2025.
-          </IssueNotice>
-          <IssueNotice title="Régimen privado y conflictos municipales">
-            El MTT no puede obligar a subir la frecuencia, y el caso Pullman Bus
-            (2023-2024) muestra la operación expuesta a ordenanzas locales.
-          </IssueNotice>
-        </div>
-      </CollapsibleSection>
-
-      <CollapsibleSection title="Vínculos con otros artículos">
-        <DataTable columns={['Corredor', 'Eje vial', 'Régimen', 'Estado wiki']}>
-          <tr>
-            <td className="px-3 py-2 font-medium">
-              <a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">201 Santa Juana</a>
-            </td>
-            <td className="px-3 py-2">Ruta 156 (Ruta de la Madera)</td>
-            <td className="px-3 py-2">Licitación DTPR ELC0007</td>
-            <td className="px-3 py-2">Integrado al visor</td>
-          </tr>
-          <tr>
-            <td className="px-3 py-2 font-medium">
-              <a href="/wiki/concepcion-tome" className="underline underline-offset-2">Concepción ↔ Tomé</a>
-            </td>
-            <td className="px-3 py-2">Ruta 150 (costa norte)</td>
-            <td className="px-3 py-2">Perímetro de exclusión (Tomé 2016/2022)</td>
-            <td className="px-3 py-2">Integrado al visor (401/411/421)</td>
-          </tr>
-          <tr>
-            <td className="px-3 py-2 font-medium">
-              <a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>
-            </td>
-            <td className="px-3 py-2">Ruta 148 + Ruta del Itata</td>
-            <td className="px-3 py-2">Privados + capas subsidiadas 2025</td>
-            <td className="px-3 py-2">No en visor (sin GTFS)</td>
-          </tr>
-          <tr>
-            <td className="px-3 py-2 font-medium"><strong>Concepción ↔ Yumbel</strong> (este artículo)</td>
-            <td className="px-3 py-2"><strong>Ruta 146</strong> (valle central)</td>
-            <td className="px-3 py-2"><strong>Privado puro</strong></td>
-            <td className="px-3 py-2">No en visor (sin GTFS)</td>
-          </tr>
-        </DataTable>
-        <p className="text-[12px] text-muted-foreground">
-          Ver también el{' '}
-          <a href="/wiki/recorridos-interurbanos" className="underline underline-offset-2">índice de recorridos interurbanos</a>{' '}
-          y la nota <a href="/wiki/sobre-este-wiki" className="underline underline-offset-2">sobre este wiki</a>.
-        </p>
-      </CollapsibleSection>
-
-      <CollapsibleSection title="Datos pendientes y cómo contribuir">
+      <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Razón social, RUT y N° RNTPP de cada operador.</li>
           <li>Tarifa 2026 oficial y tabla horaria completa.</li>
@@ -362,12 +357,9 @@ export default function ConcepcionYumbel() {
           <li>Servicios CTR del decreto 5863/2025 que tocan Yumbel.</li>
           <li>OSM ID de los terminales San Sebastián y San Francisco; texto del Decreto Alcaldicio N°2348.</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Vías de cierre: Ley de Transparencia (municipalidad de Yumbel y DTPR
-          Biobío), consulta SII y foto del cartel en cada terminal. Aportes por
-          pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/concepcion-yumbel.tsx">concepcion-yumbel.tsx</SourceLink>
-          .
+        <p>
+          Dónde buscarlos: Ley de Transparencia a la municipalidad de Yumbel y a la
+          DTPR Biobío, consulta al SII y foto del cartel en cada terminal.
         </p>
       </CollapsibleSection>
     </div>

@@ -72,17 +72,6 @@ export default function TaxisColectivosGranConcepcion() {
         ]}
       />
 
-      <Section title="Cobertura del visor">
-        <p>
-          El feed que alimenta el visor es el{' '}
-          <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">GTFS Gran Concepción</a>{' '}
-          que publica la DTPR. Incluye la red urbana del PE 2024 y algunos
-          interurbanos. Los colectivos no están en ese feed: no es una decisión
-          editorial del visor. Su régimen no exige GTFS y operan sin
-          trazabilidad digital.
-        </p>
-      </Section>
-
       <Section title="Líneas troncales">
         <PendingBanner>
           <strong>El catastro de líneas activas no está cerrado.</strong> Los
@@ -94,7 +83,7 @@ export default function TaxisColectivosGranConcepcion() {
           <tr>
             <td className="px-3 py-2 font-medium">Talcahuano</td>
             <td className="px-3 py-2">Plaza Independencia ↔ Talcahuano centro (San Vicente, El Morro, Higueras).</td>
-            <td className="px-3 py-2">Compite con la <a href="/wiki/biotren" className="underline underline-offset-2">Línea 1 del Biotrén</a>.</td>
+            <td className="px-3 py-2">Compite con la <a href="/wiki/biotren">Línea 1 del Biotrén</a>.</td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Hualpén</td>
@@ -253,7 +242,7 @@ export default function TaxisColectivosGranConcepcion() {
           11 comunas y no incluye colectivos. Quien combine bus y colectivo
           paga con dos sistemas distintos. No consta una segunda fase con
           fecha que incorpore colectivos (pendiente). Detalle del sistema en{' '}
-          <a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>.
+          <a href="/wiki/buspay">BusPay</a>.
         </p>
         <Sources>
           <SourceLink href="https://www.subtrans.gob.cl/mtt-adjudica-operacion-del-sistema-de-pago-electronico-en-micros-del-gran-concepcion/">
@@ -271,6 +260,14 @@ export default function TaxisColectivosGranConcepcion() {
           <li><strong>Mercado de cupos</strong>: con el padrón cerrado, el cupo es escaso y caro. El sector cuesta atraer conductores jóvenes.</li>
           <li><strong>Sin electrificación</strong>: los buses avanzan a flota eléctrica (PE 2024); los colectivos siguen a combustión.</li>
         </ul>
+      </Section>
+
+      <Section title="En el visor">
+        <p>
+          Los colectivos no están en el visor: no los trae el{' '}
+          <a href="/wiki/gtfs-gran-concepcion">GTFS Gran Concepción</a> que publica la DTPR ni el de la app Transapp,
+          con que el visor dibuja la red. Su régimen no exige GTFS y operan sin trazabilidad digital.
+        </p>
       </Section>
 
       <CollapsibleSection title="Cronología">
@@ -291,7 +288,7 @@ export default function TaxisColectivosGranConcepcion() {
         </PendingBanner>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Datos pendientes y contribución">
+      <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Cantidad de colectivos activos 2025-2026 (DTPR o RNSTP).</li>
           <li>Catastro de líneas: número, razón social, recorrido, terminal, tarifa.</li>
@@ -303,30 +300,11 @@ export default function TaxisColectivosGranConcepcion() {
           <li>Existencia de un perímetro específico para colectivos.</li>
           <li>Política 2026-2027 sobre integración a BusPay.</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Vías de cierre: Ley 20.285 a la DTPR Biobío, CONATACOCH, prensa regional
+        <p>
+          Dónde buscarlos: Ley 20.285 a la DTPR Biobío, CONATACOCH, prensa regional
           y SECTRA.
         </p>
-        <p className="text-[13px]">
-          Si tienes catastro de líneas, fotos de letreros o resoluciones
-          tarifarias, abre un PR en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/taxis-colectivos-gran-concepcion.tsx">
-            github.com/marcorojasb/conce.patagua.dev
-          </SourceLink>
-          .
-        </p>
       </CollapsibleSection>
-
-      <Section title="Vínculos con otros artículos">
-        <ul className="ml-5 list-disc space-y-1 text-[13px]">
-          <li><a href="/wiki/biotren-extensiones-proyectos" className="underline underline-offset-2">Biotrén y sus extensiones</a>: el otro modo urbano masivo, regulado y visible en el visor.</li>
-          <li><a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className="underline underline-offset-2">Perímetro de Exclusión del Gran Concepción 2024</a>: régimen de los buses urbanos, con el mismo art. 3° de la Ley 18.696.</li>
-          <li><a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>: el sistema de recaudo del que los colectivos quedan fuera.</li>
-          <li><a href="/wiki/seremitt-dtpr-biobio" className="underline underline-offset-2">SEREMITT Biobío y la DTPR</a>: autoriza tarifas, recorridos y cupos de los colectivos por resolución.</li>
-          <li><a href="/wiki/subsidio-ley-20378" className="underline underline-offset-2">Subsidio Ley 20.378</a>: los colectivos no son licitados y no entran en su ámbito. Sí financian la renovación de flota vía el programa regional.</li>
-          <li><a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">GTFS Gran Concepción</a>: qué cubre el feed del visor y por qué no incluye colectivos.</li>
-        </ul>
-      </Section>
 
       <Sources>
         <SourceLink href="https://www.bcn.cl/leychile/navegar?idNorma=11497">BCN Ley Chile · DS 212/1992</SourceLink>

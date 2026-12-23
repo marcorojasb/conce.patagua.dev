@@ -1230,7 +1230,7 @@ export default function SistemaGrafico() {
         <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
           {PICTOGRAM_IDS.map((id) => (
             <li key={id}>
-              <a href={`/brand/pictogramas/${id}.svg`} download className={LINK}>
+              <a href={`/brand/pictogramas/${id}.svg`} download>
                 {PICTOGRAMS[id].label}
               </a>
             </li>
@@ -1280,7 +1280,7 @@ export default function SistemaGrafico() {
         </ul>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Referencias y licencias">
+      <CollapsibleSection title="Créditos y licencias">
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
             Inter, JetBrains Mono y Roboto Condensed: SIL Open Font License 1.1. Las palabras del logotipo están
