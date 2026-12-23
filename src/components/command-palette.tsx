@@ -93,8 +93,14 @@ function RouteKind({ route }: { route: Route }) {
 /** El grupo de recorridos con las columnas de una lista de filas de línea (LINE_COLUMNS de ui/list). */
 const ROUTE_GROUP =
   '[&_[cmdk-group-items]]:grid [&_[cmdk-group-items]]:grid-cols-[max-content_minmax(0,1fr)_auto] [&_[cmdk-group-items]]:gap-x-2';
-/** Cada resultado toma esas columnas: la insignia y el nombre salen de LineLabel (`contents`) y el tipo va a la derecha. */
-const ROUTE_ITEM = 'col-span-full grid grid-cols-subgrid';
+/**
+ * Cada resultado toma esas columnas y su fila (LINE_SUBGRID): la insignia y el
+ * nombre salen de LineLabel (`contents`) y el tipo va a la derecha. El alto
+ * mínimo de un resultado lo da un poste sin ancho en la celda de la insignia,
+ * no el min-h de CommandItem: dentro de una grilla, Safari no lo vuelve a medir.
+ */
+const ROUTE_ITEM =
+  "col-span-full grid min-h-0 grid-cols-subgrid grid-rows-subgrid before:col-start-1 before:row-start-1 before:h-7 before:content-[''] md:min-h-0 md:before:h-5 md:coarse:min-h-0 md:coarse:before:h-7 [&_[data-livery]]:col-start-1 [&_[data-livery]]:row-start-1";
 
 /** Paraderos a la vista: más largos que eso piden otra palabra. */
 const MAX_STOPS = 10;

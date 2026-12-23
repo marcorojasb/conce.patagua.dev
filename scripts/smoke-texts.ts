@@ -11,6 +11,9 @@
 //   SMOKE_TEXTS_ONLY=avisos,wiki-ferias npm run smoke:texts
 //   npm run smoke:texts -- --update-baseline        # saca de la base lo que ya se arregló
 //
+// En cada pantalla mira además que ningún texto quede montado sobre otro y que
+// nada la haga correrse de lado (scripts/lib/layout-checks.ts).
+//
 // Informe con todos los bloques que pasan del tope en .cache/smoke-texts/report.md.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,6 +21,7 @@ import path from 'node:path';
 import type { Page } from 'playwright';
 import { FERIA_SUNDAY } from '../src/realtime/gps-detours-feria.fixtures.ts';
 import { PODA_SATURDAY } from '../src/realtime/official-notices.fixtures.ts';
+import { slidesSideways, stackedTexts } from './lib/layout-checks.ts';
 import { gotoApp, launchBrowser, openSession, startDevServer, wait, type OpenOptions } from './lib/smoke-harness.ts';
 import { textExcess, textKey, TEXT_LIMITS, type TextZone } from './lib/text-budget.ts';
 import { DATA, UI } from './lib/ui-contract.ts';
@@ -294,6 +298,7 @@ async function run(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const server = startDevServer(Number(process.env.SMOKE_PORT ?? 5178));
   const findings = new Map<string, Finding>();
+  const layout: string[] = [];
   let measured = 0;
   let browser = null;
   try {
@@ -321,6 +326,9 @@ async function run(): Promise<void> {
             findings.set(key, { key, state: state.id, zone: block.zone, words: excess.words, sentences: excess.sentences, text: block.text });
           }
         }
+        // Con lo plegado ya abierto: nada montado sobre otro texto ni más ancho que el teléfono.
+        for (const pair of await stackedTexts(page.locator('body'))) layout.push(`[${state.id}] textos encimados: ${pair}`);
+        for (const slide of await slidesSideways(page)) layout.push(`[${state.id}] se corre de lado: ${slide}`);
         if (session.unexpected.length > 0) throw new Error(`Unexpected /api requests: ${session.unexpected.join(', ')}`);
         measured++;
       } catch (err) {
@@ -331,6 +339,7 @@ async function run(): Promise<void> {
     }
     report([...findings.values()]);
     check([...findings.values()], only.length === 0);
+    if (layout.length > 0) throw new Error(`Screens laid out wrong on a phone (scripts/lib/layout-checks.ts):\n${layout.join('\n')}`);
     console.log(`Text smoke OK: ${measured} screens measured.`);
   } catch (err) {
     console.error(server.output().trim());

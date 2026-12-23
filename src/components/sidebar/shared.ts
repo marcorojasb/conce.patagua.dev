@@ -31,18 +31,17 @@ export const stopKind = (stop: StopWithRoutes): StopKind =>
 // En el teléfono el texto queda dentro de un objetivo táctil de 40 px.
 export const TEXT_BUTTON =
   'inline-flex min-h-10 min-w-10 items-center gap-1 rounded-sm text-detalle font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:min-w-0';
-export const FOOTER_LINK =
-  'inline-flex min-h-10 min-w-10 items-center justify-center rounded-sm hover:text-foreground focus-ring md:min-h-0 md:min-w-0';
 // Lista de filas en columnas: insignia, texto, estado y casilla. Cada fila
 // (subgrid) toma las columnas de la lista, así la insignia «como en la
 // micro», que mide lo que su nombre, deja el texto de todas las filas
-// alineado en la más ancha.
-export const ROW_COLUMNS = 'grid grid-cols-[max-content_minmax(0,1fr)_auto_auto] items-center gap-x-1.5';
-export const ROW_ITEM = 'col-span-full grid grid-cols-subgrid items-center';
+// alineado en la más ancha. El alto mínimo de una fila (44 px; 40 en el
+// computador, más la línea que las separa) va aquí y las filas lo toman: con
+// un min-h en cada una o con filas propias, Safari las deja del alto que
+// tuvieron a otro ancho.
+export const ROW_COLUMNS =
+  'grid auto-rows-[minmax(calc(2.75rem+1px),auto)] grid-cols-[max-content_minmax(0,1fr)_auto_auto] items-center gap-x-1.5 md:auto-rows-[minmax(calc(2.5rem+1px),auto)]';
+export const ROW_ITEM = 'col-span-full grid grid-cols-subgrid grid-rows-subgrid items-center';
 // Fila con acción: el fondo al pasar el puntero sobresale 8 px a la izquierda,
-// así el texto queda alineado con el título de la sección (como ListRow). Su
-// alto mínimo (44 px; 40 en el computador, con el relleno) va en la fila de su
-// grilla y no con min-h: con min-h, Safari deja cada fila del alto que tuvo
-// cuando la barra era angosta, aunque después se ensanche.
+// así el texto queda alineado con el título de la sección (como ListRow).
 export const ROW_BUTTON =
-  '-ml-2 col-span-3 grid min-w-0 grid-cols-subgrid grid-rows-[minmax(2rem,auto)] items-center rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none md:grid-rows-[minmax(1.75rem,auto)] [&>[data-livery]]:justify-start';
+  '-ml-2 col-span-3 grid min-w-0 grid-cols-subgrid grid-rows-subgrid items-center rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none [&>[data-livery]]:justify-start';

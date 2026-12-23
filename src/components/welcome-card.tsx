@@ -81,7 +81,7 @@ export function WelcomeCard({ onSearch, start, onDismiss }: WelcomeCardProps) {
         </Button>
       </div>
 
-      <div className="mt-2 grid gap-1.5 sm:mt-2.5">
+      <div className="mt-2 flex flex-col sm:mt-2.5">
         <Button type="button" variant="outline" size="sm" className="h-auto min-h-10 justify-start gap-2 whitespace-normal py-1.5 text-left md:min-h-8" onClick={onSearch}>
           <Search className="size-3.5 shrink-0" />
           Buscar recorrido o paradero

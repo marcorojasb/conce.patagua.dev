@@ -120,6 +120,7 @@
      :where() no suma especificidad: la posición que ponga una clase
      (absolute, fixed, sticky) manda sobre este relative. Fuera quedan los
      enlaces dentro de un párrafo (la zona taparía el texto de al lado), las
+     listas al pie de un artículo del wiki (la de un renglón taparía el otro), las
      marcas del mapa (Leaflet mide su propio toque) y su atribución.
      El smoke U7 lo mide. */
   @media (pointer: coarse) {
@@ -134,8 +135,8 @@
         [role='menuitem'],
         summary,
         label:has(> input),
-        a[href]:not(p a, .wiki-body a)
-      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *)) {
+        a[href]:not(p a, .wiki-body a, .wiki-footer a)
+      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *, .wiki-ref *)) {
       position: relative;
     }
     :where(
@@ -149,8 +150,8 @@
         [role='menuitem'],
         summary,
         label:has(> input),
-        a[href]:not(p a, .wiki-body a)
-      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *))::after {
+        a[href]:not(p a, .wiki-body a, .wiki-footer a)
+      ):where(:not(.leaflet-pane *, .leaflet-control-attribution *, .wiki-ref *))::after {
       content: '';
       position: absolute;
       left: 50%;

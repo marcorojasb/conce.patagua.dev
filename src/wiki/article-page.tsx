@@ -358,7 +358,7 @@ function ArticleFooter({
         <FooterSection id={SEE_ALSO_ID} title="Véase también">
           <ul className="ml-5 list-disc gap-x-8 marker:text-muted-foreground sm:columns-2">
             {related.map((a) => (
-              <li key={a.slug} className="break-inside-avoid py-0.5">
+              <li key={a.slug} className="break-inside-avoid py-0.5 coarse:py-1.5">
                 <InlineLink href={wikiPath(a.slug)} onGo={() => navigateTo(a.slug)}>
                   {a.title}
                 </InlineLink>
@@ -372,7 +372,7 @@ function ArticleFooter({
         <FooterSection id={REFERENCES_ID} title="Referencias">
           <ol className={cn('ml-7 list-decimal gap-x-8 text-[13px] leading-snug marker:text-muted-foreground', cited.length > 8 && 'lg:columns-2')}>
             {cited.map((source, i) => (
-              <li key={source.href} id={`ref-${i + 1}`} className="wiki-ref break-inside-avoid scroll-mt-4 py-0.5 pl-1">
+              <li key={source.href} id={`ref-${i + 1}`} className="wiki-ref break-inside-avoid scroll-mt-4 py-0.5 pl-1 coarse:py-1.5">
                 <button
                   type="button"
                   onClick={() => onBack(i + 1)}
@@ -392,7 +392,7 @@ function ArticleFooter({
         <FooterSection id={EXTERNAL_ID} title="Enlaces externos">
           <ul className="ml-5 list-disc text-[13px] leading-snug marker:text-muted-foreground">
             {external.map((source) => (
-              <li key={source.href} className="py-0.5">
+              <li key={source.href} className="py-0.5 coarse:py-1.5">
                 <SourceEntry source={source} />
               </li>
             ))}
