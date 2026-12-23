@@ -20,10 +20,10 @@ import { fileURLToPath } from 'node:url';
 import { BIOTREN_L1_STOPS, BIOTREN_L2_STOPS } from '../src/data/biotren.generated.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { GTFS_CONCEPCION_SOURCE } from '../src/data/gtfs-stops.generated.ts';
-import { DIAGRAM_NODES, DIAGRAM_SIZE, EXTRA_EDGES, MIN_CORRIDOR_ROUTES } from '../src/data/network-diagram-layout.ts';
+import { DIAGRAM_NODES, DIAGRAM_SIZE } from '../src/data/network-diagram-layout.ts';
 import { BIOBIO_BRIDGES } from '../src/data/biobio-bridges.ts';
 import { bridgeRouteCodes } from '../src/lib/bridge-crossings.ts';
-import { networkDiagramParts } from '../src/lib/network-diagram-edges.ts';
+import { diagramInterchanges, networkDiagramParts } from '../src/lib/network-diagram-edges.ts';
 
 // route-identity.ts (colores del Biotrén y los interurbanos) importa con el
 // alias `@/` de Vite, que Node no entiende: se traduce a src/.
@@ -45,11 +45,8 @@ const OUT_DATA = resolve(__dirname, '../src/data/network-diagram.generated.ts');
 const publicPath = (path: string) => resolve(__dirname, '../public', path.slice(1));
 
 const routes = GTFS_BUS_ROUTES.map((r) => ({ code: r.ref, network: r.network, directions: r.directions ?? [] }));
-const parts = networkDiagramParts(
-  routes,
-  DIAGRAM_NODES,
-  { minRoutes: MIN_CORRIDOR_ROUTES, extraEdges: EXTRA_EDGES },
-);
+const parts = networkDiagramParts(routes, DIAGRAM_NODES, { center: 'centro' });
+const stations = [...BIOTREN_L1_STOPS, ...BIOTREN_L2_STOPS].map((s) => ({ name: s.name, at: [s.lat, s.lng] as const }));
 const data = {
   source: {
     label: 'GTFS de la app Transapp',
@@ -59,6 +56,7 @@ const data = {
   urbanRoutes: parts.urbanRoutes,
   corridors: parts.corridors,
   interurban: parts.interurban,
+  interchanges: diagramInterchanges(routes, DIAGRAM_NODES, stations),
   biotren: { L1: [...BIOTREN_L1_STOPS].reverse().map((s) => s.name), L2: [...BIOTREN_L2_STOPS].reverse().map((s) => s.name) },
   bridges: BIOBIO_BRIDGES.map((b) => ({ id: b.id, codes: b.axis ? bridgeRouteCodes(routes, b.axis) : [] })),
 };

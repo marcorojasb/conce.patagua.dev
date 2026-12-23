@@ -23,10 +23,8 @@ import {
   BIOTREN_BADGES,
   INTERURBAN_BYPASSES,
   BRIDGE_KEY,
-  INTERCHANGES,
   LANDMARKS,
   LEGEND,
-  MIN_CORRIDOR_ROUTES,
   NORTH_ARROW,
   STATION_LABEL_TEXT,
   STREET_LABELS,
@@ -79,8 +77,11 @@ export interface NetworkDiagramData {
   source: { label: string; url: string; date: string };
   /** Recorridos urbanos del GTFS (sin interurbanos). */
   urbanRoutes: number;
-  /** Tramos de micros urbanas que se dibujan: clave de edgeKey y códigos de los recorridos. */
-  corridors: ReadonlyArray<{ edge: string; codes: readonly string[] }>;
+  /**
+   * Tramos de micros urbanas: clave de edgeKey, recorridos que lo hacen en el
+   * sentido que más tiene (el ancho) y códigos de los que lo hacen.
+   */
+  corridors: ReadonlyArray<{ edge: string; routes: number; codes: readonly string[] }>;
   /** Interurbanos por red («Interurbano Tomé»): códigos, lugares por donde pasan y dónde termina cada código. */
   interurban: ReadonlyArray<{
     network: string;
@@ -88,6 +89,8 @@ export interface NetworkDiagramData {
     paths: ReadonlyArray<readonly string[]>;
     termini: ReadonlyArray<{ node: string; codes: readonly string[] }>;
   }>;
+  /** Combinaciones con el Biotrén: un lugar y la estación a la que se camina (network-diagram-edges.ts). */
+  interchanges: ReadonlyArray<{ node: string; station: string }>;
   /** Estaciones de cada línea del Biotrén, en orden (biotren.generated.ts). */
   biotren: { L1: readonly string[]; L2: readonly string[] };
   /** Por puente del Biobío, los recorridos que lo cruzan (src/lib/bridge-crossings.ts). */
@@ -100,7 +103,7 @@ export { DIAGRAM_MIN_TEXT, type DiagramBox, type DiagramStroke };
 const SUBTITLES: Record<DiagramView, string> = {
   red: 'Plano esquemático: Biotrén, corredores de micros urbanas e interurbanos',
   biotren: 'Plano esquemático: las líneas L1 y L2 y sus estaciones',
-  urbanos: `Plano esquemático: los tramos con ${MIN_CORRIDOR_ROUTES} recorridos o más entre lugares clave`,
+  urbanos: 'Plano esquemático: los tramos de las micros urbanas entre lugares clave',
   interurbanos: 'Plano esquemático: los recorridos interurbanos que salen de Concepción',
 };
 
@@ -376,12 +379,93 @@ function bridgeKeySvg(data: NetworkDiagramData): string {
   return `<g>${parts.join('')}</g>`;
 }
 
-function corridorsSvg(data: NetworkDiagramData): string {
-  const items = data.corridors.map((c) => {
+/** Cuántas redes interurbanas van por un segmento de grilla (sobre la misma recta, traslapadas). */
+function interurbanCounter(data: NetworkDiagramData): (p: GridPoint, q: GridPoint) => number {
+  const nets = data.interurban.map((net) => net.paths.map((places) => pathGridPoints(places)));
+  const EPS = 1e-6;
+  const along = (p: GridPoint, q: GridPoint, c: GridPoint, d: GridPoint) => {
+    const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+    const cross = (v: GridPoint) => (v[0] - p[0]) * dy - (v[1] - p[1]) * dx;
+    if (Math.abs(cross(c)) > EPS || Math.abs(cross(d)) > EPS) return false;
+    const len2 = dx * dx + dy * dy;
+    const t = (v: GridPoint) => ((v[0] - p[0]) * dx + (v[1] - p[1]) * dy) / len2;
+    return Math.min(Math.max(t(c), t(d)), 1) - Math.max(Math.min(t(c), t(d)), 0) > EPS;
+  };
+  return (p, q) => nets.filter((paths) => paths.some((pts) => pts.slice(1).some((d, i) => along(p, q, pts[i], d)))).length;
+}
+
+/**
+ * Tubos de los corredores. Dos tramos que el trazado lleva por los mismos
+ * puntos (la misma calle) van en un solo tubo con la suma de sus recorridos:
+ * cada tramo se parte en cada punto de otro que cae sobre él y se dibuja por
+ * pedazos del mismo ancho. Donde van interurbanos por dentro, el tubo es al
+ * menos tan ancho como ellos, para que se vea que también pasan micros.
+ */
+function corridorRuns(data: NetworkDiagramData): Array<{ edge: string; points: GridPoint[]; routes: number; width: number }> {
+  const lines = data.corridors.map((c) => {
     const [a, b] = c.edge.split('|');
-    const points = edgeGridPoints(a, b).map(at);
-    const w = pipeWidth(c.codes.length);
-    pushStroke(`tramo ${c.edge}`, points, w + 2 * PIPE_CASING);
+    return { c, points: edgeGridPoints(a, b) };
+  });
+  const vertices = lines.flatMap((l) => l.points);
+  const EPS = 1e-6;
+  const split = (points: readonly GridPoint[]): GridPoint[] => {
+    const out: GridPoint[] = [points[0]];
+    for (let i = 1; i < points.length; i++) {
+      const [p, q] = [points[i - 1], points[i]];
+      const d = [q[0] - p[0], q[1] - p[1]];
+      const len2 = d[0] * d[0] + d[1] * d[1];
+      const inner = vertices
+        .map((v) => ({ v, t: ((v[0] - p[0]) * d[0] + (v[1] - p[1]) * d[1]) / len2 }))
+        .filter(({ v, t }) => t > EPS && t < 1 - EPS && Math.abs((v[0] - p[0]) * d[1] - (v[1] - p[1]) * d[0]) < EPS)
+        .sort((x, y) => x.t - y.t);
+      for (const { v } of inner) if (!samePoint(out[out.length - 1], v)) out.push(v);
+      out.push(q);
+    }
+    return out;
+  };
+  const pieces = lines.map((l) => ({ c: l.c, points: split(l.points) }));
+  const total = new Map<string, number>();
+  for (const { c, points } of pieces) {
+    const seen = new Set<string>();
+    for (let i = 1; i < points.length; i++) {
+      const key = segKey(points[i - 1], points[i]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      total.set(key, (total.get(key) ?? 0) + c.routes);
+    }
+  }
+  const interurban = interurbanCounter(data);
+  const widthOf = (p: GridPoint, q: GridPoint) => {
+    const k = interurban(p, q);
+    return Math.max(pipeWidth(total.get(segKey(p, q))!), k ? k * (INTERURBAN_WIDTH + 2.5) - 0.5 : 0);
+  };
+  const runs: Array<{ edge: string; points: GridPoint[]; routes: number; width: number }> = [];
+  for (const { c, points } of pieces) {
+    let run: GridPoint[] = [points[0]];
+    let routes = total.get(segKey(points[0], points[1]))!;
+    let width = widthOf(points[0], points[1]);
+    for (let i = 1; i < points.length; i++) {
+      const here = total.get(segKey(points[i - 1], points[i]))!;
+      const w = widthOf(points[i - 1], points[i]);
+      if (w !== width) {
+        runs.push({ edge: c.edge, points: run, routes, width });
+        run = [points[i - 1]];
+        routes = here;
+        width = w;
+      }
+      routes = Math.max(routes, here);
+      run.push(points[i]);
+    }
+    runs.push({ edge: c.edge, points: run, routes, width });
+  }
+  return runs;
+}
+
+function corridorsSvg(data: NetworkDiagramData): string {
+  const items = corridorRuns(data).map((r) => {
+    const points = r.points.map(at);
+    const w = r.width;
+    pushStroke(`tramo ${r.edge}`, points, w + 2 * PIPE_CASING);
     return { d: pathOf(points), w };
   });
   const casing = items.map((i) => `<path d="${i.d}" stroke-width="${fmt(i.w + 2 * PIPE_CASING)}"/>`).join('');
@@ -565,9 +649,9 @@ function biotrenSvg(data: NetworkDiagramData): string {
     .join('');
 }
 
-function interchangesSvg(): string {
+function interchangesSvg(data: NetworkDiagramData): string {
   if (view !== 'red') return '';
-  return INTERCHANGES.map(({ node: id, station: name }) => {
+  return data.interchanges.map(({ node: id, station: name }) => {
     const points = [at(endpoint(id, name)), at(station(name).xy)];
     pushStroke(`combinación ${id}`, points, 10);
     const d = pathOf(points);
@@ -580,9 +664,9 @@ const CITY_IDS = new Set(['centro', 'talcahuano', 'colon-hualpen', 'penco', 'tom
 const sameName = (a: string, b: string) => a.replace(/\n/g, ' ').toLowerCase() === b.toLowerCase();
 
 /** Lugares clave que comparten nombre con su estación: el rótulo va una sola vez, del lado de la estación. */
-function mergedLabels(): Map<string, string> {
+function mergedLabels(data: NetworkDiagramData): Map<string, string> {
   const merged = new Map<string, string>();
-  for (const { node: id, station: name } of INTERCHANGES) if (sameName(node(id).name, name)) merged.set(name, id);
+  for (const { node: id, station: name } of data.interchanges) if (sameName(node(id).name, name)) merged.set(name, id);
   return merged;
 }
 
@@ -592,7 +676,10 @@ const placeStyle = (id: string): TextOptions =>
 /** Separación del rótulo de un lugar: más si le llega un tubo ancho. */
 function labelGap(data: NetworkDiagramData, id: string): number {
   let widest = 0;
-  for (const c of data.corridors) if (c.edge.split('|').includes(id)) widest = Math.max(widest, pipeWidth(c.codes.length));
+  const xy = node(id).xy;
+  for (const r of corridorRuns(data)) {
+    if (samePoint(r.points[0], xy) || samePoint(r.points[r.points.length - 1], xy)) widest = Math.max(widest, r.width);
+  }
   return Math.max(12, widest / 2 + PIPE_CASING + 4);
 }
 
@@ -600,7 +687,7 @@ function nodesSvg(data: NetworkDiagramData, nodes: Set<string>): string {
   const discs: string[] = [];
   const labels: string[] = [];
   // En la red, el lugar que comparte nombre con su estación lo nombra la estación.
-  const merged = new Set(view === 'red' ? mergedLabels().values() : []);
+  const merged = new Set(view === 'red' ? mergedLabels(data).values() : []);
   for (const n of DIAGRAM_NODES) {
     if (n.junction || !nodes.has(n.id)) continue;
     const p = at(n.xy);
@@ -628,7 +715,7 @@ function nodesSvg(data: NetworkDiagramData, nodes: Set<string>): string {
 function stationsSvg(data: NetworkDiagramData): string {
   const discs: string[] = [];
   const labels: string[] = [];
-  const merged = mergedLabels();
+  const merged = mergedLabels(data);
   const seen = new Set<string>();
   for (const line of ['L1', 'L2'] as const) {
     for (const name of data.biotren[line]) {
@@ -644,7 +731,7 @@ function stationsSvg(data: NetworkDiagramData): string {
           : `<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="5" fill="${PAPER}" stroke="${lineColor(BIOTREN_IDENTITY[line])}" stroke-width="2.5"/>`,
       );
       // En la red, la estación de un área (Concepción) la nombra el área; solo, va como ciudad.
-      const area = INTERCHANGES.find((c) => c.station === name && node(c.node).area);
+      const area = data.interchanges.find((c) => c.station === name && node(c.node).area);
       if (area && view === 'red') continue;
       const place = merged.get(name) ?? area?.node;
       const content = STATION_LABEL_TEXT[name] ?? name;
@@ -742,9 +829,9 @@ function legendSvg(data: NetworkDiagramData): string {
 
   if (showsCorridors()) {
     heading('Micros urbanas');
-    parts.push(text(x0, y - 4, 'Recorridos que pasan por el tramo', { size: DIAGRAM_MIN_TEXT, fill: MUTED }));
+    parts.push(text(x0, y - 4, 'Recorridos por sentido en el tramo', { size: DIAGRAM_MIN_TEXT, fill: MUTED }));
     y += row;
-    for (const t of PIPE_TIERS.filter((tier) => tier.min >= 4)) {
+    for (const t of PIPE_TIERS) {
       parts.push(pipeSample(x0 + 6, y - 6, 30, t.width), text(sampleX, y, t.label, { size: DIAGRAM_MIN_TEXT }));
       y += row;
     }
@@ -807,8 +894,8 @@ function footerText(data: NetworkDiagramData, date: string): string {
   }
   const what = view === 'red' ? 'estaciones del Biotrén y costa\nde OpenStreetMap' : 'costa y río\nde OpenStreetMap';
   return (
-    `Fuente: ${data.source.label} (copia del ${date}; ${data.urbanRoutes} recorridos urbanos), ${what} ${osm}. Plano esquemático, sin escala: muestra los tramos con ${MIN_CORRIDOR_ROUTES} recorridos\n` +
-    'urbanos o más entre lugares clave. Detalle de cada línea, horarios y llegadas en conce.patagua.dev'
+    `Fuente: ${data.source.label} (copia del ${date}; ${data.urbanRoutes} recorridos urbanos), ${what} ${osm}. Plano esquemático, sin escala: cada tramo entre lugares\n` +
+    'clave que hace algún recorrido urbano, más ancho cuantos más lo hacen en un mismo sentido. Detalle de cada línea,\nhorarios y llegadas en conce.patagua.dev'
   );
 }
 
@@ -871,7 +958,7 @@ export function networkDiagramAlt(data: NetworkDiagramData, v: DiagramView = 're
   if (v === 'biotren') {
     return `Plano esquemático del Biotrén del Gran Concepción: L1 ${n.L1[0]} – ${n.L1[n.L1.length - 1]} (${n.L1.length} estaciones) y L2 ${n.L2[0]} – ${n.L2[n.L2.length - 1]} (${n.L2.length} estaciones).`;
   }
-  if (v === 'urbanos') return `Plano esquemático de las micros urbanas del Gran Concepción: ${data.corridors.length} tramos con ${MIN_CORRIDOR_ROUTES} recorridos o más entre lugares clave.`;
+  if (v === 'urbanos') return `Plano esquemático de las micros urbanas del Gran Concepción: ${data.corridors.length} tramos entre lugares clave, con su ancho según los recorridos por sentido.`;
   if (v === 'interurbanos') {
     return `Plano esquemático de los interurbanos del Gran Concepción: ${sortedNetworks(data)
       .map((net) => `${net.codes.join(', ')} ${networkDestination(net)}`)
@@ -902,7 +989,7 @@ function drawNetworkDiagram(all: NetworkDiagramData, v: DiagramView): string {
       corridorsSvg(data) +
       interurbanSvg(data) +
       biotrenSvg(data) +
-      `<g fill="none" stroke-linecap="round">${interchangesSvg()}</g>` +
+      `<g fill="none" stroke-linecap="round">${interchangesSvg(data)}</g>` +
       areasSvg(nodes) +
       biotrenBadgesSvg() +
       bridgeMarkersSvg() +

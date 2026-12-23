@@ -498,15 +498,20 @@ export interface GraphOptions {
  */
 export function corridorGraph(inputs: readonly FlowInput[], o: GraphOptions): FlowStroke[] {
   const posSum = new Map<string, [number, number, number]>();
-  const edges = new Map<string, Set<string>>();
+  // Quiénes pasan por cada paso de la grilla, según hacia dónde: del menor de sus
+  // dos extremos al mayor (`up`) o al revés (`down`).
+  type Use = { up: Set<string>; down: Set<string> };
+  const edges = new Map<string, Use>();
   const adj = new Map<string, Set<string>>();
   const ends = new Set<string>();
   const edgeKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const useOf = (k: string) => {
+    let use = edges.get(k);
+    if (!use) edges.set(k, (use = { up: new Set(), down: new Set() }));
+    return use;
+  };
   const link = (a: string, b: string, code: string) => {
-    const k = edgeKey(a, b);
-    let codes = edges.get(k);
-    if (!codes) edges.set(k, (codes = new Set()));
-    codes.add(code);
+    useOf(edgeKey(a, b))[a < b ? 'up' : 'down'].add(code);
     for (const [x, y] of [[a, b], [b, a]]) {
       let s = adj.get(x);
       if (!s) adj.set(x, (s = new Set()));
@@ -587,24 +592,47 @@ export function corridorGraph(inputs: readonly FlowInput[], o: GraphOptions): Fl
       if (group.length < 2) continue;
       group.sort((x, y) => chainLength(x) - chainLength(y));
       const keep = group[0];
-      const codesOf = (c: string[]) => new Set(c.slice(1).flatMap((k, i) => [...(edges.get(edgeKey(c[i], k)) ?? [])]));
-      const merged = codesOf(keep);
+      // Quiénes van por un camino desde `from` hacia su otra punta, y al revés.
+      const codesOf = (c: string[], from: string) => {
+        const path = c[0] === from ? c : [...c].reverse();
+        const along = new Set<string>();
+        const back = new Set<string>();
+        path.slice(1).forEach((k, i) => {
+          const use = edges.get(edgeKey(path[i], k));
+          if (!use) return;
+          const [same, other] = path[i] < k ? [use.up, use.down] : [use.down, use.up];
+          for (const code of same) along.add(code);
+          for (const code of other) back.add(code);
+        });
+        return { along, back };
+      };
+      const merged = codesOf(keep, keep[0]);
       for (const c of group.slice(1)) {
         if (chainLength(c) > chainLength(keep) * 1.6 + o.cell * 4) continue;
-        for (const code of codesOf(c)) merged.add(code);
+        const more = codesOf(c, keep[0]);
+        for (const code of more.along) merged.along.add(code);
+        for (const code of more.back) merged.back.add(code);
         for (let i = 1; i < c.length; i++) removeEdge(c[i - 1], c[i]);
         changed = true;
       }
-      for (let i = 1; i < keep.length; i++) for (const code of merged) edges.get(edgeKey(keep[i - 1], keep[i]))?.add(code);
+      for (let i = 1; i < keep.length; i++) {
+        const use = edges.get(edgeKey(keep[i - 1], keep[i]));
+        if (!use) continue;
+        const [same, other] = keep[i - 1] < keep[i] ? [use.up, use.down] : [use.down, use.up];
+        for (const code of merged.along) same.add(code);
+        for (const code of merged.back) other.add(code);
+      }
     }
     if (!changed) break;
   }
+  // Cuántos van por un paso: los del sentido que más tiene.
+  const countOf = (use: Use | undefined) => (use ? Math.max(use.up.size, use.down.size) : 0);
   const tierOf = (n: number) => (n < o.minRoutes ? -1 : o.tiers.findIndex((t) => n >= t.min));
   const strokes: FlowStroke[] = [];
   for (const chain of chainsOf()) {
     const pts = smoothAlong(chain.map(pos), 2);
     // Ancho por paso; un pedazo más corto que minRun toma el del vecino más largo.
-    const tiers = chain.slice(1).map((k, i) => tierOf(edges.get(edgeKey(chain[i], k))?.size ?? 0));
+    const tiers = chain.slice(1).map((k, i) => tierOf(countOf(edges.get(edgeKey(chain[i], k)))));
     const runs: Array<{ tier: number; from: number; to: number }> = [];
     tiers.forEach((t, i) => (runs.length && runs[runs.length - 1].tier === t ? (runs[runs.length - 1].to = i + 1) : runs.push({ tier: t, from: i, to: i + 1 })));
     const runLength = (r: { from: number; to: number }) => chainLength(chain.slice(r.from, r.to + 1));

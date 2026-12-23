@@ -13,7 +13,7 @@
 
 import { biobioBridge, type BiobioBridgeId } from '../data/biobio-bridges.ts';
 import { BIOTREN_IDENTITY, INTERURBAN_IDENTITY } from '../data/route-identity.ts';
-import { DIAGRAM_NODES, INTERCHANGES } from '../data/network-diagram-layout.ts';
+import { DIAGRAM_NODES } from '../data/network-diagram-layout.ts';
 import {
   CENTRO_INSET,
   CENTRO_INSET_HEAD,
@@ -614,17 +614,17 @@ const STATION_SIDE: Record<string, LabelSide> = {
 
 const sameName = (a: string, b: string) => a.replace(/\n/g, ' ').toLowerCase() === b.toLowerCase();
 
-/** Estaciones con el mismo nombre que su lugar clave: el rótulo va una sola vez, el del lugar. */
-const MERGED_STATIONS = new Set(
-  INTERCHANGES.filter(({ node: id, station: name }) => sameName(DIAGRAM_NODES.find((n) => n.id === id)?.name ?? '', name)).map((i) => i.station),
-);
+/** Estaciones con el mismo nombre que un lugar clave: el rótulo va una sola vez, el del lugar. */
+const MERGED_STATIONS = {
+  has: (station: string) => DIAGRAM_NODES.some((n) => !n.junction && sameName(n.name, station)),
+};
 
 function stationLabels(data: NetworkMapData): string {
   const out: string[] = [];
-  const seen = new Set<string>(MERGED_STATIONS);
+  const seen = new Set<string>();
   for (const line of ['L1', 'L2'] as const) {
     for (const s of data.biotren[line]) {
-      if (seen.has(s.name)) continue;
+      if (seen.has(s.name) || MERGED_STATIONS.has(s.name)) continue;
       seen.add(s.name);
       const p = stationPoint(data, s.name, s.at);
       out.push(placeLabel(p, STATION_SIDE[s.name] ?? 'w', STATION_LABEL_TEXT[s.name] ?? s.name, 10, { size: MAP_MIN_TEXT, halo: P.paper }, [s.name]));
@@ -1086,16 +1086,19 @@ function legendSvg(data: NetworkMapData): string {
   }
   ring('estación', left + SAMPLE / 2, y - 6, 5, lineColor(BIOTREN_IDENTITY.L1), 2.5);
   card.text(left + TEXT_AT, y, 'Estación', body);
+  // En el mismo renglón: el disco de los lugares clave, que usan micros, Biotrén e interurbanos.
+  ring('lugar clave', right + SAMPLE / 2, y - 6, 6.5, P.ink, 2.5);
+  card.text(right + TEXT_AT, y, 'Lugar clave', body);
   y += section;
   const columnsTop = y;
 
   // Columna izquierda: micros urbanas.
   heading(left, y, 'Micros urbanas');
   y += row - 2;
-  const note = wrapText('Recorridos que usan la calle', MAP_MIN_TEXT, colW);
+  const note = wrapText('Recorridos por sentido', MAP_MIN_TEXT, colW);
   card.text(left, y, note, { size: MAP_MIN_TEXT, fill: P.muted });
   y += row + 2 + lh * (lines(note) - 1);
-  for (const t of PIPE_TIERS.filter((tier) => tier.min >= 4)) {
+  for (const t of PIPE_TIERS) {
     const width = t.width * PIPE_SCALE;
     const r = width / 2 + PIPE_CASING;
     const len = SAMPLE - 2 * r;
@@ -1103,9 +1106,7 @@ function legendSvg(data: NetworkMapData): string {
     card.text(left + TEXT_AT, y, t.label, body);
     y += row;
   }
-  ring('lugar clave', left + SAMPLE / 2, y - 6, 6.5, P.ink, 2.5);
-  card.text(left + TEXT_AT, y, 'Lugar clave', body);
-  const leftLast = y;
+  const leftLast = y - row;
 
   // Columna derecha: interurbanos, con las insignias de cada red y adónde va.
   y = columnsTop;
@@ -1172,7 +1173,7 @@ function footer(data: NetworkMapData): string {
       48,
       y,
       `Fuente: ${data.source.label} (copia del ${Number(day)}-${month}-${year}; ${data.urbanRoutes} recorridos urbanos). Costa, río, calles y estaciones del Biotrén de OpenStreetMap (© colaboradores de OpenStreetMap).\n` +
-        'Plano sobre la ciudad con el centro ampliado: la escala es la real en el centro de Concepción y se achica hacia afuera. Muestra las calles con 4 recorridos urbanos o más.\n' +
+        'Plano sobre la ciudad con el centro ampliado: la escala es la real en el centro de Concepción y se achica hacia afuera. Cada calle con micros urbanas, más ancha cuantas más la usan en un mismo sentido.\n' +
         'Detalle de cada línea, horarios y llegadas en conce.patagua.dev',
       { size: MAP_MIN_TEXT, fill: P.muted },
     )
@@ -1189,7 +1190,7 @@ function northArrow(): string {
 }
 
 export function networkMapAlt(data: NetworkMapData): string {
-  return `Plano de la red de transporte público del Gran Concepción sobre la ciudad: Biotrén (L1 y L2), las calles con 4 recorridos de micros urbanas o más, con su ancho según cuántos recorridos pasan, e interurbanos a Tomé, Lota y Santa Juana, con las calles principales y los ${MAP_BRIDGES.length} puentes del Biobío de fondo. ${data.urbanRoutes} recorridos urbanos.`;
+  return `Plano de la red de transporte público del Gran Concepción sobre la ciudad: Biotrén (L1 y L2), las calles por donde van micros urbanas, con su ancho según cuántos recorridos las hacen en un mismo sentido, e interurbanos a Tomé, Lota y Santa Juana, con las calles principales y los ${MAP_BRIDGES.length} puentes del Biobío de fondo. ${data.urbanRoutes} recorridos urbanos.`;
 }
 
 export function networkMapScene(sources: NetworkMapSources, theme: DiagramTheme = 'light'): Scene {
