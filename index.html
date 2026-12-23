@@ -24,8 +24,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+    <!-- La cabecera es de tinta en los dos temas: la barra del navegador también. -->
+    <meta name="theme-color" content="#09090b" />
     <!-- Recién publicada una versión, sus archivos pueden tardar hasta un minuto en
          llegar a todos los centros de datos. Si falta el primer script no corre nada
          de lo demás: se vuelve a intentar aquí, cada 5 s y hasta 12 veces, bajando
@@ -71,8 +71,6 @@
         } catch (e) {}
         var dark = t === 'dark' || (t !== 'light' && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
         if (dark) document.documentElement.classList.add('dark');
-        var metas = document.querySelectorAll('meta[name="theme-color"]');
-        for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', dark ? '#09090b' : '#ffffff');
       })();
     </script>
   </head>
