@@ -4594,26 +4594,37 @@ step('W2 wiki en el escritorio: contenido, migas, véase también, referencias, 
     if (!(await page.evaluate(() => '__sameDocument' in window))) fail('Opening a related article reloaded the page.');
     await visible(index.locator('a[aria-current="page"]', { hasText: 'Extensiones del Biotrén' }), 'related article marked in the wiki index');
 
+    // Las migas llevan a la página de la categoría, como «Categoría:» de un wiki: sus artículos de la A a la Z.
     await page.getByRole('navigation', { name: 'Migas de pan' }).getByRole('link', { name: 'Micros, tren y colectivos' }).click();
-    await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '#urbanos', 'Expected the category on the home page');
-    await visible(page.locator('#urbanos').getByRole('link', { name: 'Biotrén', exact: true }), 'category with its articles on the home page');
+    await waitForUrl(page, (u) => u.pathname === '/wiki/categoria:urbanos', 'Expected the category page');
+    await waitForTitle(page, (t) => t.startsWith('Categoría: Micros, tren y colectivos'), 'Expected the category page in the title');
+    if (!(await page.evaluate(() => '__sameDocument' in window))) fail('Opening a category page reloaded the page.');
+    await visible(page.locator('main a[href="/wiki/biotren"]'), 'category page with its articles');
+    await visible(page.getByRole('navigation', { name: 'Categorías del wiki' }).locator('[aria-current="page"]', { hasText: 'Micros, tren y colectivos' }), 'current category marked in the navbox');
 
-    // La portada como la de un wiki: el plano al lado del artículo destacado y «¿Sabías que…?».
+    // La portada como la de un wiki: «Actualidad» al lado del artículo destacado, «¿Sabías que…?», el plano de la red.
+    await page.getByRole('navigation', { name: 'Migas de pan' }).getByRole('link', { name: 'Wiki', exact: true }).click();
+    await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '', 'Expected the home page');
     const plan = page.locator('#plano-de-la-red').getByRole('link', { name: /^Plano esquemático de la red de transporte público/ });
     await visible(plan, 'network plan on the home page');
     if ((await plan.getAttribute('href')) !== '/wiki/plano-red-gran-concepcion') fail('The home plan does not lead to its article.');
-    const [planBox, featuredBox] = await Promise.all(
-      ['#plano-de-la-red', '#articulo-destacado'].map((id) => page.locator(id).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect)),
+    const [newsBox, featuredBox] = await Promise.all(
+      ['#actualidad', '#articulo-destacado'].map((id) => page.locator(id).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect)),
     );
-    if (!(planBox.left > featuredBox.right && planBox.top < featuredBox.bottom)) fail('The plan is not beside the featured article at 1440 px.');
+    if (!(newsBox.left > featuredBox.right && newsBox.top < featuredBox.bottom)) fail('«Actualidad» is not beside the featured article at 1440 px.');
     await visible(page.locator('#articulo-destacado').getByRole('link', { name: 'Leer el artículo' }), 'featured article');
     if ((await page.locator('#sabias-que li').count()) !== 5) fail('Expected five «¿Sabías que…?» on the home page.');
+    if ((await page.locator('#actualidad > div > ul > li').count()) !== 5) fail('Expected five news items in «Actualidad».');
+    // Los enlaces viejos a una categoría (/wiki#urbanos) siguen bajando a su lista en la portada.
+    await visible(page.locator('#urbanos').getByRole('link', { name: 'Biotrén', exact: true }), 'category with its articles on the home page');
+
+    // «Cambios recientes» del índice es su página: todos los artículos, por el día de su último cambio.
     await index.getByRole('link', { name: 'Cambios recientes' }).click();
-    await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '#cambios-recientes', 'Expected «Cambios recientes» on the home page');
-    await page.waitForFunction(() => {
-      const top = document.getElementById('cambios-recientes')?.getBoundingClientRect().top ?? -1;
-      return top >= 0 && top < 200;
-    }, undefined, { timeout: 5_000 }).catch(() => fail('«Cambios recientes» in the index did not scroll the home page to that box.'));
+    await waitForUrl(page, (u) => u.pathname === '/wiki/cambios-recientes', 'Expected the «Cambios recientes» page');
+    await visible(page.locator('main h1', { hasText: 'Cambios recientes' }), '«Cambios recientes» page');
+    await visible(index.locator('a[aria-current="page"]', { hasText: 'Cambios recientes' }), '«Cambios recientes» marked in the wiki index');
+    const listed = await page.locator('main section li a[href^="/wiki/"]').count();
+    if (listed < 30) fail(`Expected every article in «Cambios recientes», found ${listed}.`);
 
     // El del índice lateral (la portada tiene otro, más grande, después).
     const search = page.getByRole('searchbox', { name: UI.wikiSearch }).first();

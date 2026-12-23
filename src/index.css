@@ -1010,82 +1010,64 @@
   margin-top: 0.75rem;
 }
 
-/* Forma de wiki (src/wiki/article-page.tsx, wiki-home.tsx,
-   articles/_components.tsx): títulos en serif con filete, enlaces en su
-   color, cajas cuadradas con filete gris sobre un gris muy claro (ficha,
-   avisos, caja de navegación, categorías). Los colores y la letra van en
-   variables para que el sistema gráfico los cambie en un solo lugar. */
+/* Forma del wiki (src/wiki/article-page.tsx, wiki-home.tsx, wiki-pages.tsx,
+   articles/_components.tsx), con el estilo del sitio: títulos en la letra
+   angosta de las insignias y el logotipo, enlaces en el color del texto con
+   subrayado y tarjetas como las del visor (ficha, avisos, cajas de la
+   portada). Las variables apuntan a los colores del sitio, así el wiki sigue
+   solo cualquier cambio de paleta; la letra de los títulos, a la de los
+   títulos del sitio. */
 :root {
-  --font-wiki-heading: 'Libertinus Serif', 'Linux Libertine', Georgia, 'Times New Roman', serif;
-  /* Azul de enlace (no el turquesa de la marca ni el verde de «en vivo»). */
-  --wiki-link: 224 76% 48%;
-  --wiki-border: 214 18% 74%;
-  --wiki-surface: 210 40% 98%;
-  --wiki-band: 214 32% 92%;
-}
-.dark {
-  --wiki-link: 213 94% 78%;
-  --wiki-border: 213 14% 30%;
-  --wiki-surface: 210 30% 9%;
-  --wiki-band: 212 26% 15%;
+  --font-wiki-heading: theme('fontFamily.condensed');
+  --wiki-link: var(--foreground);
+  --wiki-border: var(--border);
+  --wiki-surface: var(--card);
+  --wiki-band: var(--muted);
 }
 
 .wiki-title,
-.wiki-h2 {
+.wiki-h2,
+.wiki-heading {
   font-family: var(--font-wiki-heading);
-  font-weight: 400;
+  font-weight: 700;
   letter-spacing: 0;
 }
 .wiki-title {
   font-size: 30px;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 .wiki-h2 {
-  font-size: 23px;
-  line-height: 1.3;
-  border-bottom: 1px solid hsl(var(--wiki-border));
-  padding-bottom: 0.2rem;
+  font-size: 22px;
+  line-height: 1.25;
 }
 @media (min-width: 768px) {
   .wiki-title {
     font-size: 36px;
   }
   .wiki-h2 {
-    font-size: 25px;
+    font-size: 24px;
   }
 }
 
-/* Enlaces del artículo en el color de los wikis, sin subrayar hasta pasar
-   encima. Pesa más que el «underline» que traen los artículos en su clase. */
+/* Enlaces del wiki en el color del texto y subrayados, como en el resto del
+   sitio: el subrayado es lo que los distingue (WCAG 1.4.1, la regla
+   link-in-text-block de axe que mide smoke:visual). Pesa más que el
+   «underline» que traen los artículos en su clase. */
 :where(.wiki-body, .wiki-link-zone) a:not(.wiki-plain),
 .wiki-link {
   color: hsl(var(--wiki-link));
-  text-decoration-line: none;
-}
-/* En un párrafo, una lista o una tabla el enlace lleva además un subrayado
-   suave: el color solo no basta para distinguirlo del texto (WCAG 1.4.1, la
-   regla link-in-text-block de axe que mide smoke:visual). La llamada [3] no,
-   que ya va arriba y entre corchetes. */
-:where(.wiki-body, .wiki-link-zone) :where(p, li, dd, td) a:not(.wiki-plain, .wiki-cite a),
-:where(p) .wiki-link {
   text-decoration-line: underline;
-  text-decoration-color: hsl(var(--wiki-link) / 0.4);
+  text-decoration-color: hsl(var(--wiki-link) / 0.35);
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
-/* En la caja de navegación los enlaces van en fila, separados por puntos y
-   sin otro texto: como en un wiki, sin subrayado hasta pasar encima. */
-.wiki-navbox p .wiki-link:not(:hover) {
-  text-decoration-line: none;
-}
 :where(.wiki-body, .wiki-link-zone) a:not(.wiki-plain):hover,
 .wiki-link:hover {
-  text-decoration-line: underline;
   text-decoration-color: currentColor;
-  text-underline-offset: 2px;
 }
 
-/* Llamada a una referencia: [3], arriba y chica, sin cambiar la interlínea. */
+/* Llamada a una referencia: [3], arriba, chica y en gris, sin subrayado ni
+   cambiar la interlínea (el gris contra el texto pasa el 3:1 de axe). */
 .wiki-cite {
   font-size: 0.72em;
   line-height: 0;
@@ -1093,13 +1075,22 @@
   white-space: nowrap;
   margin-left: 1px;
 }
+:where(.wiki-body, .wiki-link-zone) .wiki-cite a,
+.wiki-cite a {
+  color: hsl(var(--muted-foreground));
+  text-decoration-line: none;
+}
+.wiki-cite a:hover {
+  color: hsl(var(--foreground));
+}
 .wiki-ref[data-highlight] {
-  background: hsl(var(--wiki-band));
+  background: hsl(var(--muted));
   transition: background-color 0.6s;
 }
 
 .wiki-box {
   border: 1px solid hsl(var(--wiki-border));
+  border-radius: var(--radius);
   background: hsl(var(--wiki-surface));
 }
 
@@ -1122,7 +1113,7 @@
    secciones de un wiki móvil, sin el aire que separa los bloques abiertos. */
 @media (max-width: 767px) {
   :is(.wiki-body > div, .wiki-footer) > [data-fold] + [data-fold] {
-    margin-top: 0.25rem;
+    margin-top: 0;
   }
 }
 
