@@ -142,6 +142,20 @@ describe('searchStopsByCode', () => {
   });
 });
 
+describe('findStops', () => {
+  const MIXED = [
+    { id: 'gtfs-stop-50048', name: 'Maipú esq. Serrano' },
+    { id: 'gtfs-stop-38520', name: 'Paradero 50048 Norte' },
+    { id: 'gtfs-stop-39631', name: 'Freire esq. Serrano' },
+  ];
+  const ids = (query: string) => findStops(MIXED, query).items.map((s) => s.id);
+
+  it('pone primero el código de la ficha y después los nombres, sin repetir', () => {
+    expect(ids('50048')).toEqual(['gtfs-stop-50048', 'gtfs-stop-38520']);
+    expect(ids('serrano')).toEqual(['gtfs-stop-50048', 'gtfs-stop-39631']);
+  });
+});
+
 describe('stopLineRefs', () => {
   const direction = (directionId: 0 | 1, variant: string, destination: string, stopIds: string[]) =>
     ({ directionId, variant, destination, headsign: destination, stops: stopIds.map((id) => ({ id })) }) as unknown as NonNullable<

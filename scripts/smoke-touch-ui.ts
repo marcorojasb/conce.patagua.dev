@@ -104,6 +104,50 @@ async function openRouteFromSearch(run: Run, query: string): Promise<boolean> {
   return sheet(run).isVisible();
 }
 
+// ── Filas con el alto de otro ancho ─────────────────────────────────────────
+// Una lista que cambia de ancho (la barra al abrirse, el teléfono al girar) se
+// vuelve a medir. Safari dejaba las filas de la barra del alto que tuvieron
+// angostas: 21.255 px de lista en vez de 2.991, con una sola fila a la vista
+// (22-12-2026).
+
+/** Las filas que no miden lo mismo que recién hechas: «22X/E San Pedro… 450 → 53 px». */
+async function staleRows(run: Run, area: Locator, screen: string): Promise<void> {
+  const r = await area.first().evaluate((root: HTMLElement) => {
+    const rows = [...root.querySelectorAll<HTMLElement>('li')];
+    const heights = () => rows.map((row) => row.getBoundingClientRect().height);
+    const now = heights();
+    const { display } = root.style;
+    root.style.display = 'none';
+    void root.offsetHeight;
+    root.style.display = display;
+    const fresh = heights();
+    return {
+      rows: rows.length,
+      stale: rows.flatMap((row, i) => (Math.abs(now[i] - fresh[i]) > 1 ? [`«${(row.textContent ?? '').trim().slice(0, 24)}» ${Math.round(now[i])} → ${Math.round(fresh[i])} px`] : [])),
+    };
+  });
+  run.steps.push(`${screen}: ${r.rows} filas`);
+  if (r.rows === 0) run.fail(`${screen}: no hay filas que medir`);
+  if (r.stale.length > 0) run.fail(`${screen}: ${r.stale.length} de ${r.rows} filas con el alto de otro ancho (${r.stale.slice(0, 3).join(', ')})`);
+}
+
+/**
+ * Lo que se difumina arriba y abajo de un área que se desplaza, cuando llega a
+ * `expected` o tras 5 s. Son varios cuadros (el desplazamiento, la marca y la
+ * transición), y el WebKit sin pantalla de una máquina cargada da uno cada
+ * ~0,4 s: hasta 1,5 s medidos con cinco páginas a la vez (22-12-2026).
+ */
+const edgeFades = (area: Locator, expected: string) =>
+  area.first().evaluate(async (el, want) => {
+    const read = () => {
+      const s = getComputedStyle(el);
+      return `${s.getPropertyValue('--scroll-fade-top').trim()} ${s.getPropertyValue('--scroll-fade-bottom').trim()}`;
+    };
+    const until = performance.now() + 5000;
+    while (read() !== want && performance.now() < until) await new Promise((done) => setTimeout(done, 50));
+    return read();
+  }, expected);
+
 // ── Zoom que Safari del iPhone hace solo ────────────────────────────────────
 // Safari (y todo navegador del iPhone, que usa WebKit) amplía la página al
 // enfocar un campo con letra menor a 16 px y la deja ampliada al salir; un
@@ -314,6 +358,43 @@ const SCENARIOS: Scenario[] = [
       await page.goto(`${run.base}/wiki/editor-de-avisos`);
       const form = page.locator('form').filter({ has: page.locator('textarea') });
       if (await stays(run, form, 'el editor de avisos')) await checkScreen(run, 'editor de avisos');
+    },
+  },
+  {
+    name: 'barra de recorridos: cada fila mide lo suyo y el borde se difumina donde sigue la lista',
+    url: '/?route=30QE',
+    run: async (run) => {
+      const { page } = run.c;
+      const search = page.getByRole('textbox', { name: /Buscar recorrido por/ });
+      if (!(await search.isVisible().catch(() => false))) await tapOn(run, page.getByRole('button', { name: UI.sidebarToggle }));
+      if (!(await stays(run, search, 'la barra'))) return;
+      const area = page.locator(`aside[aria-label="${UI.sidebar}"] .scroll-fade-y`);
+      await staleRows(run, area, 'barra recién abierta');
+      const viewport = area.locator('[data-radix-scroll-area-viewport]');
+      for (const [where, share, expected] of [
+        ['arriba', 0, '0px 20px'],
+        ['al medio', 0.5, '20px 20px'],
+        ['al final', 1, '20px 0px'],
+      ] as const) {
+        await viewport.evaluate((el, at) => el.scrollTo({ top: (el.scrollHeight - el.clientHeight) * at }), share);
+        const fades = await edgeFades(area, expected);
+        if (fades !== expected) run.fail(`barra ${where}: los bordes se difuminan ${fades}, no ${expected}`);
+      }
+      if (run.c.device.input === 'mouse') return;
+      // Girar el teléfono y volver: la barra y las fichas pasan por otro ancho.
+      const size = page.viewportSize()!;
+      const turn = async () => {
+        await page.setViewportSize({ width: size.height, height: size.width });
+        await wait(400);
+        await page.setViewportSize(size);
+        await wait(400);
+      };
+      await turn();
+      if (await search.isVisible().catch(() => false)) await staleRows(run, area, 'barra tras girar');
+      await gotoApp(page, run.base, '/?stop=gtfs-stop-37477');
+      if (!(await stays(run, sheet(run), 'la ficha del paradero', AFTER_NAVIGATION_MS))) return;
+      await turn();
+      await staleRows(run, sheet(run), 'ficha del paradero tras girar');
     },
   },
   {

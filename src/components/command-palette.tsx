@@ -158,7 +158,7 @@ const PLACES: Place[] = [
   ...TERMINALS.map((t) => ({ kind: 'terminal' as const, id: t.id, name: t.name, label: 'Terminal', Icon: TerminalPictogram })),
 ];
 
-type CommandPaletteProps = Pick<HeaderProps, 'onSelectRoute' | 'onSelectStop' | 'onSelectPlace'> & {
+type CommandPaletteProps = Pick<HeaderProps, 'onSelectRoute' | 'onSelectStop' | 'onSelectPlace' | 'commandSeed'> & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** El botón de la cabecera: adónde vuelve el foco si no había otro al abrir. */
@@ -171,9 +171,16 @@ export default function CommandPalette({
   onSelectRoute,
   onSelectStop,
   onSelectPlace,
+  commandSeed,
   searchButtonRef,
 }: CommandPaletteProps) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(commandSeed?.query ?? '');
+  // «+N paraderos» de la barra lo abre con lo escrito allá.
+  const [seenSeed, setSeenSeed] = useState(commandSeed);
+  if (commandSeed !== seenSeed) {
+    setSeenSeed(commandSeed);
+    if (commandSeed) setQuery(commandSeed.query);
+  }
   const setCommandOpen = onOpenChange;
   // Al cerrar sin elegir (Escape, fondo, «Cerrar buscador») el foco vuelve a
   // donde estaba al abrir, o al botón de la cabecera. Al elegir, la ficha que

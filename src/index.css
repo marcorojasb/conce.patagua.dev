@@ -256,46 +256,33 @@
     background: hsl(var(--muted-foreground) / 0.4);
   }
 
-  /* Difuminado de bordes en zonas con scroll (equivalente al `scroll-fade`
-     de shadcn). Va sobre la raíz de un ScrollArea de Radix y usa una
-     animación ligada al scroll de su viewport: arriba solo se difumina cuando
-     ya se bajó, abajo solo cuando queda contenido, y si no hay scroll no se
-     difumina nada. La versión anterior era una máscara fija que tapaba los
-     primeros 16 px aunque no hubiera nada que desplazar. Navegadores sin
-     scroll-driven animations usan el respaldo de abajo. */
-  @supports (animation-timeline: scroll()) {
-    .scroll-fade-y {
-      timeline-scope: --scroll-fade-y;
-      -webkit-mask-image: linear-gradient(
-        to bottom,
-        transparent,
-        #000 var(--scroll-fade-top),
-        #000 calc(100% - var(--scroll-fade-bottom)),
-        transparent
-      );
-      mask-image: linear-gradient(
-        to bottom,
-        transparent,
-        #000 var(--scroll-fade-top),
-        #000 calc(100% - var(--scroll-fade-bottom)),
-        transparent
-      );
-      animation: scroll-fade-y linear both;
-      animation-timeline: --scroll-fade-y;
-    }
-    .scroll-fade-y > [data-radix-scroll-area-viewport] {
-      scroll-timeline: --scroll-fade-y y;
-    }
+  /* Difuminado de los bordes de un área que se desplaza: arriba solo si ya se
+     bajó y abajo solo mientras queda contenido. Los dos los marca ScrollArea en
+     su raíz (data-at-start, data-at-end), igual en todos los navegadores: con
+     animation-timeline, Safari 26 dejaba fijo el de arriba y sin mostrar nunca
+     el de abajo. */
+  .scroll-fade-y {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--scroll-fade-top),
+      #000 calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--scroll-fade-top),
+      #000 calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+    transition: --scroll-fade-top 150ms ease-out, --scroll-fade-bottom 150ms ease-out;
   }
-  /* Respaldo (Safari, Firefox): ScrollArea marca su raíz con data-at-end al
-     desplazarse y al cambiar de alto, y abajo se difumina solo mientras queda
-     contenido. Arriba, en las fichas, lo marca el borde de la zona fija
-     ([data-scroll-edge][data-scrolled], FloatingInfoPanel). */
-  @supports not (animation-timeline: scroll()) {
-    .scroll-fade-y[data-at-end='false'] {
-      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
-      mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
-    }
+  .scroll-fade-y[data-at-start='false'] {
+    --scroll-fade-top: 20px;
+  }
+  .scroll-fade-y[data-at-end='false'] {
+    --scroll-fade-bottom: 20px;
   }
 
   /* Fila que se desplaza de lado (ScrollRow): sin barra, que ocuparía el alto de
@@ -1038,21 +1025,6 @@
   syntax: '<length>';
   inherits: false;
   initial-value: 0px;
-}
-@keyframes scroll-fade-y {
-  0% {
-    --scroll-fade-top: 0px;
-    --scroll-fade-bottom: 20px;
-  }
-  8%,
-  92% {
-    --scroll-fade-top: 20px;
-    --scroll-fade-bottom: 20px;
-  }
-  100% {
-    --scroll-fade-top: 20px;
-    --scroll-fade-bottom: 0px;
-  }
 }
 
 /* SegmentedControl chico con pictogramas (filtro de la barra lateral): al lado

@@ -136,7 +136,8 @@ export interface Segment {
 
 /**
  * Línea paralela a una serie de segmentos, cada uno corrido `offset` puntos a
- * su izquierda: las esquinas se juntan en la intersección; si dos segmentos
+ * su izquierda: las esquinas se juntan en la intersección (en bisel si la
+ * vuelta es tan cerrada que la esquina saldría en punta); si dos segmentos
  * seguidos van en la misma dirección con distinto corrimiento, la línea da un
  * salto que tapa el disco del lugar.
  */
@@ -161,7 +162,11 @@ export function offsetPolyline(segments: Segment[]): Array<[number, number]> {
       continue;
     }
     const t = ((q.a[0] - p.a[0]) * q.d[1] - (q.a[1] - p.a[1]) * q.d[0]) / cross;
-    out.push([p.a[0] + p.d[0] * t, p.a[1] + p.d[1] * t]);
+    const corner: [number, number] = [p.a[0] + p.d[0] * t, p.a[1] + p.d[1] * t];
+    // En una vuelta cerrada la esquina se iría lejos (una punta): se corta en bisel.
+    const reach = Math.max(Math.abs(segments[i - 1].offset), Math.abs(segments[i].offset));
+    if (Math.hypot(corner[0] - p.b[0], corner[1] - p.b[1]) > 2 * reach + 0.5) out.push(p.b, q.a);
+    else out.push(corner);
   }
   out.push(shifted[shifted.length - 1].b);
   return out;
@@ -223,6 +228,25 @@ export function textWidth(text: string, size: number, weight = 400): number {
     else em += 0.56;
   }
   return em * size * (weight >= 600 ? 1.05 : 1);
+}
+
+/**
+ * Parte un texto en renglones de hasta `maxWidth` puntos, entre palabras; una
+ * «y» o una «a» suelta al final de un renglón pasa al siguiente si cabe ahí.
+ */
+export function wrapText(content: string, size: number, maxWidth: number, weight = 400): string {
+  const lines: string[][] = [];
+  for (const word of content.split(' ')) {
+    const line = lines[lines.length - 1];
+    if (line && textWidth([...line, word].join(' '), size, weight) <= maxWidth) line.push(word);
+    else lines.push([word]);
+  }
+  for (let i = 0; i < lines.length - 1; i++) {
+    const last = lines[i][lines[i].length - 1];
+    const fits = textWidth([last, ...lines[i + 1]].join(' '), size, weight) <= maxWidth;
+    if (lines[i].length > 1 && (last === 'y' || last === 'a') && fits) lines[i + 1].unshift(lines[i].pop()!);
+  }
+  return lines.map((l) => l.join(' ')).join('\n');
 }
 
 export interface TextOptions {

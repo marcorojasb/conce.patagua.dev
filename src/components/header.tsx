@@ -29,6 +29,8 @@ interface AppHeaderProps {
   onToggleTheme: () => void;
   /** Ranura derecha, antes del tema (el buscador del visor). */
   children?: ReactNode;
+  /** Detrás de un diálogo (la barra lateral en el teléfono). */
+  inert?: boolean;
 }
 
 /** «conce» en negrita y el resto del dominio en gris, en Archivo como el logotipo (el nombre accesible no cambia). */
@@ -56,10 +58,11 @@ export function AppHeader({
   theme,
   onToggleTheme,
   children,
+  inert,
 }: AppHeaderProps) {
   return (
     // Bajo 360 px, menos aire entre las piezas para que «conce.patagua.dev» quepa entero.
-    <header className="relative z-30 flex h-12 shrink-0 items-center gap-1.5 border-b bg-background/95 px-2 max-[359px]:gap-1 max-[359px]:px-1.5 md:h-14 md:gap-3 md:px-4">
+    <header inert={inert} className="relative z-30 flex h-12 shrink-0 items-center gap-1.5 border-b bg-background/95 px-2 max-[359px]:gap-1 max-[359px]:px-1.5 md:h-14 md:gap-3 md:px-4">
       {leading}
 
       <div className="flex min-w-0 items-center gap-2 max-[359px]:gap-1.5">
@@ -102,6 +105,8 @@ export function Header({
   onSelectPlace,
   commandOpen,
   onCommandOpenChange,
+  commandSeed,
+  inert,
 }: HeaderProps) {
   const setCommandOpen = onCommandOpenChange;
   // Montado desde la primera apertura: conserva lo escrito entre aperturas.
@@ -130,6 +135,7 @@ export function Header({
             onClick={onToggleSidebar}
             aria-label="Mostrar u ocultar barra lateral"
             className="shrink-0"
+            data-sidebar-toggle
           >
             <PanelLeft className="size-[18px]" />
           </Button>
@@ -142,6 +148,7 @@ export function Header({
       // cabecera repetía el enlace y a 360 px cortaba la marca en «conce.patagu…».
       theme={theme}
       onToggleTheme={onToggleTheme}
+      inert={inert}
     >
       <button
         ref={searchButtonRef}
@@ -171,6 +178,7 @@ export function Header({
             onSelectRoute={onSelectRoute}
             onSelectStop={onSelectStop}
             onSelectPlace={onSelectPlace}
+            commandSeed={commandSeed}
             searchButtonRef={searchButtonRef}
           />
         </Suspense>

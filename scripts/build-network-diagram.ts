@@ -21,6 +21,8 @@ import { BIOTREN_L1_STOPS, BIOTREN_L2_STOPS } from '../src/data/biotren.generate
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { GTFS_CONCEPCION_SOURCE } from '../src/data/gtfs-stops.generated.ts';
 import { DIAGRAM_NODES, DIAGRAM_SIZE, EXTRA_EDGES, MIN_CORRIDOR_ROUTES } from '../src/data/network-diagram-layout.ts';
+import { BIOBIO_BRIDGES } from '../src/data/biobio-bridges.ts';
+import { bridgeRouteCodes } from '../src/lib/bridge-crossings.ts';
 import { networkDiagramParts } from '../src/lib/network-diagram-edges.ts';
 
 // route-identity.ts (colores del Biotrén y los interurbanos) importa con el
@@ -42,8 +44,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUT_DATA = resolve(__dirname, '../src/data/network-diagram.generated.ts');
 const publicPath = (path: string) => resolve(__dirname, '../public', path.slice(1));
 
+const routes = GTFS_BUS_ROUTES.map((r) => ({ code: r.ref, network: r.network, directions: r.directions ?? [] }));
 const parts = networkDiagramParts(
-  GTFS_BUS_ROUTES.map((r) => ({ code: r.ref, network: r.network, directions: r.directions ?? [] })),
+  routes,
   DIAGRAM_NODES,
   { minRoutes: MIN_CORRIDOR_ROUTES, extraEdges: EXTRA_EDGES },
 );
@@ -57,6 +60,7 @@ const data = {
   corridors: parts.corridors,
   interurban: parts.interurban,
   biotren: { L1: [...BIOTREN_L1_STOPS].reverse().map((s) => s.name), L2: [...BIOTREN_L2_STOPS].reverse().map((s) => s.name) },
+  bridges: BIOBIO_BRIDGES.map((b) => ({ id: b.id, codes: b.axis ? bridgeRouteCodes(routes, b.axis) : [] })),
 };
 
 writeFileSync(
