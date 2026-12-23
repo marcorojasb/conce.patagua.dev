@@ -9,6 +9,7 @@ import { Suspense, useEffect } from 'react';
 import { MONTH_ABBREVIATIONS } from '@/lib/chile-time';
 import { MANUAL_PARTS } from './articles';
 import { PrintEdition } from './print-edition';
+import './wiki-fonts.css';
 
 const SITE = 'conce.patagua.dev';
 const TITLE = 'Manual de normas gráficas';

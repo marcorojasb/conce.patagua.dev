@@ -1,10 +1,10 @@
 // Sobre este wiki: propósito, límites, cómo se edita y manual de estilo.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   FactStrip,
   KeyValueList,
+  Lead,
   Section,
 } from './_components';
 
@@ -12,28 +12,24 @@ import {
 export default function SobreEsteWiki() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
-      <FactStrip
-        items={[
-          { label: 'Naturaleza', value: 'Comunitaria, no oficial' },
-          { label: 'Licencia', value: 'CC BY 4.0 (textos) · MIT (código)' },
-          { label: 'Editar', value: 'Pull request en GitHub' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            El visor técnico de <code className="font-mono">conce.patagua.dev</code>{' '}
-            solo muestra datos con origen abierto y citable.
-          </>,
-          <>
-            Este wiki compila lo que no vive en ningún feed: itinerarios,
-            tarifas, decisiones municipales y planes en consulta.
-          </>,
-          <>No es oficial ni reemplaza el horario impreso o la fuente directa.</>,
-          <>Cada afirmación lleva fuente. Lo que no la tiene se marca como pendiente.</>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            items={[
+              { label: 'Naturaleza', value: 'Comunitaria, no oficial' },
+              { label: 'Licencia', value: 'CC BY 4.0 (textos) · MIT (código)' },
+              { label: 'Editar', value: 'Pull request en GitHub' },
+            ]}
+          />
+        }
+      >
+        <p>
+          El visor técnico de <code className="font-mono">conce.patagua.dev</code> solo muestra datos con origen
+          abierto y citable. Este <strong>wiki</strong> compila lo que no vive en ningún feed: itinerarios, tarifas,
+          decisiones municipales y planes en consulta. No es oficial ni reemplaza el horario impreso o la fuente
+          directa. Cada afirmación lleva fuente, y lo que no la tiene se marca como pendiente.
+        </p>
+      </Lead>
 
       <Section title="Propósito">
         <p>
@@ -73,7 +69,7 @@ export default function SobreEsteWiki() {
         <p>
           Cada artículo es un componente React en{' '}
           <code className="font-mono">src/wiki/articles/</code>. Para editarlo,
-          usa el enlace «Editar en GitHub» de arriba y abre un pull request.
+          usa la pestaña «Editar» de arriba y abre un pull request.
           La revisión es liviana: dos pares de ojos y un commit con autor claro.
         </p>
         <p>
@@ -91,21 +87,27 @@ export default function SobreEsteWiki() {
             <code className="font-mono">IssueNotice</code>.
           </li>
           <li>
-            <code className="font-mono">FactStrip</code>: hechos vigentes, con
-            fecha del último cotejo.
-          </li>
-          <li>
-            <code className="font-mono">ArticleSummary</code>: 4 a 6 frases de
-            lo que hay que saber hoy.
+            <code className="font-mono">Lead</code>: la entrada, de uno a tres
+            párrafos en prosa con el tema en negrita en la primera oración, y a su
+            lado la ficha (<code className="font-mono">FactStrip</code>) con los
+            hechos vigentes, la fecha del último cotejo y, si lo hay, su plano.
           </li>
           <li>
             <code className="font-mono">NewsPulse</code>: 0 a 3 novedades
             recientes, cada una con fuente.
           </li>
-          <li>Secciones operativas, con <code className="font-mono">Section</code>.</li>
+          <li>
+            Secciones operativas, con <code className="font-mono">Section</code>;
+            en el teléfono se pliegan, como en la versión móvil de un wiki.
+          </li>
           <li>
             <code className="font-mono">CollapsibleSection</code> para historia,
             pendientes y bibliografía.
+          </li>
+          <li>
+            Al pie, solos: «Véase también» con los artículos de la misma categoría,
+            «Referencias» con las fuentes numeradas en el orden en que se citan,
+            «Enlaces externos» y la caja de la categoría.
           </li>
         </ol>
       </Section>
@@ -147,7 +149,9 @@ export default function SobreEsteWiki() {
                 <code className="font-mono">SourceLink</code>. Si una URL deja de
                 responder, márcala con un comentario{' '}
                 <code className="font-mono">{`{/* ROTO: fecha */}`}</code> y mantén el enlace
-                mientras no haya un snapshot equivalente.
+                mientras no haya un snapshot equivalente. Las fuentes de un párrafo van
+                en <code className="font-mono">Sources</code> al final del párrafo: el
+                artículo las muestra como notas numeradas que llevan a «Referencias».
               </>,
             ],
             [
@@ -169,15 +173,15 @@ export default function SobreEsteWiki() {
             [
               'Enlaces',
               <>
-                Entre fichas: <code className="font-mono">{`<a href="/wiki/slug">`}</code>{' '}
-                con clase <code className="font-mono">underline underline-offset-2</code>.
+                Entre fichas: <code className="font-mono">{`<a href="/wiki/slug">`}</code>,
+                sin clase: el wiki les da su color.
                 Al mapa: <code className="font-mono">MapLink</code> de{' '}
                 <code className="font-mono">@/wiki/map-link</code>.
               </>,
             ],
             [
               'Largo',
-              'Lo visible debe leerse en ~60 s: FactStrip, resumen y 2 a 4 secciones. La historia, los pendientes y la bibliografía van en CollapsibleSection. Si el cuerpo visible supera ~900 líneas, parte la ficha en dos.',
+              'Lo visible debe leerse en ~60 s: la entrada con su ficha y 2 a 4 secciones. La historia, los pendientes y la bibliografía van en CollapsibleSection. Si el cuerpo visible supera ~900 líneas, parte la ficha en dos.',
             ],
             [
               'Radar X',

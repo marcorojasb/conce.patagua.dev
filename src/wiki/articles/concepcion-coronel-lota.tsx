@@ -15,11 +15,11 @@
 
 import { FigureRow } from '@/components/ui/figure-row';
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   KeyValueList,
+  Lead,
   NewsPulse,
   OperatorTable,
   PendingBanner,
@@ -47,47 +47,35 @@ export default function ConcepcionCoronelLota() {
         operadores y horario de los troncales.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-12-14"
-        items={[
-          { label: 'Régimen', value: 'Res. Ex. 457 MTT (sin PE formal)' },
-          { label: 'Licitación PE', value: '80 buses · 5 ofertas admisibles' },
-          { label: 'Evaluación técnica', value: '18-dic-2026' },
-          { label: 'En el visor', value: <><MapLink route="302">302</MapLink>{' · 304 · '}<MapLink route="L2">L2</MapLink></> },
-          { label: 'Distancia', value: '~38 km a Lota' },
-          { label: 'Tarifa adulto', value: 'sin publicar' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            El corredor une Concepción con San Pedro de la Paz, Coronel
-            (116.262 hab.) y Lota (43.535 hab.) por la <strong>Ruta 160</strong>,
-            con varias empresas privadas y sin operador único.
-          </>,
-          <>
-            No hay perímetro de exclusión formal: rige la{' '}
-            <strong>Res. Ex. 457 MTT</strong> (2012-2013), sin contrato de
-            largo plazo ni polinomio público.
-          </>,
-          <>
-            La licitación del PE (50 buses eléctricos y 30 diésel) <strong>no
-            está adjudicada</strong>: el 2-dic-2026 las cinco ofertas quedaron
-            admisibles. La evaluación técnica es el 18-dic-2026 y la económica
-            y final, hasta el 20-ene-2027.
-          </>,
-          <>
-            El visor muestra la <strong>302</strong> y la <strong>304</strong>{' '}
-            (GTFS oficial) y la <strong>L2 del Biotrén</strong>. El resto de
-            los troncales no tiene GTFS.
-          </>,
-          <>
-            El electrocorredor MOP Ruta 160 y el Biotrén L2 comparten el eje,
-            pero ninguno llega a Lota.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-12-14"
+            items={[
+              { label: 'Régimen', value: 'Res. Ex. 457 MTT (sin PE formal)' },
+              { label: 'Licitación PE', value: '80 buses · 5 ofertas admisibles' },
+              { label: 'Evaluación técnica', value: '18-dic-2026' },
+              { label: 'En el visor', value: <><MapLink route="302">302</MapLink>{' · 304 · '}<MapLink route="L2">L2</MapLink></> },
+              { label: 'Distancia', value: '~38 km a Lota' },
+              { label: 'Tarifa adulto', value: 'sin publicar' },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>corredor sur</strong> une Concepción con San Pedro de la Paz, Coronel (116.262 hab.) y Lota
+          (43.535 hab.) por la Ruta 160, con varias empresas privadas y sin operador único. No hay perímetro de
+          exclusión formal: rige la Res. Ex. 457 MTT (2012-2013), sin contrato de largo plazo ni polinomio público. El
+          visor muestra la 302 y la 304 (GTFS oficial) y la L2 del <a href="/wiki/biotren">Biotrén</a>; el resto de
+          los troncales no tiene GTFS.
+        </p>
+        <p>
+          La licitación del perímetro (50 buses eléctricos y 30 diésel) <strong>no está adjudicada</strong>: el
+          2-dic-2026 las cinco ofertas quedaron admisibles, con la evaluación técnica el 18-dic-2026 y la económica y
+          final hasta el 20-ene-2027. El <a href="/wiki/corredores-transporte-publico-mop-biobio">electrocorredor MOP
+          de la Ruta 160</a> y la L2 comparten el eje, pero ninguno llega a Lota.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[

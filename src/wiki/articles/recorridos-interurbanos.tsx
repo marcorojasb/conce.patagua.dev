@@ -3,44 +3,39 @@
 // (versión Gran Concepción20250228) que alimenta el visor. Florida y Yumbel no
 // tienen GTFS: capa de corredores con trazado aproximado (src/data/interurban-corridors.ts).
 
-import { ArticleSummary, CollapsibleSection, DataTable, Section, SourceLink } from './_components';
-import { DiagramCard } from '@/wiki/diagram-card';
+import { CollapsibleSection, DataTable, FactStrip, Lead, Section, SourceLink } from './_components';
+import { DiagramFiles, DiagramThumb } from '@/wiki/diagram-card';
 import { MapLink } from '@/wiki/map-link';
 
 export default function RecorridosInterurbanos() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
-      <ArticleSummary
-        bullets={[
-          <>
-            El visor toma los interurbanos 201, 401, 411, 421, 302 y 304 del{' '}
-            <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">
-              GTFS oficial de la DTPR
-            </a>
-            , con sus dos sentidos, paraderos y horario programado.
-          </>,
-          <>
-            Florida y Yumbel no publican GTFS ni horario. En el mapa van en la
-            capa de corredores interurbanos, con un trazado aproximado por los
-            caminos y una ficha con dónde se toman, operadores, tiempo y tarifa.
-          </>,
-          <>
-            Las llegadas en vivo y el GPS no siguen la 302 ni la 304: en el mapa
-            sus micros van siempre estimadas, nunca son GPS.
-          </>,
-          <>
-            La autoridad es la{' '}
-            <a href="/wiki/seremitt-dtpr-biobio" className="underline underline-offset-2">
-              SEREMITT Biobío
-            </a>
-            . El pago electrónico se trata en la ficha{' '}
-            <a href="/wiki/buspay" className="underline underline-offset-2">
-              BusPay
-            </a>
-            .
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            image={<DiagramThumb view="interurbanos" />}
+            items={[
+              { label: 'Con GTFS oficial', value: '201 · 401 · 411 · 421 · 302 · 304' },
+              { label: 'Sin GTFS', value: 'Florida · Yumbel' },
+              { label: 'Sin GPS en vivo', value: '302 · 304' },
+              { label: 'Autoridad', value: <a href="/wiki/seremitt-dtpr-biobio">SEREMITT Biobío</a> },
+            ]}
+          />
+        }
+      >
+        <p>
+          Los <strong>recorridos interurbanos</strong> del visor son la 201, 401, 411, 421, 302 y 304, que vienen
+          del <a href="/wiki/gtfs-gran-concepcion">GTFS oficial de la DTPR</a> con sus dos sentidos, paraderos y
+          horario programado. Las llegadas en vivo y el GPS no siguen la 302 ni la 304: en el mapa sus micros van
+          siempre estimadas, nunca son GPS.
+        </p>
+        <p>
+          Florida y Yumbel no publican GTFS ni horario. En el mapa van en la capa de corredores interurbanos, con un
+          trazado aproximado por los caminos y una ficha con dónde se toman, operadores, tiempo y tarifa. La autoridad
+          es la <a href="/wiki/seremitt-dtpr-biobio">SEREMITT Biobío</a>, y el pago electrónico se trata
+          en <a href="/wiki/buspay">BusPay</a>.
+        </p>
+      </Lead>
 
       <Section title="Plano esquemático">
         <p>
@@ -50,9 +45,7 @@ export default function RecorridosInterurbanos() {
           </a>
           .
         </p>
-        <div className="max-w-[260px]">
-          <DiagramCard view="interurbanos" caption={false} />
-        </div>
+        <DiagramFiles view="interurbanos" />
       </Section>
 
       <Section title="Servicios">

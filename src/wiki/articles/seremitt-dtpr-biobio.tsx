@@ -8,10 +8,10 @@
 // mar-2026 sin fuente primaria cerrada: ver PendingBanner.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
+  Lead,
   NewsPulse,
   PendingBanner,
   Section,
@@ -34,38 +34,33 @@ export default function SeremittDtprBiobio() {
         Biobío, sede, dotación y presupuesto ejecutado.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'SEREMI', value: 'Henry Campos Coa' },
-          { label: 'Desde', value: '~27-mar-2026' },
-          { label: 'Brazo técnico', value: 'DTPR / DPR Biobío' },
-          { label: 'Subsidios 2026', value: '> $93 mil millones' },
-          { label: 'Portal', value: 'dprbiobio.dpr.gob.cl' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            <strong>SEREMITT</strong> pone la vocería y las resoluciones
-            regionales. <strong>DTPR</strong> licita, paga subsidios y
-            fiscaliza. Son dos caras del MTT en la región.
-          </>,
-          <>
-            Titular: <strong>Henry Campos Coa</strong>, exalcalde de
-            Talcahuano, desde ~27-mar-2026 (Subtrans y Diario Concepción).
-          </>,
-          <>
-            Casi toda decisión de transporte del wiki pasa por una de las
-            dos: perímetros, BusPay, subsidios y licitaciones.
-          </>,
-          <>
-            Sin publicar todavía: director(a) regional de la DTPR, sede,
-            dotación y presupuesto ejecutado.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            items={[
+              { label: 'SEREMI', value: 'Henry Campos Coa' },
+              { label: 'Desde', value: '~27-mar-2026' },
+              { label: 'Brazo técnico', value: 'DTPR / DPR Biobío' },
+              { label: 'Subsidios 2026', value: '> $93 mil millones' },
+              { label: 'Portal', value: 'dprbiobio.dpr.gob.cl' },
+            ]}
+          />
+        }
+      >
+        <p>
+          La <strong>SEREMITT Biobío</strong> y la <strong>DTPR</strong> son las dos caras del MTT en la región: la
+          SEREMITT pone la vocería y las resoluciones regionales, y la DTPR licita, paga subsidios y fiscaliza. Casi
+          toda decisión de transporte de este wiki pasa por una de las
+          dos: <a href="/wiki/perimetro-exclusion-gran-concepcion-2024">perímetros</a>, <a href="/wiki/buspay">BusPay</a>, <a href="/wiki/subsidio-ley-20378">subsidios</a> y
+          licitaciones.
+        </p>
+        <p>
+          El seremi es <strong>Henry Campos Coa</strong>, exalcalde de Talcahuano, desde ~27-mar-2026 (Subtrans y
+          Diario Concepción). Aún no se publican el director o la directora regional de la DTPR, la sede, la dotación
+          ni el presupuesto ejecutado.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[
