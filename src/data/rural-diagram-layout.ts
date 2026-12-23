@@ -108,7 +108,7 @@ export const RURAL_DIAGRAM_NODES: RuralNodeLayout[] = [
   { id: 'colico-bajo', xy: [45, 86], label: 'e' },
   { id: 'colico-alto', xy: [45, 90], label: 'ne' },
   { id: 'palihue', xy: [53, 86], label: 'e' },
-  { id: 'las-corrientes', xy: [53, 95], label: 'e', name: 'Las\nCorrientes' },
+  { id: 'las-corrientes', xy: [45, 94], label: 's', name: 'Las\nCorrientes' },
 ];
 
 /**
@@ -125,8 +125,8 @@ export const RURAL_EDGE_BENDS: Record<string, readonly GridPoint[]> = {
   'lo-martinez|paso-hondo': [[37, 82]],
   'palihue|paso-hondo': [[53, 82], [51, 80], [43, 80]],
   'colico-alto|lo-martinez': [[37, 90]],
-  'colico-alto|las-corrientes': [[50, 95]],
-  'las-corrientes|lo-martinez': [[49, 99], [37, 99], [33, 95]],
+  'las-corrientes|lo-martinez': [[37, 94], [33, 90]],
+  'las-corrientes|palihue': [[49, 94], [53, 90]],
 };
 
 export interface RuralWaterLayout {

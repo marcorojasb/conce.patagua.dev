@@ -9,6 +9,7 @@
 // `radius` metros de `at` pasa por ese lugar. La costa y el río son
 // referencias, también a 45 grados, no un mapa.
 
+import type { BiobioBridgeId } from './biobio-bridges.ts';
 import type { DiagramPlace } from '@/lib/network-diagram-edges';
 
 /** Afiche A2 vertical (420 × 594 mm) en puntos. */
@@ -177,6 +178,24 @@ export const EDGE_BENDS: Record<string, readonly GridPoint[]> = {
   'san-vicente|talcahuano': [[31, 27]],
 };
 
+/**
+ * Lugares por donde los interurbanos pasan de largo. En la calle, los que van
+ * a San Pedro y a Lota suben por 21 de Mayo hasta la rotonda junto a Lorenzo
+ * Arenas y vuelven a bajar al puente Juan Pablo II: dibujados hasta el disco,
+ * hacían una punta. Entre el primero y el último de `places` (en ese orden o
+ * al revés) el interurbano va por `points`, sin tocar los del medio.
+ */
+export const INTERURBAN_BYPASSES: ReadonlyArray<{ places: readonly string[]; points: readonly GridPoint[] }> = [
+  {
+    places: ['centro', 'lorenzo-arenas', 'san-pedro'],
+    points: [[42, 58], [35, 58], [28, 51], [26, 51], [25, 52], [25, 64], [29, 64]],
+  },
+  {
+    places: ['centro', 'lorenzo-arenas', 'diagonal'],
+    points: [[42, 58], [35, 58], [28, 51], [26, 51], [25, 52], [25, 64], [22, 64]],
+  },
+];
+
 export interface BiotrenStationLayout {
   xy: GridPoint;
   label: LabelSide;
@@ -254,9 +273,8 @@ export interface WaterLayout {
 }
 
 export interface BridgeLayout {
-  name: string;
-  /** Quiénes lo cruzan, para la clave de puentes (puede ir en dos líneas). */
-  crossing: string;
+  /** El puente (biobio-bridges.ts): nombre y quiénes lo cruzan, contados con el GTFS al armar el plano. */
+  id: BiobioBridgeId;
   /** Centro del cruce, sobre el eje del río. */
   xy: GridPoint;
   /** Cómo corre el río en el cruce: el tablero va de orilla a orilla, atravesado. */
@@ -313,20 +331,16 @@ export const WATER: WaterLayout = {
     { text: 'Golfo de\nArauco', xy: [6, 102] },
     { text: 'Río Biobío', xy: [33, 84], rotate: -90 },
   ],
-  // Por dónde cruzan el río los recorridos, según sus trazados del GTFS y los
-  // puentes de OpenStreetMap: los interurbanos 201, 302 y 304 por el Juan
-  // Pablo II; las micros urbanas de Concepción a San Pedro por Llacolén (la
-  // 24TR vuelve por el Bicentenario); la L2 por el ferroviario. El Industrial
-  // abrió en septiembre de 2025 y ninguna línea del GTFS de Transapp (copia
-  // del 8-12-2026) lo cruza; la 20NF, nueva, va por Llacolén. Cada cruce va
-  // donde el plano dibuja ese cruce (la L2, el tramo del centro a San Pedro y
-  // los interurbanos), en el orden real del río.
+  // Cada cruce va donde el plano dibuja ese cruce (los interurbanos por el
+  // Juan Pablo II, la L2 por el ferroviario, las micros urbanas del centro a
+  // San Pedro por Llacolén), en el orden real del río; quiénes cruzan cada
+  // uno lo cuenta el build con los trazados del GTFS (bridge-crossings.ts).
   bridges: [
-    { name: 'Industrial', crossing: 'abrió en 2025', xy: [15, 57], river: 'h', marker: [13.6, 57] },
-    { name: 'Juan Pablo II', crossing: '201, 302, 304\ny la 23AQ', xy: [25, 57], river: 'h', marker: [23.4, 57] },
-    { name: 'Ferroviario', crossing: 'Biotrén L2', xy: [33, 61], river: 'v', marker: [32.5, 59.5] },
-    { name: 'Llacolén', crossing: '19 recorridos', xy: [33, 64], river: 'v', marker: [33, 65.5] },
-    { name: 'Bicentenario', crossing: '23CH y 24TR', xy: [33, 69], river: 'v', marker: [33, 70.4] },
+    { id: 'industrial', xy: [15, 57], river: 'h', marker: [13.6, 57] },
+    { id: 'juan-pablo-ii', xy: [25, 57], river: 'h', marker: [23.4, 57] },
+    { id: 'ferroviario', xy: [33, 61], river: 'v', marker: [33, 62.25] },
+    { id: 'llacolen', xy: [33, 64], river: 'v', marker: [33, 65.5] },
+    { id: 'bicentenario', xy: [33, 69], river: 'v', marker: [33, 70.4] },
   ],
 };
 

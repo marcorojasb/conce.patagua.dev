@@ -723,5 +723,55 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       "Laguna Quiñenco",
       "Coronel"
     ]
-  }
+  },
+  "bridges": [
+    {
+      "id": "industrial",
+      "codes": []
+    },
+    {
+      "id": "juan-pablo-ii",
+      "codes": [
+        "201",
+        "302",
+        "304",
+        "23AQ"
+      ]
+    },
+    {
+      "id": "ferroviario",
+      "codes": []
+    },
+    {
+      "id": "llacolen",
+      "codes": [
+        "20JL",
+        "20NF",
+        "20TM",
+        "20VA",
+        "20ZW",
+        "21QB",
+        "22JO",
+        "22KD",
+        "22RC",
+        "22SN",
+        "22XE",
+        "23BS",
+        "23EV",
+        "23LP",
+        "23NT",
+        "24MF",
+        "24TR",
+        "40GN",
+        "63IG"
+      ]
+    },
+    {
+      "id": "bicentenario",
+      "codes": [
+        "23CH",
+        "24TR"
+      ]
+    }
+  ]
 };

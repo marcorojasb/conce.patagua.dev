@@ -31,13 +31,16 @@ const { SHARE_GEOGRAPHY } = await import('../src/data/share-geography.generated.
 const { NETWORK_MAP_ROADS, NETWORK_MAP_CENTRO_STREETS } = await import('../src/data/network-map-roads.generated.ts');
 const { MAP_SIZE } = await import('../src/data/network-map-layout.ts');
 const { networkMapParts } = await import('../src/lib/network-map-parts.ts');
+const { BIOBIO_BRIDGES } = await import('../src/data/biobio-bridges.ts');
+const { bridgeRouteCodes } = await import('../src/lib/bridge-crossings.ts');
 const { networkMapFiles, networkMapSvg } = await import('../src/brand/network-map.ts');
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUT_DATA = resolve(__dirname, '../src/data/network-map.generated.ts');
 const publicPath = (path: string) => resolve(__dirname, '../public', path.slice(1));
 
-const parts = networkMapParts(GTFS_BUS_ROUTES.map((r) => ({ code: r.ref, network: r.network, directions: r.directions ?? [] })));
+const routes = GTFS_BUS_ROUTES.map((r) => ({ code: r.ref, network: r.network, directions: r.directions ?? [] }));
+const parts = networkMapParts(routes);
 const station = (s: { name: string; lat: number; lng: number }) => ({ name: s.name, at: [s.lat, s.lng] as [number, number] });
 const data = {
   source: {
@@ -54,6 +57,7 @@ const data = {
     L2: [...BIOTREN_L2_STOPS].reverse().map(station),
     track: { L1: BIOTREN_L1_TRACK, L2: BIOTREN_L2_TRACK },
   },
+  bridges: BIOBIO_BRIDGES.map((b) => ({ id: b.id, codes: b.axis ? bridgeRouteCodes(routes, b.axis) : [] })),
 };
 
 writeFileSync(
