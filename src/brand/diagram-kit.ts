@@ -14,6 +14,12 @@ export const U = DIAGRAM_UNIT;
 export const { width: W, height: H } = DIAGRAM_SIZE;
 export const SANS = 'Inter, ui-sans-serif, system-ui, sans-serif';
 export const MONO = '"JetBrains Mono", ui-monospace, monospace';
+/** Letra de los títulos: la de los títulos del visor (`font-display`) y del logotipo. El texto sigue en Inter. */
+export const DISPLAY = '"Roboto Condensed", "Arial Narrow", Inter, ui-sans-serif, sans-serif';
+/** Títulos del afiche y de cada bloque de la leyenda: Roboto Condensed 700, como los títulos del visor. */
+export const TITLE_FONT = { weight: 700, family: DISPLAY } as const;
+/** Radio de las esquinas de tarjetas y recuadros: el de las tarjetas del visor (`--radius`, 6 px). */
+export const CARD_RADIUS = 6;
 
 // --- Tema: papel u oscuro ------------------------------------------------------
 
@@ -343,7 +349,7 @@ export function posterHeader(title: string, subtitle: string): string {
   const logo = `<g transform="translate(${fmt(lx)} ${fmt(ly)}) scale(${fmt(sc)})">${shapesSvg(l.shapes)}</g>`;
   return (
     `<rect width="${W}" height="${fmt(TOP * U)}" fill="${PAPER}"/>` +
-    text(x0, 54, title, { size: 36, weight: 700 }) +
+    text(x0, 54, title, { size: 36, ...TITLE_FONT }) +
     text(x0, 128, subtitle, { size: 19, fill: MUTED }) +
     logo +
     text(W - x0, ly + h + 26, 'Visor ciudadano', { size: 18, fill: MUTED, anchor: 'end' })

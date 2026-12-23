@@ -13,17 +13,17 @@
 // scripts/build-link-previews.ts. Con --svg solo escribe los datos y el SVG.
 
 import { register } from 'node:module';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { posterFontFaces } from './lib/poster-fonts.ts';
 import { BIOTREN_L1_STOPS, BIOTREN_L2_STOPS } from '../src/data/biotren.generated.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { GTFS_CONCEPCION_SOURCE } from '../src/data/gtfs-stops.generated.ts';
-import { DIAGRAM_NODES, DIAGRAM_SIZE, EXTRA_EDGES, MIN_CORRIDOR_ROUTES } from '../src/data/network-diagram-layout.ts';
+import { DIAGRAM_NODES, DIAGRAM_SIZE } from '../src/data/network-diagram-layout.ts';
 import { BIOBIO_BRIDGES } from '../src/data/biobio-bridges.ts';
 import { bridgeRouteCodes } from '../src/lib/bridge-crossings.ts';
-import { networkDiagramParts } from '../src/lib/network-diagram-edges.ts';
+import { diagramInterchanges, networkDiagramParts } from '../src/lib/network-diagram-edges.ts';
 
 // route-identity.ts (colores del Biotrén y los interurbanos) importa con el
 // alias `@/` de Vite, que Node no entiende: se traduce a src/.
@@ -45,11 +45,8 @@ const OUT_DATA = resolve(__dirname, '../src/data/network-diagram.generated.ts');
 const publicPath = (path: string) => resolve(__dirname, '../public', path.slice(1));
 
 const routes = GTFS_BUS_ROUTES.map((r) => ({ code: r.ref, network: r.network, directions: r.directions ?? [] }));
-const parts = networkDiagramParts(
-  routes,
-  DIAGRAM_NODES,
-  { minRoutes: MIN_CORRIDOR_ROUTES, extraEdges: EXTRA_EDGES },
-);
+const parts = networkDiagramParts(routes, DIAGRAM_NODES, { center: 'centro' });
+const stations = [...BIOTREN_L1_STOPS, ...BIOTREN_L2_STOPS].map((s) => ({ name: s.name, at: [s.lat, s.lng] as const }));
 const data = {
   source: {
     label: 'GTFS de la app Transapp',
@@ -59,6 +56,7 @@ const data = {
   urbanRoutes: parts.urbanRoutes,
   corridors: parts.corridors,
   interurban: parts.interurban,
+  interchanges: diagramInterchanges(routes, DIAGRAM_NODES, stations),
   biotren: { L1: [...BIOTREN_L1_STOPS].reverse().map((s) => s.name), L2: [...BIOTREN_L2_STOPS].reverse().map((s) => s.name) },
   bridges: BIOBIO_BRIDGES.map((b) => ({ id: b.id, codes: b.axis ? bridgeRouteCodes(routes, b.axis) : [] })),
 };
@@ -89,21 +87,7 @@ for (const { files, svg } of posters) writeFileSync(publicPath(files.svg), svg);
 console.log(`${data.corridors.length} tramos urbanos, ${data.interurban.length} redes interurbanas → ${posters.map((p) => p.files.svg).join(', ')}`);
 
 if (!process.argv.includes('--svg')) {
-  const require = createRequire(import.meta.url);
-  const FONTS: Array<[family: string, weight: number, style: 'normal' | 'italic', file: string]> = [
-    ['Inter', 400, 'normal', 'inter-ui/web/Inter-Regular.woff2'],
-    ['Inter', 400, 'italic', 'inter-ui/web/Inter-Italic.woff2'],
-    ['Inter', 500, 'normal', 'inter-ui/web/Inter-Medium.woff2'],
-    ['Inter', 500, 'italic', 'inter-ui/web/Inter-MediumItalic.woff2'],
-    ['Inter', 600, 'normal', 'inter-ui/web/Inter-SemiBold.woff2'],
-    ['Inter', 700, 'normal', 'inter-ui/web/Inter-Bold.woff2'],
-    ['JetBrains Mono', 500, 'normal', '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2'],
-  ];
-  const fontFaces = FONTS.map(
-    ([family, weight, style, file]) =>
-      `@font-face{font-family:'${family}';font-weight:${weight};font-style:${style};font-display:block;` +
-      `src:url(data:font/woff2;base64,${readFileSync(require.resolve(file)).toString('base64')}) format('woff2')}`,
-  ).join('');
+  const fontFaces = posterFontFaces();
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
   try {

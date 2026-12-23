@@ -13,7 +13,7 @@
 
 import { biobioBridge, type BiobioBridgeId } from '../data/biobio-bridges.ts';
 import { BIOTREN_IDENTITY, INTERURBAN_IDENTITY } from '../data/route-identity.ts';
-import { DIAGRAM_NODES, INTERCHANGES } from '../data/network-diagram-layout.ts';
+import { DIAGRAM_NODES } from '../data/network-diagram-layout.ts';
 import {
   CENTRO_INSET,
   CENTRO_INSET_HEAD,
@@ -38,7 +38,7 @@ import {
 import { filletCorners, insetProjector, lensProjector, lensScaleAt, octilinear, offsetLine, simplifyPoints, smoothAlong, smoothPoints, type LatLng, type Point } from '../lib/network-map-flow.ts';
 import { bridgeCrossingText } from '../lib/bridge-crossings.ts';
 import { readableTextOn } from '../lib/utils.ts';
-import { DIAGRAM_PALETTES, lineColor, textWidth, withDiagramTheme, wrapText, type DiagramPalette, type DiagramTheme } from './diagram-kit.ts';
+import { CARD_RADIUS, DIAGRAM_PALETTES, TITLE_FONT, lineColor, textWidth, withDiagramTheme, wrapText, type DiagramPalette, type DiagramTheme } from './diagram-kit.ts';
 import { logotipoLayout, shapesSvg } from './logo.ts';
 import { PIPE_TIERS } from './network-diagram.ts';
 import type { ShareGeography } from './share-card.ts';
@@ -402,7 +402,7 @@ class Card {
     scene?.labels.push(box);
     scene?.panels.push({ what, box, items: this.items });
     occupancy.addBox(box);
-    return `<rect x="${fmt(box.x0)}" y="${fmt(box.y0)}" width="${fmt(box.x1 - box.x0)}" height="${fmt(box.y1 - box.y0)}" rx="10" fill="${P.paper}" fill-opacity="0.94"/>` + this.parts.join('');
+    return `<rect x="${fmt(box.x0)}" y="${fmt(box.y0)}" width="${fmt(box.x1 - box.x0)}" height="${fmt(box.y1 - box.y0)}" rx="${CARD_RADIUS}" fill="${P.paper}" fill-opacity="0.94"/>` + this.parts.join('');
   }
 }
 
@@ -613,17 +613,17 @@ const STATION_SIDE: Record<string, LabelSide> = {
 
 const sameName = (a: string, b: string) => a.replace(/\n/g, ' ').toLowerCase() === b.toLowerCase();
 
-/** Estaciones con el mismo nombre que su lugar clave: el rótulo va una sola vez, el del lugar. */
-const MERGED_STATIONS = new Set(
-  INTERCHANGES.filter(({ node: id, station: name }) => sameName(DIAGRAM_NODES.find((n) => n.id === id)?.name ?? '', name)).map((i) => i.station),
-);
+/** Estaciones con el mismo nombre que un lugar clave: el rótulo va una sola vez, el del lugar. */
+const MERGED_STATIONS = {
+  has: (station: string) => DIAGRAM_NODES.some((n) => !n.junction && sameName(n.name, station)),
+};
 
 function stationLabels(data: NetworkMapData): string {
   const out: string[] = [];
-  const seen = new Set<string>(MERGED_STATIONS);
+  const seen = new Set<string>();
   for (const line of ['L1', 'L2'] as const) {
     for (const s of data.biotren[line]) {
-      if (seen.has(s.name)) continue;
+      if (seen.has(s.name) || MERGED_STATIONS.has(s.name)) continue;
       seen.add(s.name);
       const p = stationPoint(data, s.name, s.at);
       out.push(placeLabel(p, STATION_SIDE[s.name] ?? 'w', STATION_LABEL_TEXT[s.name] ?? s.name, 10, { size: MAP_MIN_TEXT, halo: P.paper }, [s.name]));
@@ -834,7 +834,7 @@ function bridgeKeySvg(data: NetworkMapData): string {
   const x0 = MAP_PANELS.x0 + MAP_PANELS.pad;
   const lh = MAP_MIN_TEXT * 1.15;
   const textX = x0 + 2 * BRIDGE_MARKER_R + 12;
-  card.text(x0, top + 40, 'Puentes del Biobío', { size: 20, weight: 700 });
+  card.text(x0, top + 40, 'Puentes del Biobío', { size: 20, ...TITLE_FONT });
   let y = top + 74;
   MAP_BRIDGES.forEach((b, i) => {
     const [cx, cy] = [x0 + BRIDGE_MARKER_R + 2, y - 6];
@@ -959,12 +959,12 @@ function insetSvg(data: NetworkMapData, g: ShareGeography, streets: readonly Net
   const head = { text: 'Centro de Concepción', x0: MAP_PANELS.x0, y0: CENTRO_CARD.y0, x1: MAP_PANELS.x1, y1: y0 - 2 };
   const title = { x: MAP_PANELS.x0 + MAP_PANELS.pad, y: y0 - 14 };
   scene?.labels.push(head);
-  scene?.panels.push({ what: 'centro', box: { text: 'centro', x0: MAP_PANELS.x0, y0: CENTRO_CARD.y0, x1: MAP_PANELS.x1, y1: CENTRO_CARD.y1 }, items: textBoxes(title.x, title.y, head.text, { size: 20, weight: 700 }) });
+  scene?.panels.push({ what: 'centro', box: { text: 'centro', x0: MAP_PANELS.x0, y0: CENTRO_CARD.y0, x1: MAP_PANELS.x1, y1: CENTRO_CARD.y1 }, items: textBoxes(title.x, title.y, head.text, { size: 20, ...TITLE_FONT }) });
   occupancy.addBox({ text: 'centro', x0: MAP_PANELS.x0, y0: CENTRO_CARD.y0, x1: MAP_PANELS.x1, y1: CENTRO_CARD.y1 });
   return (
-    `<rect x="${MAP_PANELS.x0}" y="${fmt(CENTRO_CARD.y0)}" width="${MAP_PANELS.x1 - MAP_PANELS.x0}" height="${fmt(CENTRO_CARD.y1 - CENTRO_CARD.y0)}" rx="10" fill="${P.paper}" fill-opacity="0.94"/>` +
-    textSvg(title.x, title.y, head.text, { size: 20, weight: 700 }) +
-    `<clipPath id="centro"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="10"/></clipPath>` +
+    `<rect x="${MAP_PANELS.x0}" y="${fmt(CENTRO_CARD.y0)}" width="${MAP_PANELS.x1 - MAP_PANELS.x0}" height="${fmt(CENTRO_CARD.y1 - CENTRO_CARD.y0)}" rx="${CARD_RADIUS}" fill="${P.paper}" fill-opacity="0.94"/>` +
+    textSvg(title.x, title.y, head.text, { size: 20, ...TITLE_FONT }) +
+    `<clipPath id="centro"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${CARD_RADIUS}"/></clipPath>` +
     `<g clip-path="url(#centro)"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="${P.land}"/>` +
     `<g fill="${P.water}">${water}</g>` +
     `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${casing.join('')}${fill.join('')}</g>` +
@@ -974,7 +974,7 @@ function insetSvg(data: NetworkMapData, g: ShareGeography, streets: readonly Net
     discs.join('') +
     labels.join('') +
     '</g>' +
-    `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="10" fill="none" stroke="${P.ink}" stroke-width="2"/>` +
+    `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${CARD_RADIUS}" fill="none" stroke="${P.ink}" stroke-width="2"/>` +
     `<path d="M${fmt(x0 + w - 16 - bar)} ${fmt(y0 + h - 18)}h${fmt(bar)}" stroke="${P.ink}" stroke-width="4"/>` +
     textSvg(x0 + w - 16 - bar / 2, y0 + h - 28, '200 m', { size: MAP_MIN_TEXT, anchor: 'middle', halo: P.paper })
   );
@@ -992,7 +992,7 @@ function header(): string {
   const logo = `<g transform="translate(${fmt(lx)} ${fmt(ly)}) scale(${fmt(sc)})">${shapesSvg(l.shapes)}</g>`;
   return (
     `<rect width="${W}" height="${MAP_TOP}" fill="${P.paper}"/>` +
-    textSvg(x0, 84, 'Red de transporte público del Gran Concepción', { size: 48, weight: 700 }) +
+    textSvg(x0, 84, 'Red de transporte público del Gran Concepción', { size: 48, ...TITLE_FONT }) +
     textSvg(x0, 130, 'Plano sobre la ciudad: Biotrén, micros urbanas por las calles que recorren e interurbanos', { size: 22, fill: P.muted }) +
     logo +
     textSvg(W - x0, ly + h + 30, 'Visor ciudadano', { size: 20, fill: P.muted, anchor: 'end' })
@@ -1046,7 +1046,7 @@ function legendSvg(data: NetworkMapData): string {
   const TEXT_AT = SAMPLE + 8;
   const body = { size: MAP_MIN_TEXT };
   const lines = (t: string) => t.split('\n').length;
-  const heading = (x: number, y: number, t: string) => card.text(x, y, t, { size: 20, weight: 700 });
+  const heading = (x: number, y: number, t: string) => card.text(x, y, t, { size: 20, ...TITLE_FONT });
   const ring = (what: string, cx: number, cy: number, r: number, stroke: string, width: number) =>
     card.mark(what, `<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${r}" fill="${P.paper}" stroke="${stroke}" stroke-width="${width}"/>`, {
       x0: cx - r - width / 2,
@@ -1077,16 +1077,19 @@ function legendSvg(data: NetworkMapData): string {
   }
   ring('estación', left + SAMPLE / 2, y - 6, 5, lineColor(BIOTREN_IDENTITY.L1), 2.5);
   card.text(left + TEXT_AT, y, 'Estación', body);
+  // En el mismo renglón: el disco de los lugares clave, que usan micros, Biotrén e interurbanos.
+  ring('lugar clave', right + SAMPLE / 2, y - 6, 6.5, P.ink, 2.5);
+  card.text(right + TEXT_AT, y, 'Lugar clave', body);
   y += section;
   const columnsTop = y;
 
   // Columna izquierda: micros urbanas.
   heading(left, y, 'Micros urbanas');
   y += row - 2;
-  const note = wrapText('Recorridos que usan la calle', MAP_MIN_TEXT, colW);
+  const note = wrapText('Recorridos por sentido', MAP_MIN_TEXT, colW);
   card.text(left, y, note, { size: MAP_MIN_TEXT, fill: P.muted });
   y += row + 2 + lh * (lines(note) - 1);
-  for (const t of PIPE_TIERS.filter((tier) => tier.min >= 4)) {
+  for (const t of PIPE_TIERS) {
     const width = t.width * PIPE_SCALE;
     const r = width / 2 + PIPE_CASING;
     const len = SAMPLE - 2 * r;
@@ -1094,9 +1097,7 @@ function legendSvg(data: NetworkMapData): string {
     card.text(left + TEXT_AT, y, t.label, body);
     y += row;
   }
-  ring('lugar clave', left + SAMPLE / 2, y - 6, 6.5, P.ink, 2.5);
-  card.text(left + TEXT_AT, y, 'Lugar clave', body);
-  const leftLast = y;
+  const leftLast = y - row;
 
   // Columna derecha: interurbanos, con las insignias de cada red y adónde va.
   y = columnsTop;
@@ -1163,7 +1164,7 @@ function footer(data: NetworkMapData): string {
       48,
       y,
       `Fuente: ${data.source.label} (copia del ${Number(day)}-${month}-${year}; ${data.urbanRoutes} recorridos urbanos). Costa, río, calles y estaciones del Biotrén de OpenStreetMap (© colaboradores de OpenStreetMap).\n` +
-        'Plano sobre la ciudad con el centro ampliado: la escala es la real en el centro de Concepción y se achica hacia afuera. Muestra las calles con 4 recorridos urbanos o más.\n' +
+        'Plano sobre la ciudad con el centro ampliado: la escala es la real en el centro de Concepción y se achica hacia afuera. Cada calle con micros urbanas, más ancha cuantas más la usan en un mismo sentido.\n' +
         'Detalle de cada línea, horarios y llegadas en conce.patagua.dev',
       { size: MAP_MIN_TEXT, fill: P.muted },
     )
@@ -1180,7 +1181,7 @@ function northArrow(): string {
 }
 
 export function networkMapAlt(data: NetworkMapData): string {
-  return `Plano de la red de transporte público del Gran Concepción sobre la ciudad: Biotrén (L1 y L2), las calles con 4 recorridos de micros urbanas o más, con su ancho según cuántos recorridos pasan, e interurbanos a Tomé, Lota y Santa Juana, con las calles principales y los ${MAP_BRIDGES.length} puentes del Biobío de fondo. ${data.urbanRoutes} recorridos urbanos.`;
+  return `Plano de la red de transporte público del Gran Concepción sobre la ciudad: Biotrén (L1 y L2), las calles por donde van micros urbanas, con su ancho según cuántos recorridos las hacen en un mismo sentido, e interurbanos a Tomé, Lota y Santa Juana, con las calles principales y los ${MAP_BRIDGES.length} puentes del Biobío de fondo. ${data.urbanRoutes} recorridos urbanos.`;
 }
 
 export function networkMapScene(sources: NetworkMapSources, theme: DiagramTheme = 'light'): Scene {
