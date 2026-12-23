@@ -5224,14 +5224,14 @@ step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que 
     const pins = page.locator('.leaflet-marker-pane .nearby-stop-pin');
     await visible(pins, 'nearby stop pins on the map');
     // Las próximas micros del paradero más cercano, del fixture de llegadas en vivo.
-    await visible(card.locator('[data-nearby-live="live"] [data-realtime]'), 'next arrivals of the nearest stop');
+    await visible(card.locator('[data-next-live="live"] [data-realtime]'), 'next arrivals of the nearest stop');
     // La misma fila con hora de la ficha del paradero (no insignias sueltas con una leyenda «verde: con GPS»):
     // Un renglón por llegada, con la insignia chica: sin la que sigue (PRUE50) ni la patente, así la tarjeta cabe con su pie.
-    const live = card.locator('[data-nearby-live="live"]');
+    const live = card.locator('[data-next-live="live"]');
     if ((await live.locator('[data-later-passes], [data-row-below], [data-livery]').count()) > 0) {
       fail('"Cerca de ti" arrivals take more than one line (later passes, a second floor or the named badge).');
     }
-    const rows = await card.locator('[data-nearby-live="live"] [data-realtime]').evaluateAll((els) =>
+    const rows = await card.locator('[data-next-live="live"] [data-realtime]').evaluateAll((els) =>
       els.map((el) => ({ kind: el.getAttribute('data-realtime'), text: el.textContent ?? '' })),
     );
     if (rows.length > 3) fail(`"Cerca de ti" shows ${rows.length} rows of arrivals (expected at most 3).`);
@@ -5982,7 +5982,7 @@ step('T2 escala de letras: títulos de sección de 15 px, filas de 13, insignia 
   });
   await withSession({ url: '/', geolocation: PLAZA }, async ({ page }) => {
     await page.getByRole('button', { name: UI.myLocation }).click();
-    await visible(page.locator('[data-nearby-card] [data-nearby-live="live"] [data-realtime]'), 'next arrivals in "Cerca de ti"');
+    await visible(page.locator('[data-nearby-card] [data-next-live="live"] [data-realtime]'), 'next arrivals in "Cerca de ti"');
     const small = await smallText(page);
     if (small.length > 0) fail(`Text under 11 px in "Cerca de ti": ${small.join(', ')}`);
     const off = await offScaleText(page);
@@ -6385,7 +6385,7 @@ step('U3 barra lateral: el final de la lista se marca (data-at-end) al llegar ab
 step('U4 Cerca de ti solo con micros con GPS: filas con hora sin «sin GPS» y que caben en la tarjeta (móvil)', () =>
   withSession({ mobile: true, url: '/', geolocation: PLAZA, live: 'onlyGps' }, async ({ page }) => {
     await page.getByRole('button', { name: UI.myLocation }).click();
-    const live = page.locator('[data-nearby-card] [data-nearby-live="live"]');
+    const live = page.locator('[data-nearby-card] [data-next-live="live"]');
     await visible(live.locator('[data-realtime="gps"]').first(), 'arrivals with GPS in "Cerca de ti"');
     const state = await live.evaluate((el) => {
       const card = el.closest('[data-nearby-card]')!.getBoundingClientRect();
@@ -6701,6 +6701,46 @@ step('U13 el dato primero: con la hoja a media altura en el teléfono, al menos 
       if (share < 0.4) short.push(`${what} ${Math.round(share * 100)} %`);
     }
     if (short.length > 0) fail(`Sheets that open at half height with less than 40 % of content: ${short.join(', ')}.`);
+  }),
+);
+
+step('U15 asomada en el teléfono: bajo el título, el dato de ahora (la línea, si anda; el paradero, su próxima micro)', () =>
+  withSession({ mobile: true, viewport: { width: 390, height: 664 }, url: '/' }, async ({ page }) => {
+    const peekSheet = async (what: string) => {
+      const sheet = surface(page).first();
+      await visible(sheet, `${what}: sheet`);
+      const handle = page.getByRole('button', { name: /Expandir panel|Reducir panel/ }).first();
+      const box = await handle.boundingBox();
+      if (!box) fail(`${what}: no handle`);
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 160, { steps: 8 });
+      await page.mouse.up();
+      await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'peek', null, { timeout: 5_000 }).catch(() =>
+        fail(`${what}: the sheet did not go down to peek`),
+      );
+      return sheet;
+    };
+    // Línea: lo mismo que «Ahora» en Info, en un renglón.
+    await goto(page, '/?route=30QE');
+    let sheet = await peekSheet('línea');
+    const summary = sheet.locator('[data-sheet-summary]');
+    await visible(summary.locator('[data-route-now]'), 'line peek: now status');
+    const text = (await summary.innerText()).replace(/\s+/g, ' ').trim();
+    if (!/(En servicio|Últimos viajes|Sin servicio)/.test(text)) fail(`Line peek summary says «${text}».`);
+    // Un renglón: con el título y la manija, la asomada no pasa de lo que pide el pulgar.
+    const height = await sheet.evaluate((el) => el.getBoundingClientRect().height);
+    if (height > 150) fail(`Line peek is ${Math.round(height)} px tall (expected ≤ 150).`);
+    // Paradero: la próxima micro en vivo, del fixture de llegadas.
+    await goto(page, '/?stop=gtfs-stop-37477');
+    sheet = await peekSheet('paradero');
+    await visible(sheet.locator('[data-sheet-summary] [data-next-live="live"] [data-realtime]'), 'stop peek: next live arrival');
+    const rows = await sheet.locator('[data-sheet-summary] [data-realtime]').count();
+    if (rows !== 1) fail(`Stop peek shows ${rows} arrivals (expected 1).`);
+    // A media altura el renglón no va: el contenido ya lo dice.
+    await page.getByRole('button', { name: 'Expandir panel' }).first().click();
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'half');
+    if ((await page.locator('[data-sheet-summary]').count()) > 0) fail('The peek summary stays at half height.');
   }),
 );
 
