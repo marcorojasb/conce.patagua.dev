@@ -514,7 +514,7 @@ export const ConceMap = memo(function ConceMap(props: ConceMapProps) {
       maxZoom={MAP_MAX_ZOOM}
       zoomSnap={MAP_ZOOM_SNAP}
       zoomControl={false}
-      attributionControl
+      attributionControl={false}
       preferCanvas
       renderer={renderer}
       style={MAP_BOX}

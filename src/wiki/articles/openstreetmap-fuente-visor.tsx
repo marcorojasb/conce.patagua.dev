@@ -108,7 +108,7 @@ export default function OpenstreetmapFuenteVisor() {
             <td className="px-3 py-2 font-medium">Capas y basemap</td>
             <td className="px-3 py-2 text-[12px]">
               POIs, ciclovías, áreas verdes y escuelas. Mapa base vectorial de OpenFreeMap (teselas
-              OpenMapTiles hechas con datos de OSM), con atribución «OpenFreeMap © OpenMapTiles © OSM»; sin
+              OpenMapTiles hechas con datos de OSM), con atribución «© OpenStreetMap · © OpenMapTiles · OpenFreeMap»; sin
               WebGL2 queda de respaldo Esri Gray Canvas, también derivado de OSM.
             </td>
             <td className="px-3 py-2 text-[12px]">
@@ -150,7 +150,7 @@ export default function OpenstreetmapFuenteVisor() {
           <li>
             <strong>Archivo y render.</strong> Banner <code className="font-mono">// AUTO-GENERATED</code> con fecha ISO.
             Las capas pesadas entran con import dinámico. Leaflet dibuja en <code className="font-mono">conce-map.tsx</code>,
-            sobre el mapa base vectorial (MapLibre), con atribución «OpenFreeMap © OpenMapTiles © OSM».
+            sobre el mapa base vectorial (MapLibre), con atribución «© OpenStreetMap · © OpenMapTiles · OpenFreeMap».
           </li>
         </ol>
         <p className="text-[12px] text-muted-foreground">
@@ -173,7 +173,9 @@ export default function OpenstreetmapFuenteVisor() {
         </p>
         <p>
           Los datos están bajo <strong>ODbL 1.0</strong>, vigente desde el 12-sep-2012 en reemplazo de CC BY-SA 2.0.
-          Atribución: el visor muestra «OpenFreeMap © OpenMapTiles © OSM» al pie del mapa. Share-alike: una base derivada distribuida
+          Atribución: «© OpenStreetMap», enlazado a su página de derechos, en los créditos del mapa, que se ven al abrir el
+          visor y después quedan plegados en un (i) en la esquina, como permite la guía de atribución de la OSMF.
+          Share-alike: una base derivada distribuida
           debe ofrecerse bajo ODbL, y los <code className="font-mono">*.generated.ts</code> son derivados que citan
           su fuente. Una captura del mapa solo requiere atribución.
         </p>
@@ -181,6 +183,7 @@ export default function OpenstreetmapFuenteVisor() {
           <SourceLink href="https://wiki.openstreetmap.org/wiki/Relation:route_master">OSM Wiki · route_master</SourceLink>
           <SourceLink href="https://opendatacommons.org/licenses/odbl/1-0/">Open Data Commons · ODbL 1.0</SourceLink>
           <SourceLink href="https://www.openstreetmap.org/copyright">openstreetmap.org/copyright</SourceLink>
+          <SourceLink href="https://osmfoundation.org/wiki/Licence/Attribution_Guidelines">OSMF · guía de atribución</SourceLink>
           <SourceLink href="https://wiki.osmfoundation.org/wiki/Licence">OSMF · License (CC BY-SA → ODbL, 12-sep-2012)</SourceLink>
         </Sources>
         <p className="text-[12px] text-muted-foreground">
