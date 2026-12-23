@@ -501,7 +501,7 @@ export function MapLayerControl({
                 <Layers2 aria-hidden />
                 Mapa
               </div>
-              <h2 className="text-titulo font-semibold leading-tight tracking-tight text-foreground">Capas</h2>
+              <h2 className="font-display text-titulo font-bold leading-tight text-foreground">Capas</h2>
             </div>
             {enabledCount > 1 && (
               <Button

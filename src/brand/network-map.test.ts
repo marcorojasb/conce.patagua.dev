@@ -12,6 +12,8 @@ import { BRAND_COLORS } from './isotipo';
 import { NETWORK_MAP_FILES, networkMapFiles, networkMapScene, networkMapSvg, type MapBox, type NetworkMapSources } from './network-map';
 import { WORDMARK_CONCE } from './wordmark';
 
+const timesIn = (svg: string, color: string) => svg.toLowerCase().split(color.toLowerCase()).length - 1;
+
 const sources: NetworkMapSources = { data: NETWORK_MAP, geography: SHARE_GEOGRAPHY, roads: NETWORK_MAP_ROADS, centroStreets: NETWORK_MAP_CENTRO_STREETS };
 const svg = networkMapSvg(sources);
 const scene = networkMapScene(sources);
@@ -46,7 +48,7 @@ describe('plano de la red sobre la ciudad: dibujo', () => {
     for (const size of sizes) expect(size).toBeGreaterThanOrEqual(16);
   });
 
-  it('el oscuro es el mismo dibujo sobre tinta, con el logotipo en negativo', () => {
+  it('el oscuro es el mismo dibujo sobre tinta, con la insignia de fondo oscuro', () => {
     const dark = networkMapSvg(sources, 'dark');
     expect(dark).toContain(`<rect width="${MAP_SIZE.width}" height="${MAP_SIZE.height}" fill="${BRAND_COLORS.tinta}"/>`);
     expect(svg).toContain(`<rect width="${MAP_SIZE.width}" height="${MAP_SIZE.height}" fill="${BRAND_COLORS.papel}"/>`);
@@ -54,14 +56,16 @@ describe('plano de la red sobre la ciudad: dibujo', () => {
     const shapes = (s: string) => s.replace(/(fill|stroke)="[^"]*"/g, '').replace(/<path fill="[^"]*"/g, '<path');
     expect(shapes(dark).length).toBe(shapes(svg).length);
     expect(networkMapScene(sources, 'dark')).toEqual(scene);
-    expect(dark.toLowerCase()).not.toContain(BRAND_COLORS.turquesa.toLowerCase());
+    expect(timesIn(dark, BRAND_COLORS.turquesa)).toBe(1);
+    expect(timesIn(dark, BRAND_COLORS.turquesaPapel)).toBe(0);
   });
 
-  it('lleva la marca, la fuente y no usa el turquesa del isotipo', () => {
+  it('lleva la marca, la fuente y el turquesa solo en la insignia', () => {
     expect(svg).toContain(WORDMARK_CONCE.d);
     expect(svg).toContain('Visor ciudadano');
     expect(svg).toContain('Fuente: GTFS de la app Transapp (copia del ');
-    expect(svg.toLowerCase()).not.toContain(BRAND_COLORS.turquesa.toLowerCase());
+    expect(timesIn(svg, BRAND_COLORS.turquesaPapel)).toBe(1);
+    expect(timesIn(svg, BRAND_COLORS.turquesa)).toBe(0);
   });
 
   it('el mapa queda entre el título y el pie', () => {

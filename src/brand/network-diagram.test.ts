@@ -11,6 +11,8 @@ import { POSTER_THEMES } from './network-diagram-files';
 import { DIAGRAM_MIN_TEXT, DIAGRAM_VIEWS, diagramFiles, networkDiagramScene, networkDiagramSvg, type DiagramBox, type DiagramView } from './network-diagram';
 import { WORDMARK_CONCE } from './wordmark';
 
+const timesIn = (svg: string, color: string) => svg.toLowerCase().split(color.toLowerCase()).length - 1;
+
 const VIEWS = Object.keys(DIAGRAM_VIEWS) as DiagramView[];
 
 describe('plano esquemático de la red: datos', () => {
@@ -164,13 +166,16 @@ describe.each(VIEWS)('plano esquemático (%s): dibujo', (view) => {
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(DIAGRAM_MIN_TEXT);
   });
 
-  it.each(POSTER_THEMES)('lleva el logotipo, «Visor ciudadano» y la fuente, y no usa el turquesa de la marca en el mapa (%s)', (theme) => {
+  it.each(POSTER_THEMES)('lleva la insignia a color, «Visor ciudadano» y la fuente, y el turquesa solo en la insignia (%s)', (theme) => {
     const svg = networkDiagramSvg(NETWORK_DIAGRAM, view, theme);
     expect(svg).toContain('Visor ciudadano');
     expect(svg).toContain(view === 'biotren' ? 'Fuente: estaciones del Biotrén' : 'Fuente: GTFS de la app Transapp');
     expect(svg).toContain('OpenStreetMap');
     expect(svg).toContain(WORDMARK_CONCE.d);
-    for (const turquoise of [BRAND_COLORS.turquesa, BRAND_COLORS.turquesaPapel]) expect(svg.toLowerCase()).not.toContain(turquoise.toLowerCase());
+    // El bloque de la insignia es la única forma turquesa: la del fondo de cada tema, y la otra nunca.
+    const [own, other] = theme === 'dark' ? [BRAND_COLORS.turquesa, BRAND_COLORS.turquesaPapel] : [BRAND_COLORS.turquesaPapel, BRAND_COLORS.turquesa];
+    expect(timesIn(svg, own)).toBe(1);
+    expect(timesIn(svg, other)).toBe(0);
   });
 
   it('el oscuro es el mismo dibujo que el de papel, con otros colores', () => {

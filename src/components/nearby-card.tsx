@@ -100,7 +100,7 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
   const planFrom = () => onPlanFrom({ lat: round5(fix.lat), lng: round5(fix.lng) });
 
   const title = (
-    <h2 id="nearby-title" className="font-semibold">
+    <h2 id="nearby-title" className="font-display font-bold">
       Cerca de ti
     </h2>
   );

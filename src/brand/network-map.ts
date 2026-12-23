@@ -39,10 +39,9 @@ import { filletCorners, insetProjector, lensProjector, lensScaleAt, octilinear, 
 import { bridgeCrossingText } from '../lib/bridge-crossings.ts';
 import { readableTextOn } from '../lib/utils.ts';
 import { DIAGRAM_PALETTES, lineColor, textWidth, withDiagramTheme, wrapText, type DiagramPalette, type DiagramTheme } from './diagram-kit.ts';
-import { isotipoParts, logotipoLayout } from './logo.ts';
+import { logotipoLayout, shapesSvg } from './logo.ts';
 import { PIPE_TIERS } from './network-diagram.ts';
 import type { ShareGeography } from './share-card.ts';
-import { WORDMARK_CONCE, WORDMARK_DOMAIN } from './wordmark.ts';
 
 export interface NetworkMapRoad {
   name: string;
@@ -985,20 +984,12 @@ function insetSvg(data: NetworkMapData, g: ShareGeography, streets: readonly Net
 
 function header(): string {
   const x0 = 48;
-  const l = logotipoLayout({ tone: P.logo, domain: true });
+  const l = logotipoLayout({ tone: P.logo, dark: P.logoDark, domain: true });
   const h = 38;
   const sc = h / l.height;
   const lx = W - x0 - l.width * sc;
   const ly = 44;
-  const iso = isotipoParts(P.logo)
-    .map((p) => `<path fill="${p.fill}" d="${p.d}"/>`)
-    .join('');
-  const logo =
-    `<g transform="translate(${fmt(lx)} ${fmt(ly - l.top * sc)}) scale(${fmt(sc)})">` +
-    `<g transform="translate(${fmt(l.iso.x)} ${fmt(l.iso.y)}) scale(${fmt(l.iso.scale)})">${iso}</g>` +
-    `<path fill="${l.ink}" transform="translate(${fmt(l.textX)} 0)" d="${WORDMARK_CONCE.d}"/>` +
-    `<path fill="${l.muted}" transform="translate(${fmt(l.textX + WORDMARK_CONCE.width)} 0)" d="${WORDMARK_DOMAIN.d}"/>` +
-    '</g>';
+  const logo = `<g transform="translate(${fmt(lx)} ${fmt(ly)}) scale(${fmt(sc)})">${shapesSvg(l.shapes)}</g>`;
   return (
     `<rect width="${W}" height="${MAP_TOP}" fill="${P.paper}"/>` +
     textSvg(x0, 84, 'Red de transporte público del Gran Concepción', { size: 48, weight: 700 }) +

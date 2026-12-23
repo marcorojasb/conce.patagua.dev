@@ -1275,6 +1275,24 @@ step('S9 un solo mapa: GPS donde lo hay, estimadas solo donde no; «Toda la red�
   }),
 );
 
+step('S9b «Toda la red» con la foto del recolector: lo que trae al día no se pide de nuevo; solo lo que falta va en tandas', () =>
+  withSession({ url: `/?${BIOTREN_AND_INTERURBANS}`, network: 'fixtures' }, async (session) => {
+    const { page, vehicleQueries } = session;
+    const control = page.getByRole('region', { name: UI.microsMode });
+    const mine = await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.gps) > 0, 'GPS on the map');
+    // Con pocas líneas (una tanda) no se pide la foto.
+    if (session.networkQueries > 0) fail('A single batch asked the network snapshot.');
+    const before = vehicleQueries.length;
+    await control.getByRole('radio', { name: UI.scopeNetwork }).click();
+    await waitForUrl(page, (u) => param(u, 'red') === '1', 'Expected red=1 for "Toda la red"');
+    await waitForCanvas(page, (d) => Number(d.gps) > Number(mine.gps), `all-network scope adds the snapshot GPS vehicles (mine ${mine.gps})`);
+    if (session.networkQueries < 1) fail('«Toda la red» did not ask the network snapshot.');
+    const after = new Set(vehicleQueries.slice(before).flat());
+    for (const pair of ['24F:R', '24M:I', '201AUI:I', '401I:I']) if (after.has(pair)) fail(`${pair} came in the snapshot but was asked again.`);
+    if (after.size < 100) fail(`Only ${after.size} pairs missing from the snapshot were asked in batches.`);
+  }),
+);
+
 step('S10 herramientas: calidad de datos y fondo de pantalla con descarga', () =>
   withSession({ url: '/' }, async ({ page }) => {
     await capas(page);
@@ -4311,8 +4329,11 @@ step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se d
       await page.setViewportSize({ width, height: 664 });
       await visible(brand, `wiki brand at ${width} px`);
       const cut = await brand.evaluate((el) => {
-        const title = el.parentElement!;
-        return title.scrollWidth > title.clientWidth ? `${title.clientWidth}/${title.scrollWidth}` : null;
+        // El nombre de la vista entero, y la marca con él dentro de su lugar (sin pisar los botones).
+        for (const box of [el.parentElement!, el.parentElement!.parentElement!]) {
+          if (box.scrollWidth > box.clientWidth) return `${box.clientWidth}/${box.scrollWidth}`;
+        }
+        return null;
       });
       if (cut) fail(`The wiki brand is cut at ${width} px: ${cut}`);
     }

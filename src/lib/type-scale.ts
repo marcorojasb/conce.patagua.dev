@@ -30,7 +30,11 @@ export const TYPE_SCALE: readonly TypeStep[] = [
   { role: 'insignia', px: 22, label: 'Insignia', use: 'Solo el código en la insignia, en Roboto Condensed 700.' },
 ];
 
-/** Grosores de Inter: 400 normal, 500 medio (filas, botones), 600 seminegrita (títulos, horas). */
+/**
+ * Grosores de Inter: 400 normal, 500 medio (filas, botones), 600 seminegrita
+ * (horas, cifras). El 700 es de Roboto Condensed: la insignia (`font-condensed`)
+ * y los títulos (`font-display`), en la letra del logotipo.
+ */
 export const TYPE_WEIGHTS = ['normal', 'medium', 'semibold'] as const;
 
 export const TYPE_PX: Readonly<Record<TypeRole, number>> = Object.fromEntries(
