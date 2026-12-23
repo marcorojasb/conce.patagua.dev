@@ -1,20 +1,57 @@
 import { describe, expect, it } from 'vitest';
 import { findArticle } from './articles';
-import { chileDayNumber, DID_YOU_KNOW, DID_YOU_KNOW_PER_DAY, FEATURED_ARTICLES, forDay, splitLink } from './portal';
+import {
+  chileDayNumber,
+  DID_YOU_KNOW,
+  DID_YOU_KNOW_PER_DAY,
+  FEATURED_ARTICLES,
+  forDay,
+  NEWS,
+  NEWS_COUNT,
+  ONGOING,
+  splitLink,
+} from './portal';
+
+/** El texto tiene un solo enlace, entre corchetes, y se vuelve a armar igual. */
+function expectOneLink(text: string): void {
+  expect(text.match(/\[/g)?.length, text).toBe(1);
+  const { before, link, after } = splitLink(text);
+  expect(link.length, text).toBeGreaterThan(0);
+  expect(`${before}[${link}]${after}`).toBe(text);
+}
 
 describe('portada del wiki', () => {
-  it('destaca solo artículos que existen, sin repetir', () => {
-    for (const { slug } of FEATURED_ARTICLES) expect(findArticle(slug), slug).not.toBeNull();
+  it('destaca solo artículos que existen, sin repetir, con el tema enlazado', () => {
+    for (const { slug, blurb } of FEATURED_ARTICLES) {
+      expect(findArticle(slug), slug).not.toBeNull();
+      expectOneLink(blurb);
+    }
     expect(new Set(FEATURED_ARTICLES.map((f) => f.slug)).size).toBe(FEATURED_ARTICLES.length);
+  });
+
+  it('«Actualidad» enlaza artículos que existen, la más nueva primero y no después de su artículo', () => {
+    expect(NEWS.length).toBeGreaterThanOrEqual(NEWS_COUNT);
+    for (const item of NEWS) {
+      const article = findArticle(item.slug);
+      expect(article, item.slug).not.toBeNull();
+      expect(item.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      // El artículo ya cuenta el hecho: se actualizó ese día o después.
+      expect(article!.updated >= item.date, item.text).toBe(true);
+      expectOneLink(item.text);
+      expect(item.text.endsWith('.'), item.text).toBe(true);
+    }
+    const dates = NEWS.map((item) => item.date);
+    expect(dates).toEqual([...dates].sort().reverse());
+    for (const item of ONGOING) {
+      expect(findArticle(item.slug), item.slug).not.toBeNull();
+      expectOneLink(item.text);
+    }
   });
 
   it('cada «¿Sabías que…?» enlaza una vez a un artículo que existe', () => {
     for (const item of DID_YOU_KNOW) {
       expect(findArticle(item.slug), item.slug).not.toBeNull();
-      expect(item.text.match(/\[/g)?.length, item.text).toBe(1);
-      const { before, link, after } = splitLink(item.text);
-      expect(link.length).toBeGreaterThan(0);
-      expect(`${before}[${link}]${after}`).toBe(item.text);
+      expectOneLink(item.text);
       expect(item.text.startsWith('… que ')).toBe(true);
       expect(item.text.endsWith('?')).toBe(true);
     }
