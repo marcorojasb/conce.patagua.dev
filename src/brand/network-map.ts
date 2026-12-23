@@ -11,20 +11,21 @@
 // una pieza de la marca, en papel y en oscuro como el esquemático: sin colores,
 // logos ni formas de los planos de EFE, Red, la DTPR o el MTT.
 
+import { biobioBridge, type BiobioBridgeId } from '../data/biobio-bridges.ts';
 import { BIOTREN_IDENTITY, INTERURBAN_IDENTITY } from '../data/route-identity.ts';
 import { DIAGRAM_NODES, INTERCHANGES } from '../data/network-diagram-layout.ts';
 import {
   CENTRO_INSET,
+  CENTRO_INSET_HEAD,
   CENTRO_LANDMARKS,
   CENTRO_STREET_LABELS,
   CENTRO_ZONE,
   FLOW_CELL,
-  MAP_BRIDGE_KEY,
   MAP_BOTTOM,
   MAP_BRIDGES,
   MAP_LANDMARKS,
-  MAP_LEGEND,
   MAP_LENS,
+  MAP_PANELS,
   MAP_PLACE_LABELS,
   MAP_SIZE,
   MAP_STREET_LABELS,
@@ -35,8 +36,9 @@ import {
   type LabelSide,
 } from '../data/network-map-layout.ts';
 import { filletCorners, insetProjector, lensProjector, lensScaleAt, octilinear, offsetLine, simplifyPoints, smoothAlong, smoothPoints, type LatLng, type Point } from '../lib/network-map-flow.ts';
+import { bridgeCrossingText } from '../lib/bridge-crossings.ts';
 import { readableTextOn } from '../lib/utils.ts';
-import { DIAGRAM_PALETTES, lineColor, withDiagramTheme, type DiagramPalette, type DiagramTheme } from './diagram-kit.ts';
+import { DIAGRAM_PALETTES, lineColor, textWidth, withDiagramTheme, wrapText, type DiagramPalette, type DiagramTheme } from './diagram-kit.ts';
 import { isotipoParts, logotipoLayout } from './logo.ts';
 import { PIPE_TIERS } from './network-diagram.ts';
 import type { ShareGeography } from './share-card.ts';
@@ -75,6 +77,8 @@ export interface NetworkMapData {
     L2: ReadonlyArray<{ name: string; at: LatLng }>;
     track: { L1: ReadonlyArray<LatLng>; L2: ReadonlyArray<LatLng> };
   };
+  /** Por puente del Biobío, los recorridos que lo cruzan (src/lib/bridge-crossings.ts), como el esquemático. */
+  bridges: ReadonlyArray<{ id: BiobioBridgeId; codes: readonly string[] }>;
 }
 
 export interface NetworkMapSources {
@@ -172,10 +176,18 @@ export interface MapStroke {
   width: number;
 }
 
+/** Una tarjeta al margen (leyenda, puentes, título del recuadro) y lo que lleva adentro: textos, insignias y muestras. */
+export interface MapPanel {
+  what: string;
+  box: MapBox;
+  items: MapBox[];
+}
+
 interface Scene {
   labels: MapBox[];
   strokes: MapStroke[];
   discs: Array<{ what: string; at: Point; r: number }>;
+  panels: MapPanel[];
 }
 
 /** Muestras de trazos y discos en una grilla, para saber rápido si un rótulo pisa algo. */
@@ -232,20 +244,6 @@ function addDisc(what: string, at: Point, r: number) {
 }
 
 // --- Texto -------------------------------------------------------------------
-
-/** Ancho aproximado de un texto en Inter (sin medir: el SVG se arma sin DOM). */
-export function textWidth(text: string, size: number, weight = 400): number {
-  let em = 0;
-  for (const ch of text) {
-    if (ch === ' ') em += 0.26;
-    else if ('iljíI.,:;\'|!'.includes(ch)) em += 0.27;
-    else if ('mwMWÑ'.includes(ch)) em += 0.84;
-    else if (ch >= 'A' && ch <= 'Z') em += 0.68;
-    else if (/\d/.test(ch)) em += 0.6;
-    else em += 0.56;
-  }
-  return em * size * (weight >= 600 ? 1.05 : 1);
-}
 
 interface TextOptions {
   size: number;
@@ -379,6 +377,41 @@ function freeLabel(x: number, y: number, content: string, o: TextOptions): strin
   }
   return label(best!.x, best!.y, content, o);
 }
+
+// --- Tarjetas al margen ------------------------------------------------------
+
+const PANEL_INNER = MAP_PANELS.x1 - MAP_PANELS.x0 - 2 * MAP_PANELS.pad;
+
+/**
+ * Una tarjeta de la columna de la derecha (leyenda, puentes): junta lo que
+ * lleva con sus cajas, para que la escena pueda probar que nada se pisa ni se
+ * sale, y al cerrarla dibuja el fondo con el alto de lo que llevó.
+ */
+class Card {
+  private parts: string[] = [];
+  private items: MapBox[] = [];
+  text(x: number, y: number, content: string, o: TextOptions) {
+    this.items.push(...textBoxes(x, y, content, o));
+    this.parts.push(textSvg(x, y, content, o));
+  }
+  mark(what: string, svg: string, box: { x0: number; y0: number; x1: number; y1: number }) {
+    this.items.push({ text: what, ...box });
+    this.parts.push(svg);
+  }
+  close(what: string, top: number, bottom: number): string {
+    const box = { text: what, x0: MAP_PANELS.x0, y0: top, x1: MAP_PANELS.x1, y1: bottom };
+    scene?.labels.push(box);
+    scene?.panels.push({ what, box, items: this.items });
+    occupancy.addBox(box);
+    return `<rect x="${fmt(box.x0)}" y="${fmt(box.y0)}" width="${fmt(box.x1 - box.x0)}" height="${fmt(box.y1 - box.y0)}" rx="10" fill="${P.paper}" fill-opacity="0.94"/>` + this.parts.join('');
+  }
+}
+
+/** Dónde termina la tarjeta del recuadro del centro (y empieza, con aire, la de los puentes). */
+const CENTRO_CARD = {
+  y0: CENTRO_INSET.at[1] - CENTRO_INSET_HEAD,
+  y1: CENTRO_INSET.at[1] + CENTRO_INSET.size[1] + 12,
+};
 
 // --- Fondo -------------------------------------------------------------------
 
@@ -628,12 +661,6 @@ function placeLabels(): string {
 }
 
 /** Punto de una calle más cerca de `near` y la dirección de la calle ahí, en un largo `len`. */
-function alongRoad(roads: readonly NetworkMapRoad[], name: string, near: LatLng, len: number): { mid: Point; angle: number } | null {
-  const road = roads.find((r) => r.name === name);
-  if (!road) return null;
-  return alongLines(road.lines.map((l) => l.map(project)), project(near), len);
-}
-
 function alongLines(lines: readonly Point[][], target: Point, len: number): { mid: Point; angle: number } | null {
   let best: { line: Point[]; i: number; t: number; d: number } | null = null;
   for (const line of lines) {
@@ -665,18 +692,57 @@ function alongLines(lines: readonly Point[][], target: Point, len: number): { mi
   return { mid: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], angle };
 }
 
+/**
+ * Rótulo de una calle: sobre su eje o, si por ahí va una línea, a su lado y
+ * paralelo. Parte cerca de `near` y se corre a lo largo de la calle (de a 16
+ * puntos, hasta `reach` pasos por lado) al tramo que menos moleste. Un nombre
+ * de calle es fondo: si en todo ese largo pisa una línea, una estación u otro
+ * rótulo, no va.
+ */
+function roadLabel(lines: readonly Point[][], near: Point, text: string, reach: number, bounds: { x0: number; y0: number; x1: number; y1: number }, own = ''): string {
+  const size = MAP_MIN_TEXT;
+  const len = textWidth(text, size, 500);
+  const first = alongLines(lines, near, len);
+  if (!first) return '';
+  const r0 = (first.angle * Math.PI) / 180;
+  let best: { at: { mid: Point; angle: number }; cost: number; blocked: boolean } | null = null;
+  for (let step = 0; step <= 2 * reach; step++) {
+    const k = step % 2 ? (step + 1) / 2 : -step / 2;
+    const target: Point = [first.mid[0] + Math.cos(r0) * k * 16, first.mid[1] + Math.sin(r0) * k * 16];
+    const on = k === 0 ? first : alongLines(lines, target, len);
+    if (!on) continue;
+    const r = (on.angle * Math.PI) / 180;
+    for (const side of [0, 1, -1, 1.5, -1.5]) {
+      // De lado: lo justo para que la letra no toque una línea de 7 puntos sobre la calle.
+      const shift = side * (size * 0.5 + 8);
+      const at = { mid: [on.mid[0] - Math.sin(r) * shift, on.mid[1] + Math.cos(r) * shift] as Point, angle: on.angle };
+      const { cost, blocked } = streetLabelCost(at, len, size, bounds);
+      const total = cost + Math.abs(k) * 0.3 + Math.abs(side) * 2;
+      if (!best || (best.blocked && !blocked) || (best.blocked === blocked && total < best.cost)) best = { at, cost: total, blocked };
+    }
+  }
+  if (!best || best.blocked) return '';
+  const at = best.at;
+  const r = (at.angle * Math.PI) / 180;
+  // La línea base corrida para que la letra quede centrada en `at`.
+  const [x, y] = [at.mid[0] - Math.sin(r) * size * 0.35, at.mid[1] + Math.cos(r) * size * 0.35];
+  const [ux, uy] = [Math.cos(r), Math.sin(r)];
+  addStroke({ what: `calle ${text}${own}`, points: [[at.mid[0] - (ux * len) / 2, at.mid[1] - (uy * len) / 2], [at.mid[0] + (ux * len) / 2, at.mid[1] + (uy * len) / 2]], width: size });
+  return textSvg(x, y, text, { size, italic: true, weight: 500, fill: P.muted, anchor: 'middle', rotate: at.angle, halo: P.paper });
+}
+
 function streetLabelsSvg(roads: readonly NetworkMapRoad[]): string {
+  const bounds = { x0: 0, y0: MAP_TOP, x1: W, y1: MAP_BOTTOM };
   return MAP_STREET_LABELS.map(({ road, text, near }) => {
-    const size = MAP_MIN_TEXT;
-    const len = textWidth(text, size);
-    const at = alongRoad(roads, road, near, len);
-    if (!at) throw new Error(`Plano sobre la ciudad: no está la calle ${road}`);
-    const r = (at.angle * Math.PI) / 180;
-    // Sobre la calle, con la línea base corrida para que la letra quede centrada en el eje.
-    const [x, y] = [at.mid[0] - Math.sin(r) * size * 0.35, at.mid[1] + Math.cos(r) * size * 0.35];
-    const [ux, uy] = [Math.cos(r), Math.sin(r)];
-    addStroke({ what: `calle ${text}`, points: [[at.mid[0] - (ux * len) / 2, at.mid[1] - (uy * len) / 2], [at.mid[0] + (ux * len) / 2, at.mid[1] + (uy * len) / 2]], width: size });
-    return textSvg(x, y, text, { size, italic: true, weight: 500, fill: P.muted, anchor: 'middle', rotate: at.angle, halo: P.paper });
+    const found = roads.find((r) => r.name === road);
+    if (!found) throw new Error(`Plano sobre la ciudad: no está la calle ${road}`);
+    return roadLabel(
+      found.lines.map((l) => l.map(project)),
+      project(near),
+      text,
+      12,
+      bounds,
+    );
   }).join('');
 }
 
@@ -753,28 +819,33 @@ function bridgeMarkersSvg(): string {
   return MAP_BRIDGES.map((b, i) => {
     const [x, y] = project(b.at);
     // Con aire alrededor: un rótulo pegado al número se lee como parte de él («4 Concepción»).
-    addDisc(`puente ${b.name}`, [x, y], BRIDGE_MARKER_R + 6);
+    addDisc(`puente ${biobioBridge(b.id).name}`, [x, y], BRIDGE_MARKER_R + 6);
     return bridgeMarker(x, y, i + 1);
   }).join('');
 }
 
-function bridgeKeySvg(): string {
-  const [x0, top] = MAP_BRIDGE_KEY;
+/** Quiénes cruzan un puente, como lo dice su clave. */
+export function bridgeCrossing(data: NetworkMapData, id: BiobioBridgeId): string {
+  return bridgeCrossingText(data.bridges.find((b) => b.id === id)?.codes ?? [], biobioBridge(id).otherwise);
+}
+
+function bridgeKeySvg(data: NetworkMapData): string {
+  const card = new Card();
+  const top = CENTRO_CARD.y1 + MAP_PANELS.gap;
+  const x0 = MAP_PANELS.x0 + MAP_PANELS.pad;
   const lh = MAP_MIN_TEXT * 1.15;
-  const parts = [textSvg(x0, top, 'Puentes del Biobío', { size: 20, weight: 700 })];
-  let y = top + 34;
+  const textX = x0 + 2 * BRIDGE_MARKER_R + 12;
+  card.text(x0, top + 40, 'Puentes del Biobío', { size: 20, weight: 700 });
+  let y = top + 74;
   MAP_BRIDGES.forEach((b, i) => {
-    parts.push(
-      bridgeMarker(x0 + BRIDGE_MARKER_R + 2, y - 6, i + 1),
-      textSvg(x0 + 2 * BRIDGE_MARKER_R + 12, y, b.name, { size: MAP_MIN_TEXT, weight: 700 }),
-      textSvg(x0 + 2 * BRIDGE_MARKER_R + 12, y + lh, b.crossing, { size: MAP_MIN_TEXT, fill: P.muted }),
-    );
-    y += lh * 2 + 10;
+    const [cx, cy] = [x0 + BRIDGE_MARKER_R + 2, y - 6];
+    card.mark(`puente ${i + 1}`, bridgeMarker(cx, cy, i + 1), { x0: cx - BRIDGE_MARKER_R, y0: cy - BRIDGE_MARKER_R, x1: cx + BRIDGE_MARKER_R, y1: cy + BRIDGE_MARKER_R });
+    card.text(textX, y, biobioBridge(b.id).name, { size: MAP_MIN_TEXT, weight: 700 });
+    const crossing = wrapText(bridgeCrossing(data, b.id), MAP_MIN_TEXT, x0 + PANEL_INNER - textX);
+    card.text(textX, y + lh, crossing, { size: MAP_MIN_TEXT, fill: P.muted });
+    y += lh * (1 + crossing.split('\n').length) + 10;
   });
-  const box = { text: 'puentes', x0: x0 - 24, y0: top - 44, x1: W - 20, y1: y - 10 };
-  scene?.labels.push(box);
-  occupancy.addBox(box);
-  return `<rect x="${fmt(box.x0)}" y="${fmt(box.y0)}" width="${fmt(box.x1 - box.x0)}" height="${fmt(box.y1 - box.y0)}" rx="10" fill="${P.paper}" fill-opacity="0.94"/>` + parts.join('');
+  return card.close('puentes', top, y - 10);
 }
 
 // --- Centro ------------------------------------------------------------------
@@ -789,14 +860,12 @@ function centroZoneSvg(): string {
   return `<path d="${pathOf(pts, true)}" fill="${P.pipeFill}" stroke="${P.pipeEdge}" stroke-width="${PIPE_CASING * 2}" stroke-linejoin="round"/>`;
 }
 
-/** Calle del recuadro por nombre: junta las de igual nombre (avenida y calle, peatonal). */
-function insetAlong(streets: readonly NetworkMapStreet[], name: string, near: LatLng, len: number) {
-  const lines = streets.filter((s) => s.name === name).flatMap((s) => s.lines);
-  return alongLines(lines.map((l) => l.map(projectInset)), projectInset(near), len);
-}
-
-/** Cuánto molesta un rótulo de calle (girado, sobre su eje): lo que pisa y si se sale del marco. */
-function streetLabelCost(at: { mid: Point; angle: number }, len: number, size: number, bounds: { x0: number; y0: number; x1: number; y1: number }): number {
+/**
+ * Cuánto molesta un rótulo de calle (girado, sobre su eje): lo que pisa y si
+ * se sale del marco. `blocked`: pisa algo que no es un corredor (los nombres
+ * van sobre la calle, y por la calle van las micros).
+ */
+function streetLabelCost(at: { mid: Point; angle: number }, len: number, size: number, bounds: { x0: number; y0: number; x1: number; y1: number }): { cost: number; blocked: boolean } {
   const r = (at.angle * Math.PI) / 180;
   const [ux, uy] = [Math.cos(r), Math.sin(r)];
   const hits = new Set<string>();
@@ -807,7 +876,7 @@ function streetLabelCost(at: { mid: Point; angle: number }, len: number, size: n
     if (x - h < bounds.x0 || x + h > bounds.x1 || y - h < bounds.y0 || y + h > bounds.y1) out = true;
     for (const w of occupancy.hits({ text: '', x0: x - h, y0: y - h, x1: x + h, y1: y + h }, 1)) hits.add(w);
   }
-  return (out ? 1000 : 0) + [...hits].reduce((sum, w) => sum + hitCost(w), 0);
+  return { cost: (out ? 1000 : 0) + [...hits].reduce((sum, w) => sum + hitCost(w), 0), blocked: out || [...hits].some((w) => hitCost(w) > 1) };
 }
 
 function insetSvg(data: NetworkMapData, g: ShareGeography, streets: readonly NetworkMapStreet[]): string {
@@ -879,32 +948,23 @@ function insetSvg(data: NetworkMapData, g: ShareGeography, streets: readonly Net
   occupancy.addBox({ text: 'escala del recuadro', x0: x0 + w - 24 - bar, y0: y0 + h - 46, x1: x0 + w - 8, y1: y0 + h - 8 });
   const streetFrame = { ...frame, y1: y0 + h - 6 };
   for (const { road, text, near } of CENTRO_STREET_LABELS) {
-    const size = MAP_MIN_TEXT;
-    const len = textWidth(text, size, 500);
-    const first = insetAlong(streets, road, near, len);
-    if (!first) throw new Error(`Plano sobre la ciudad: no está la calle ${road} en el centro`);
-    // Corre el rótulo a lo largo de su calle hasta un tramo libre y dentro del marco.
-    const r0 = (first.angle * Math.PI) / 180;
-    let best: { at: { mid: Point; angle: number }; cost: number } | null = null;
-    for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) {
-      const target: Point = [first.mid[0] + Math.cos(r0) * k * 16, first.mid[1] + Math.sin(r0) * k * 16];
-      const at = k === 0 ? first : alongLines(streets.filter((s) => s.name === road).flatMap((s) => s.lines.map((l) => l.map(projectInset))), target, len);
-      if (!at) continue;
-      const cost = streetLabelCost(at, len, size, streetFrame) + Math.abs(k) * 0.3;
-      if (!best || cost < best.cost) best = { at, cost };
-    }
-    const at = best!.at;
-    const r = (at.angle * Math.PI) / 180;
-    const [x, y] = [at.mid[0] - Math.sin(r) * size * 0.35, at.mid[1] + Math.cos(r) * size * 0.35];
-    const [ux, uy] = [Math.cos(r), Math.sin(r)];
-    addStroke({ what: `calle ${text} (centro)`, points: [[at.mid[0] - (ux * len) / 2, at.mid[1] - (uy * len) / 2], [at.mid[0] + (ux * len) / 2, at.mid[1] + (uy * len) / 2]], width: size });
-    labels.push(textSvg(x, y, text, { size, italic: true, weight: 500, fill: P.muted, anchor: 'middle', rotate: at.angle, halo: P.paper }));
+    const lines = streets.filter((st) => st.name === road).flatMap((st) => st.lines.map((l) => l.map(projectInset)));
+    if (!lines.length) throw new Error(`Plano sobre la ciudad: no está la calle ${road} en el centro`);
+    labels.push(roadLabel(lines, projectInset(near), text, 6, streetFrame, ' (centro)'));
   }
   const [rx, ry] = projectInset([-36.8384, -73.0612]);
   labels.push(textSvg(rx, ry, 'Río Biobío', { size: 18, italic: true, weight: 500, fill: P.waterLabel, anchor: 'middle', rotate: -35 }));
   scene?.labels.push(box);
   occupancy.addBox(box);
+  // La tarjeta: el título arriba y el mapa con su marco; a la escena entra la franja del título.
+  const head = { text: 'Centro de Concepción', x0: MAP_PANELS.x0, y0: CENTRO_CARD.y0, x1: MAP_PANELS.x1, y1: y0 - 2 };
+  const title = { x: MAP_PANELS.x0 + MAP_PANELS.pad, y: y0 - 14 };
+  scene?.labels.push(head);
+  scene?.panels.push({ what: 'centro', box: { text: 'centro', x0: MAP_PANELS.x0, y0: CENTRO_CARD.y0, x1: MAP_PANELS.x1, y1: CENTRO_CARD.y1 }, items: textBoxes(title.x, title.y, head.text, { size: 20, weight: 700 }) });
+  occupancy.addBox({ text: 'centro', x0: MAP_PANELS.x0, y0: CENTRO_CARD.y0, x1: MAP_PANELS.x1, y1: CENTRO_CARD.y1 });
   return (
+    `<rect x="${MAP_PANELS.x0}" y="${fmt(CENTRO_CARD.y0)}" width="${MAP_PANELS.x1 - MAP_PANELS.x0}" height="${fmt(CENTRO_CARD.y1 - CENTRO_CARD.y0)}" rx="10" fill="${P.paper}" fill-opacity="0.94"/>` +
+    textSvg(title.x, title.y, head.text, { size: 20, weight: 700 }) +
     `<clipPath id="centro"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="10"/></clipPath>` +
     `<g clip-path="url(#centro)"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="${P.land}"/>` +
     `<g fill="${P.water}">${water}</g>` +
@@ -916,8 +976,6 @@ function insetSvg(data: NetworkMapData, g: ShareGeography, streets: readonly Net
     labels.join('') +
     '</g>' +
     `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="10" fill="none" stroke="${P.ink}" stroke-width="2"/>` +
-    `<rect x="${x0}" y="${y0 - 44}" width="${w}" height="40" fill="${P.paper}" fill-opacity="0.94"/>` +
-    textSvg(x0, y0 - 14, 'Centro de Concepción', { size: 20, weight: 700 }) +
     `<path d="M${fmt(x0 + w - 16 - bar)} ${fmt(y0 + h - 18)}h${fmt(bar)}" stroke="${P.ink}" stroke-width="4"/>` +
     textSvg(x0 + w - 16 - bar / 2, y0 + h - 28, '200 m', { size: MAP_MIN_TEXT, anchor: 'middle', halo: P.paper })
   );
@@ -950,16 +1008,19 @@ function header(): string {
   );
 }
 
-function badge(x: number, y: number, code: string, color: string, size = MAP_MIN_TEXT): { svg: string; width: number } {
-  const w = code.length * size * 0.6 + size * 0.9;
+function badge(x: number, y: number, code: string, color: string, size = MAP_MIN_TEXT): { svg: string; width: number; box: { x0: number; y0: number; x1: number; y1: number } } {
+  const w = badgeWidth(code, size);
   const h = size * 1.45;
   return {
     width: w,
+    box: { x0: x, y0: y - h / 2, x1: x + w, y1: y + h / 2 },
     svg:
       `<rect x="${fmt(x)}" y="${fmt(y - h / 2)}" width="${fmt(w)}" height="${fmt(h)}" rx="${fmt(h * 0.28)}" fill="${color}"/>` +
       textSvg(x + w / 2, y + size * 0.36, code, { size, weight: 500, fill: readableTextOn(color), anchor: 'middle', family: MONO }),
   };
 }
+
+const badgeWidth = (code: string, size = MAP_MIN_TEXT) => code.length * size * 0.6 + size * 0.9;
 
 function pipeSample(x: number, y: number, len: number, width: number): string {
   return (
@@ -971,84 +1032,113 @@ function pipeSample(x: number, y: number, len: number, width: number): string {
 const NETWORK_DESTINATION: Record<string, string> = {
   'Interurbano Santa Juana': 'a Patagual y Santa Juana',
   'Interurbano Lota': 'a Coronel y Lota',
-  'Interurbano Tomé': 'a Penco, Lirquén,\nTomé y Dichato',
+  'Interurbano Tomé': 'a Penco, Lirquén, Tomé y Dichato',
 };
 
+/**
+ * La leyenda: el Biotrén a lo ancho (sus líneas se nombran de punta a punta),
+ * debajo dos columnas (micros urbanas e interurbanos) y al final las calles,
+ * a lo ancho. Los textos se parten por su ancho medido, nunca a mano.
+ */
 function legendSvg(data: NetworkMapData): string {
-  const [x0, top] = MAP_LEGEND;
-  const parts: string[] = [];
+  const card = new Card();
+  const top = MAP_PANELS.top;
+  const left = MAP_PANELS.x0 + MAP_PANELS.pad;
+  const colGap = 20;
+  const colW = (PANEL_INNER - colGap) / 2;
+  const right = left + colW + colGap;
   const row = 30;
-  const colW = 236;
   const lh = MAP_MIN_TEXT * 1.15;
-  const heading = (x: number, y: number, t: string) => parts.push(textSvg(x, y, t, { size: 20, weight: 700 }));
+  const section = row * 1.5;
+  /** Las muestras van centradas en una franja de este ancho; el texto, después. */
+  const SAMPLE = 44;
+  const TEXT_AT = SAMPLE + 8;
+  const body = { size: MAP_MIN_TEXT };
+  const lines = (t: string) => t.split('\n').length;
+  const heading = (x: number, y: number, t: string) => card.text(x, y, t, { size: 20, weight: 700 });
+  const ring = (what: string, cx: number, cy: number, r: number, stroke: string, width: number) =>
+    card.mark(what, `<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${r}" fill="${P.paper}" stroke="${stroke}" stroke-width="${width}"/>`, {
+      x0: cx - r - width / 2,
+      y0: cy - r - width / 2,
+      x1: cx + r + width / 2,
+      y1: cy + r + width / 2,
+    });
   const roadSample = (x: number, y: number, kind: NetworkMapRoad['kind']) =>
-    parts.push(
-      `<rect x="${fmt(x)}" y="${fmt(y - 18)}" width="44" height="24" rx="4" fill="${P.land}"/>`,
-      `<path d="M${fmt(x + 6)} ${fmt(y - 6)}h32" stroke="${P.roadCasing[kind]}" stroke-width="${ROAD_WIDTH[kind] + 2}" stroke-linecap="round"/>`,
-      `<path d="M${fmt(x + 6)} ${fmt(y - 6)}h32" stroke="${P.road}" stroke-width="${ROAD_WIDTH[kind]}" stroke-linecap="round"/>`,
+    card.mark(
+      `calle ${kind}`,
+      `<rect x="${fmt(x)}" y="${fmt(y - 18)}" width="${SAMPLE}" height="24" rx="4" fill="${P.land}"/>` +
+        `<path d="M${fmt(x + 6)} ${fmt(y - 6)}h${SAMPLE - 12}" stroke="${P.roadCasing[kind]}" stroke-width="${ROAD_WIDTH[kind] + 2}" stroke-linecap="round"/>` +
+        `<path d="M${fmt(x + 6)} ${fmt(y - 6)}h${SAMPLE - 12}" stroke="${P.road}" stroke-width="${ROAD_WIDTH[kind]}" stroke-linecap="round"/>`,
+      { x0: x, y0: y - 18, x1: x + SAMPLE, y1: y + 6 },
     );
 
-  // Columna izquierda: Biotrén y micros urbanas.
-  let x = x0;
-  let y = top;
-  const sampleX = x + 50;
-  heading(x, y, 'Biotrén');
+  // Biotrén, a lo ancho.
+  let y = top + 40;
+  heading(left, y, 'Biotrén');
   y += row + 4;
   for (const line of ['L1', 'L2'] as const) {
     const st = data.biotren[line];
-    parts.push(badge(x, y - 6, line, lineColor(BIOTREN_IDENTITY[line])).svg, textSvg(sampleX, y, `${st[0].name} a\n${st[st.length - 1].name}`, { size: MAP_MIN_TEXT }));
-    y += row + lh;
+    const b = badge(left + (SAMPLE - badgeWidth(line)) / 2, y - 6, line, lineColor(BIOTREN_IDENTITY[line]));
+    card.mark(line, b.svg, b.box);
+    const t = wrapText(`${st[0].name} a ${st[st.length - 1].name}`, MAP_MIN_TEXT, PANEL_INNER - TEXT_AT);
+    card.text(left + TEXT_AT, y, t, body);
+    y += row + lh * (lines(t) - 1);
   }
-  parts.push(
-    `<circle cx="${fmt(x + 18)}" cy="${fmt(y - 6)}" r="5" fill="${P.paper}" stroke="${lineColor(BIOTREN_IDENTITY.L1)}" stroke-width="2.5"/>`,
-    textSvg(sampleX, y, 'Estación', { size: MAP_MIN_TEXT }),
-  );
-  y += row * 1.7;
-  heading(x, y, 'Micros urbanas');
+  ring('estación', left + SAMPLE / 2, y - 6, 5, lineColor(BIOTREN_IDENTITY.L1), 2.5);
+  card.text(left + TEXT_AT, y, 'Estación', body);
+  y += section;
+  const columnsTop = y;
+
+  // Columna izquierda: micros urbanas.
+  heading(left, y, 'Micros urbanas');
   y += row - 2;
-  parts.push(textSvg(x, y, 'Recorridos que usan la calle', { size: MAP_MIN_TEXT, fill: P.muted }));
-  y += row + 2;
+  const note = wrapText('Recorridos que usan la calle', MAP_MIN_TEXT, colW);
+  card.text(left, y, note, { size: MAP_MIN_TEXT, fill: P.muted });
+  y += row + 2 + lh * (lines(note) - 1);
   for (const t of PIPE_TIERS.filter((tier) => tier.min >= 4)) {
-    parts.push(pipeSample(x + 6, y - 6, 32, t.width * PIPE_SCALE), textSvg(sampleX, y, t.label, { size: MAP_MIN_TEXT }));
+    const width = t.width * PIPE_SCALE;
+    const r = width / 2 + PIPE_CASING;
+    const len = SAMPLE - 2 * r;
+    card.mark(`corredor ${t.label}`, pipeSample(left + r, y - 6, len, width), { x0: left, y0: y - 6 - r, x1: left + SAMPLE, y1: y - 6 + r });
+    card.text(left + TEXT_AT, y, t.label, body);
     y += row;
   }
-  parts.push(
-    `<circle cx="${fmt(x + 22)}" cy="${fmt(y - 6)}" r="6.5" fill="${P.paper}" stroke="${P.ink}" stroke-width="2.5"/>`,
-    textSvg(sampleX, y, 'Lugar clave', { size: MAP_MIN_TEXT }),
-  );
-  const leftBottom = y;
+  ring('lugar clave', left + SAMPLE / 2, y - 6, 6.5, P.ink, 2.5);
+  card.text(left + TEXT_AT, y, 'Lugar clave', body);
+  const leftLast = y;
 
-  // Columna derecha: interurbanos y calles.
-  x = x0 + colW;
-  y = top;
-  heading(x, y, 'Interurbanos');
+  // Columna derecha: interurbanos, con las insignias de cada red y adónde va.
+  y = columnsTop;
+  heading(right, y, 'Interurbanos');
+  let last = y;
   y += row + 4;
   for (const net of sortedNetworks(data.interurban)) {
-    let bx = x;
+    let bx = right;
     for (const code of net.codes) {
+      if (bx > right && bx + badgeWidth(code) > right + colW) {
+        bx = right;
+        y += row - 4;
+      }
       const b = badge(bx, y - 6, code, networkColor([code]));
-      parts.push(b.svg);
+      card.mark(code, b.svg, b.box);
       bx += b.width + 5;
     }
     y += row - 4;
-    const dest = NETWORK_DESTINATION[net.network] ?? net.network;
-    parts.push(textSvg(x, y, dest, { size: MAP_MIN_TEXT }));
-    y += lh * (dest.split('\n').length - 1) + row + 4;
+    const dest = wrapText(NETWORK_DESTINATION[net.network] ?? net.network, MAP_MIN_TEXT, colW);
+    card.text(right, y, dest, body);
+    last = y + lh * (lines(dest) - 1);
+    y = last + row + 4;
   }
-  y += row * 0.5;
-  heading(x, y, 'Calles y rutas');
-  y += row + 4;
-  roadSample(x, y, 'motorway');
-  parts.push(textSvg(x + 50, y, 'Autopista o ruta', { size: MAP_MIN_TEXT }));
-  y += row;
-  roadSample(x, y, 'primary');
-  parts.push(textSvg(x + 50, y, 'Avenida', { size: MAP_MIN_TEXT }));
-  const bottom = Math.max(leftBottom, y) + 22;
 
-  const box = { text: 'leyenda', x0: x0 - 22, y0: top - 40, x1: W - 20, y1: bottom };
-  scene?.labels.push(box);
-  occupancy.addBox(box);
-  return `<rect x="${fmt(box.x0)}" y="${fmt(box.y0)}" width="${fmt(box.x1 - box.x0)}" height="${fmt(box.y1 - box.y0)}" rx="10" fill="${P.paper}" fill-opacity="0.94"/>` + parts.join('');
+  // Calles, a lo ancho: las dos muestras en un renglón.
+  y = Math.max(leftLast, last) + section;
+  heading(left, y, 'Calles y rutas');
+  y += row + 4;
+  roadSample(left, y, 'motorway');
+  card.text(left + TEXT_AT, y, 'Autopista o ruta', body);
+  roadSample(right, y, 'primary');
+  card.text(right + TEXT_AT, y, 'Avenida', body);
+  return card.close('leyenda', top, y + 22);
 }
 
 /** Dos escalas: en el centro y a 20 km, para que se vea que la lupa achica hacia afuera. */
@@ -1103,7 +1193,7 @@ export function networkMapAlt(data: NetworkMapData): string {
 }
 
 export function networkMapScene(sources: NetworkMapSources, theme: DiagramTheme = 'light'): Scene {
-  scene = { labels: [], strokes: [], discs: [] };
+  scene = { labels: [], strokes: [], discs: [], panels: [] };
   try {
     networkMapSvg(sources, theme);
     return scene;
@@ -1139,7 +1229,7 @@ function drawNetworkMap({ data, geography, roads, centroStreets }: NetworkMapSou
     stationsDiscs(data) +
     placeDiscs() +
     '</g>';
-  const legend = legendSvg(data) + bridgeKeySvg() + insetSvg(data, geography, centroStreets);
+  const legend = legendSvg(data) + bridgeKeySvg(data) + insetSvg(data, geography, centroStreets);
   // Primero lo que tiene lugar fijo (calles) y lo que nombra un disco; después lo que se puede correr.
   const labels = streetLabelsSvg(roads) + placeLabels() + stationLabels(data) + landmarksSvg() + waterLabelsSvg(geography) + neighbourhoodsSvg(geography);
   return (
