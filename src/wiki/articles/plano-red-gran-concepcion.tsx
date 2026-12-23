@@ -57,7 +57,7 @@ const stations = new Set([...NETWORK_DIAGRAM.biotren.L1, ...NETWORK_DIAGRAM.biot
 const DOWNLOADS = [
   { href: NETWORK_DIAGRAM_FILES.pdf, label: 'PDF para imprimir', note: 'A2 vertical (420 × 594 mm), con la letra incluida.' },
   { href: NETWORK_DIAGRAM_FILES.png, label: 'PNG', note: `${DIAGRAM_SIZE.width * 2} × ${DIAGRAM_SIZE.height * 2} px, para pantallas y redes.` },
-  { href: NETWORK_DIAGRAM_FILES.svg, label: 'SVG', note: 'Vectorial, para editar o ampliar. Usa Inter y JetBrains Mono si están instaladas.' },
+  { href: NETWORK_DIAGRAM_FILES.svg, label: 'SVG', note: 'Vectorial, para editar o ampliar. Usa Inter, Roboto Condensed y JetBrains Mono si están instaladas.' },
 ];
 
 /**
