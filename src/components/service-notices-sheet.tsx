@@ -38,7 +38,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { useClock } from '@/hooks/use-clock';
 import { noticeWhenLabel } from '@/lib/service-notices';
-import { ANOMALIES_REFRESH_MS } from '@/realtime/anomalies';
 import type { SurfaceChrome } from '@/types/ui-contracts';
 
 export function ServiceNoticesSheet({
@@ -52,7 +51,7 @@ export function ServiceNoticesSheet({
 }) {
   const now = useClock(CLOCK_MS);
   const closed = useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
-  const { notices, cortes, gps, anomalies, ids } = useActiveNotices(now, ANOMALIES_REFRESH_MS);
+  const { notices, cortes, gps, anomalies, ids } = useActiveNotices(now);
   // Con un solo aviso, abierto: no hay lista que recorrer. Los desvíos del GPS que terminaron también son una fila.
   const rows = notices.length + (cortes.length > 0 ? 1 : 0) + (gps.length > 0 ? 1 : 0) + anomalyRowCount(anomalies);
   const single = rows === 1;

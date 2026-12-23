@@ -8,17 +8,17 @@ import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
 import { NO_ANOMALIES, resolveAnomalies, tacoDrawings, type ResolvedAnomalies, type TacoDrawing } from '@/lib/anomalies';
 import type { DetourView } from '@/lib/detour-map';
-import { ANOMALIES_REFRESH_MS, currentAnomalies, useAnomalies } from '@/realtime/anomalies';
+import { currentAnomalies, useAnomalies } from '@/realtime/anomalies';
 
 const CLOCK_MS = 60_000;
 
 /**
  * Lo que dicen ahora los detectores, en líneas y paraderos del visor (vacío
- * mientras no llega, si falla o si la evaluación es vieja). `every`: cada
- * cuánto se quiere al día; sin `enabled`, no se pide.
+ * mientras no llega, si falla o si la evaluación es vieja). Sin `enabled`, no
+ * se pide.
  */
-export function useResolvedAnomalies(enabled = true, every = ANOMALIES_REFRESH_MS): ResolvedAnomalies {
-  const raw = useAnomalies(enabled, every);
+export function useResolvedAnomalies(enabled = true): ResolvedAnomalies {
+  const raw = useAnomalies(enabled);
   const routesVersion = useRoutesVersion();
   // La edad de la evaluación se mira al minuto.
   const minute = Math.floor(useClock(CLOCK_MS, enabled) / 60_000);

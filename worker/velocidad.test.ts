@@ -136,7 +136,7 @@ describe('worker/velocidad', () => {
     });
     const res = await speedRoutes(binding)['/api/detours'].GET!(new Request('https://x.test/api/detours'));
     expect(res.status).toBe(200);
-    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=300');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
     expect(await res.json()).toEqual({
       network: NETWORK,
       generatedAt: iso(10),
