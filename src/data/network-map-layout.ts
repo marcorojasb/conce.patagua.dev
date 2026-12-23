@@ -6,6 +6,7 @@
 // GTFS (scripts/build-network-map.ts → network-map.generated.ts) y la costa,
 // el río y las calles de OpenStreetMap.
 
+import type { BiobioBridgeId } from './biobio-bridges.ts';
 import type { LatLng, MapLens } from '@/lib/network-map-flow';
 
 /** Afiche A1 vertical (594 × 841 mm) en puntos: el doble de superficie que el esquemático. */
@@ -34,10 +35,24 @@ export const CENTRO_ZONE: readonly LatLng[] = [
   [-36.8345, -73.0567],
 ];
 
-/** Recuadro del centro: esquina de arriba a la izquierda y tamaño en puntos, centro y escala. */
+/**
+ * Columna de tarjetas a la derecha, en tierra al este: la leyenda arriba, el
+ * centro al medio y los puentes abajo, del mismo ancho. Bordes de las
+ * tarjetas, margen del texto adentro y aire entre una y otra, en puntos.
+ */
+export const MAP_PANELS = { x0: 1152, x1: MAP_SIZE.width - 20, top: 230, pad: 22, gap: 20 } as const;
+
+/** Alto de la franja del título del recuadro del centro, dentro de su tarjeta. */
+export const CENTRO_INSET_HEAD = 46;
+
+/**
+ * Recuadro del centro: esquina de arriba a la izquierda y tamaño del mapa en
+ * puntos, centro y escala. Va en su tarjeta, bajo la leyenda, con 12 puntos
+ * de margen a los lados.
+ */
 export const CENTRO_INSET = {
-  at: [1150, 780] as const,
-  size: [500, 560] as const,
+  at: [MAP_PANELS.x0 + 12, 776] as const,
+  size: [MAP_PANELS.x1 - MAP_PANELS.x0 - 24, 560] as const,
   center: [-36.8272, -73.0528] as LatLng,
   ptPerKm: 200,
 };
@@ -185,13 +200,17 @@ export const MAP_STREET_LABELS: ReadonlyArray<{ road: string; text: string; near
   { road: 'Ruta Interportuaria', text: 'Interportuaria', near: [-36.76, -73.07] },
 ];
 
-/** Los puentes sobre el Biobío, de la desembocadura hacia arriba (como el esquemático). */
-export const MAP_BRIDGES: ReadonlyArray<{ name: string; crossing: string; at: LatLng }> = [
-  { name: 'Industrial', crossing: 'abrió en 2025', at: [-36.8234, -73.1355] },
-  { name: 'Juan Pablo II', crossing: '201, 302, 304 y la 23AQ', at: [-36.8239, -73.0919] },
-  { name: 'Ferroviario', crossing: 'Biotrén L2', at: [-36.8306, -73.0816] },
-  { name: 'Llacolén', crossing: '18 recorridos', at: [-36.8363, -73.0812] },
-  { name: 'Bicentenario', crossing: '23CH y 24TR', at: [-36.8403, -73.0705] },
+/**
+ * Los puentes sobre el Biobío, de la desembocadura hacia arriba (como el
+ * esquemático): dónde va su número. Nombre y quiénes lo cruzan, de
+ * biobio-bridges.ts y del build.
+ */
+export const MAP_BRIDGES: ReadonlyArray<{ id: BiobioBridgeId; at: LatLng }> = [
+  { id: 'industrial', at: [-36.8234, -73.1355] },
+  { id: 'juan-pablo-ii', at: [-36.8239, -73.0919] },
+  { id: 'ferroviario', at: [-36.8306, -73.0816] },
+  { id: 'llacolen', at: [-36.8363, -73.0812] },
+  { id: 'bicentenario', at: [-36.8403, -73.0705] },
 ];
 
 /** Referencias sin disco (en cursiva gris), en su lugar real. */
@@ -201,7 +220,3 @@ export const MAP_LANDMARKS: ReadonlyArray<{ text: string; at: LatLng }> = [
   { text: 'Península\nde Hualpén', at: [-36.785, -73.15] },
 ];
 
-/** Esquina de arriba a la izquierda de la leyenda, en puntos, en tierra al este. */
-export const MAP_LEGEND: readonly [number, number] = [1174, 270];
-/** Clave de los puentes, debajo del recuadro del centro. */
-export const MAP_BRIDGE_KEY: readonly [number, number] = [1174, 1440];

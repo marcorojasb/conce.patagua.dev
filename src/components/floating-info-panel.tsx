@@ -58,8 +58,8 @@ const VIEWPORT = '[data-radix-scroll-area-viewport]';
 
 /**
  * Borde de la zona fija de la ficha (`[data-scroll-edge]`): `data-scrolled`
- * cuando su área ya se bajó. El final del área (`data-at-end`) lo marca el
- * propio ScrollArea.
+ * cuando su área ya se bajó. Los bordes del área (`data-at-start`,
+ * `data-at-end`) los marca el propio ScrollArea.
  */
 function markScrolled(panel: HTMLElement, viewport: Element | null): void {
   const scrolled = String(viewport != null && viewport.scrollTop > 0);

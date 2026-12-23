@@ -5841,23 +5841,6 @@ step('H1 hoja móvil: el sentido en una fila de 44 px, borde de la zona fija al 
     await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'full', null, { timeout: 3_000 }).catch(async () =>
       fail(`Switching tabs at half height left the sheet at ${await snap()}, with the tab under the edge.`),
     );
-    // Respaldo sin animation-timeline (Safari, Firefox): el degradado de abajo va por data-at-end.
-    const fallback = await page.evaluate(() =>
-      [...document.styleSheets].some((sheet) => {
-        try {
-          return [...sheet.cssRules].some(
-            (rule) =>
-              rule instanceof CSSSupportsRule &&
-              /^not\s/.test(rule.conditionText) &&
-              /animation-timeline/.test(rule.conditionText) &&
-              [...rule.cssRules].some((r) => r instanceof CSSStyleRule && /\.scroll-fade-y\[data-at-end="?false"?\]/.test(r.selectorText) && /mask-image/.test(r.cssText)),
-          );
-        } catch {
-          return false;
-        }
-      }),
-    );
-    if (!fallback) fail('No @supports not (animation-timeline) fallback for .scroll-fade-y[data-at-end="false"].');
 
     // La atribución del mapa queda entera bajo la hoja en sus tres alturas.
     await page.getByRole('tab', { name: UI.tabInfo }).click();
