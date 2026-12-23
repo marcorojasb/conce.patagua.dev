@@ -11,6 +11,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Browser, Locator } from 'playwright';
 import { gotoApp, openSession, startDevServer, wait, type OpenOptions, type Session } from './lib/smoke-harness.ts';
+import { stackedTexts } from './lib/layout-checks.ts';
 import { MAP_PROBE_SCRIPT, probe } from './lib/map-probe.ts';
 import { TOUCH_INPUT_SCRIPT } from './lib/touch-input.ts';
 import { DEVICES, launch, tap, type Ctx, type DeviceCase, type Engine } from './lib/touch-devices.ts';
@@ -166,39 +167,10 @@ async function unmeasured(run: Run, screen: string): Promise<void> {
   if (found.length > 0) run.fail(`${screen}: Safari no volverá a medir ${found.length} cajas: ${found.slice(0, 4).join('; ')}`);
 }
 
-/**
- * Los renglones que se montan unos sobre otros, también en lo que queda bajo
- * el borde de la hoja: con las filas de la lista (grid-rows-subgrid), un piso
- * de más sin su row-span-* cae encima de la insignia (23-12-2026).
- */
-async function stackedTexts(run: Run, area: Locator, screen: string): Promise<void> {
-  const r = await area.first().evaluate((root: HTMLElement) => {
-    const lines: { text: string; box: DOMRect; parent: Element }[] = [];
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const parent = node.parentElement;
-      const text = (node.textContent ?? '').trim();
-      if (!parent || !text || parent.closest('.sr-only, svg, select, [aria-hidden="true"]')) continue;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      for (const box of range.getClientRects()) if (box.width > 1) lines.push({ text: text.slice(0, 24), box, parent });
-    }
-    // Lo pegado arriba (títulos, cabeceras) pasa por encima de la lista a propósito.
-    const pinned = (el: Element) => {
-      for (let n: Element | null = el; n && n !== root; n = n.parentElement) if (['sticky', 'absolute', 'fixed'].includes(getComputedStyle(n).position)) return n;
-      return null;
-    };
-    const over = lines.flatMap((a, i) =>
-      lines.slice(i + 1).flatMap((b) => {
-        const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
-        const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
-        return across > 3 && down > 5 && a.parent !== b.parent && pinned(a.parent) === pinned(b.parent) ? [`«${a.text}» con «${b.text}»`] : [];
-      }),
-    );
-    return { lines: lines.length, over };
-  });
-  run.steps.push(`${screen}: ${r.lines} renglones`);
-  if (r.over.length > 0) run.fail(`${screen}: ${r.over.length} textos encimados (${r.over.slice(0, 3).join(', ')})`);
+/** Ningún texto de `area` montado sobre otro (stackedTexts). */
+async function noStackedTexts(run: Run, area: Locator, screen: string): Promise<void> {
+  const over = await stackedTexts(area);
+  if (over.length > 0) run.fail(`${screen}: ${over.length} textos encimados (${over.slice(0, 3).join(', ')})`);
 }
 
 /**
@@ -524,7 +496,7 @@ const SCENARIOS: Scenario[] = [
       await gotoApp(page, run.base, '/?route=10A&tab=horarios');
       if (!(await stays(run, sheet(run), 'la ficha de la 10A', AFTER_NAVIGATION_MS))) return;
       await unmeasured(run, 'horarios de la 10A');
-      await stackedTexts(run, sheet(run), 'horarios de la 10A');
+      await noStackedTexts(run, sheet(run), 'horarios de la 10A');
       if (run.c.device.sheet) {
         const heading = sheet(run).getByRole('heading', { level: 2 }).first();
         const drag = async (dy: number, snap: string) => {
@@ -544,7 +516,7 @@ const SCENARIOS: Scenario[] = [
       const later = sheet(run).locator('button[aria-expanded="false"]', { hasText: 'Más tarde' });
       if (await later.count()) await later.first().click();
       await unmeasured(run, 'ficha del paradero');
-      await stackedTexts(run, sheet(run), 'ficha del paradero');
+      await noStackedTexts(run, sheet(run), 'ficha del paradero');
       // Una hora más larga corre las columnas de toda la lista.
       const changed = await sheet(run).evaluate((root) => {
         let n = 0;
@@ -564,13 +536,13 @@ const SCENARIOS: Scenario[] = [
       await gotoApp(page, run.base, '/?panel=planificador&a=-36.82854,-73.05890&b=-36.79191,-73.06989');
       if (!(await stays(run, page.locator('[data-planner-journey]').first(), 'las opciones del planificador', AFTER_NAVIGATION_MS))) return;
       await unmeasured(run, 'planificador');
-      await stackedTexts(run, page.locator('[data-planner-journey]').first().locator('xpath=ancestor::ul[1]'), 'opciones del planificador');
+      await noStackedTexts(run, page.locator('[data-planner-journey]').first().locator('xpath=ancestor::ul[1]'), 'opciones del planificador');
       await gotoApp(page, run.base, '/?panel=fondo');
       if (!(await stays(run, sheet(run), 'el fondo de pantalla', AFTER_NAVIGATION_MS))) return;
       await unmeasured(run, 'fondo de pantalla');
       if (!(await openSearch(run, '30'))) return;
       await unmeasured(run, 'buscador');
-      await stackedTexts(run, page.getByRole('listbox').first(), 'resultados del buscador');
+      await noStackedTexts(run, page.getByRole('listbox').first(), 'resultados del buscador');
     },
   },
   {
