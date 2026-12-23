@@ -228,9 +228,10 @@ export default function MicrosUrbanasGranConcepcion() {
           </li>
           <li>
             <strong>Micros en el mapa.</strong> Un solo mapa: las micros con GPS real
-            y, solo en los sentidos donde el GPS no está, micros estimadas con la
-            frecuencia y la duración del viaje que midió el GPS o, sin ellas, con el
-            programa corregido por lo que el GPS mide en el resto de la red.
+            y, solo en los sentidos donde el GPS no está, micros estimadas: tantas
+            como el GPS suele ver andar a la vez a esa hora, con la duración del viaje
+            que midió, o, sin medición, con el programa corregido por lo que el GPS
+            mide en el resto de la red.
             <ul className="mt-1 ml-4 list-disc space-y-0.5">
               <li>Un mismo sentido nunca lleva las dos.</li>
               <li>Un sentido que suele tener GPS y ahora no muestra micros no se rellena: es una pausa o ya no opera.</li>
