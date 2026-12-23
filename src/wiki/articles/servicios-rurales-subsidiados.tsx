@@ -142,7 +142,7 @@ export default function ServiciosRuralesSubsidiados() {
           {RURAL_SERVICES.map((service) => (
             <tr key={service.code}>
               <td className="min-w-[10rem] px-3 py-2">
-                <a href={`#${service.code.toLowerCase()}`} className="underline underline-offset-2">
+                <a href={`#${service.code.toLowerCase()}`}>
                   {service.code}
                 </a>{' '}
                 {service.name}
@@ -173,9 +173,10 @@ export default function ServiciosRuralesSubsidiados() {
       <Section title="Plano esquemático">
         <p>
           Los siete servicios en un afiche de la provincia, con las localidades
-          que une cada uno en el orden de sus bases. El Biotrén, las micros
-          urbanas y los interurbanos están en el{' '}
-          <a href="/wiki/plano-red-gran-concepcion" className="underline underline-offset-2">
+          que une cada uno en el orden de sus bases. El <a href="/wiki/biotren">Biotrén</a>, las{' '}
+          <a href="/wiki/micros-urbanas-gran-concepcion">micros urbanas</a> y los{' '}
+          <a href="/wiki/recorridos-interurbanos">interurbanos</a> están en el{' '}
+          <a href="/wiki/plano-red-gran-concepcion">
             plano de la red
           </a>
           .
@@ -200,14 +201,14 @@ export default function ServiciosRuralesSubsidiados() {
           La capa <strong>Buses rurales subsidiados</strong> (grupo Transporte)
           dibuja cada ruta con una línea fina punteada y marca las localidades
           que nombran las bases. El CTR0201 y el CTR0222 usan la ruta de bus que
-          colaboradores de OpenStreetMap ya mapearon con ese código. Los demás
+          colaboradores de <a href="/wiki/openstreetmap-fuente-visor">OpenStreetMap</a> ya mapearon con ese código. Los demás
           unen las localidades por el camino más corto de OSM: es un dibujo
           aproximado, no el recorrido oficial, y no marca paraderos. Las
           localidades que no se pudieron ubicar en OSM salen en la ficha pero no
           en el dibujo.
         </p>
         <p>
-          No entran al planificador ni a las micros estimadas del mapa: con una
+          No entran al <a href="/wiki/como-calcula-el-planificador">planificador</a> ni a las micros estimadas del mapa: con una
           salida al día y sin paradero fijo darían viajes que no se pueden
           tomar. Eso cambia cuando se sepa dónde paran.
         </p>

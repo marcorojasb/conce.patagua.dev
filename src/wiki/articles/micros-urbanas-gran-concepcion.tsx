@@ -8,6 +8,7 @@ import {
   CollapsibleSection,
   DataTable,
   FactStrip,
+  Hatnote,
   Lead,
   PendingBanner,
   Section,
@@ -19,7 +20,6 @@ import {
 import { DiagramFiles, DiagramThumb } from '@/wiki/diagram-card';
 import { MapLink } from '@/wiki/map-link';
 
-const LINK = 'underline underline-offset-2';
 const WIKI_PE = 'https://es.wikipedia.org/wiki/Per%C3%ADmetro_de_Exclusi%C3%B3n_del_Gran_Concepci%C3%B3n';
 
 const ZONES: Array<[string, string, string]> = [
@@ -48,6 +48,9 @@ const EXAMPLES: Array<[string, string, Sign, Sign]> = [
 export default function MicrosUrbanasGranConcepcion() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
+      <Hatnote>
+        Este artículo trata de la red. Las micros nuevas, una por una, van en <a href="/wiki/micros-alto-estandar">Micros de alto estándar</a>.
+      </Hatnote>
       <VerifiedBanner>
         <strong>Verificado con el feed del visor (25-nov-2026).</strong> Conteos y
         letreros salen del GTFS oficial. La numeración por zona y los nombres de
@@ -66,7 +69,7 @@ export default function MicrosUrbanasGranConcepcion() {
               { label: 'Paraderos', value: '2.239' },
               { label: 'Feed', value: 'DTPR · Gran Concepción20250228' },
               { label: 'Régimen', value: 'Perímetro de exclusión' },
-              { label: 'Tarifa adulto', value: <a href="/wiki/buspay" className={LINK}>$580</a> },
+              { label: 'Tarifa adulto', value: <a href="/wiki/buspay">$580</a> },
             ]}
           />
         }
@@ -88,7 +91,7 @@ export default function MicrosUrbanasGranConcepcion() {
       <Section title="Plano esquemático">
         <p>
           Los corredores por donde pasan más micros urbanas, entre lugares clave y más anchos mientras más recorridos llevan, en un afiche para ver o imprimir. Con el Biotrén y los interurbanos, en el{' '}
-          <a href="/wiki/plano-red-gran-concepcion" className="underline underline-offset-2">
+          <a href="/wiki/plano-red-gran-concepcion">
             plano de la red
           </a>
           .
@@ -101,11 +104,11 @@ export default function MicrosUrbanasGranConcepcion() {
           Son las micros del Gran Concepción que operan bajo el régimen de
           perímetro de exclusión, que reemplazó a los taxibuses de la licitación
           de 2002. El marco legal, las olas de incorporación y los plazos están en{' '}
-          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>perímetro de exclusión 2024</a>;
+          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024">perímetro de exclusión 2024</a>;
           el subsidio, en{' '}
-          <a href="/wiki/subsidio-ley-20378" className={LINK}>Ley 20.378</a>. Se pagan con{' '}
-          <a href="/wiki/buspay" className={LINK}>BusPay</a> o en efectivo. Los colectivos son otro servicio:{' '}
-          <a href="/wiki/taxis-colectivos-gran-concepcion" className={LINK}>taxis colectivos</a>.
+          <a href="/wiki/subsidio-ley-20378">Ley 20.378</a>. Se pagan con{' '}
+          <a href="/wiki/buspay">BusPay</a> o en efectivo. Los colectivos son otro servicio:{' '}
+          <a href="/wiki/taxis-colectivos-gran-concepcion">taxis colectivos</a>.
         </p>
       </Section>
 
@@ -136,7 +139,7 @@ export default function MicrosUrbanasGranConcepcion() {
           10 sale de Chiguayante y llega a Talcahuano. Los 30 son solo Penco; los
           60, Concepción Norte; los 80, Hualqui. Los interurbanos (201, 302/304,
           401/411/421) no son parte de esta red: ver{' '}
-          <a href="/wiki/recorridos-interurbanos" className={LINK}>recorridos interurbanos</a>.
+          <a href="/wiki/recorridos-interurbanos">recorridos interurbanos</a>.
         </p>
       </Section>
 
@@ -198,7 +201,24 @@ export default function MicrosUrbanasGranConcepcion() {
         </p>
       </Section>
 
-      <Section title="Cómo se ven en el visor">
+      <Section title="Limitaciones">
+        <PendingBanner>
+          <strong>El feed de la DTPR está vencido.</strong> Su calendario declarado va
+          de 2024-01-01 a 2025-12-31 y es la última publicación oficial. Los conteos
+          de este artículo son de ese feed, al 25-nov-2026. Detalle en{' '}
+          <a href="/wiki/gtfs-gran-concepcion">GTFS Gran Concepción</a>.
+        </PendingBanner>
+        <p>
+          La red cambió en 2026: hay 11 servicios que el feed de la DTPR no trae
+          (02H, 02L, 20F, 20N, 30H, 30Z, 50SY, 70FY, 70HY, 80B y 80V). Desde el
+          8-dic-2026 el visor toma la red del GTFS que publica la app Transapp, que
+          sí los trae: aparecen como 02LH, 20NF, 30ZH, 50S-Y, 70F-Y, 70H-Y y 80BV,
+          con su recorrido, sus paraderos y su horario de servicio, pero sin
+          frecuencia, porque no estaban en el programa de 2025 de la DTPR.
+        </p>
+      </Section>
+
+      <Section title="En el visor">
         <ul className="ml-5 list-disc space-y-1.5 text-[13px]">
           <li>
             <strong>Líneas y sentido.</strong> Se elige una línea (por ejemplo{' '}
@@ -247,38 +267,23 @@ export default function MicrosUrbanasGranConcepcion() {
         </ul>
       </Section>
 
-      <Section title="Límites">
-        <PendingBanner>
-          <strong>El feed de la DTPR está vencido.</strong> Su calendario declarado va
-          de 2024-01-01 a 2025-12-31 y es la última publicación oficial. Los conteos
-          de este artículo son de ese feed, al 25-nov-2026. Detalle en{' '}
-          <a href="/wiki/gtfs-gran-concepcion" className={LINK}>GTFS Gran Concepción</a>.
-        </PendingBanner>
-        <p>
-          La red cambió en 2026: hay 11 servicios que el feed de la DTPR no trae
-          (02H, 02L, 20F, 20N, 30H, 30Z, 50SY, 70FY, 70HY, 80B y 80V). Desde el
-          8-dic-2026 el visor toma la red del GTFS que publica la app Transapp, que
-          sí los trae: aparecen como 02LH, 20NF, 30ZH, 50S-Y, 70F-Y, 70H-Y y 80BV,
-          con su recorrido, sus paraderos y su horario de servicio, pero sin
-          frecuencia, porque no estaban en el programa de 2025 de la DTPR.
-        </p>
-      </Section>
+      <CollapsibleSection title="Datos pendientes">
+        <ul className="ml-5 list-disc space-y-1">
+          <li>Abrir la Res. Ex. DTPR 2166/2023 (manual de normas gráficas) y confirmar zonas y empresas con fuente primaria.</li>
+          <li>Razón social y operador de cada número que falta en la tabla.</li>
+          <li>Qué nombre lleva pintado la 42 y la 50 (Campanil o Denavi Sur) en 2026.</li>
+          <li>Si existe una norma para los interurbanos por centena (2xx, 3xx, 4xx), hoy solo observada en el feed.</li>
+          <li>Cómo se dice cada micro en la calle.</li>
+        </ul>
+      </CollapsibleSection>
 
-      <CollapsibleSection title="Datos pendientes y bibliografía">
-        <p className="text-[13px]">
-          <strong>Pendientes:</strong> abrir la Res. Ex. DTPR 2166/2023 (manual de
-          normas gráficas) y confirmar zonas y empresas con fuente primaria; razón
-          social y operador de cada número que falta en la tabla; qué nombre lleva
-          pintada la 42 y la 50 (Campanil o Denavi Sur) en 2026; si existe una norma
-          para los interurbanos por centena (2xx, 3xx, 4xx), hoy solo observada en el
-          feed; cómo se dice cada micro en la calle.
-        </p>
+      <CollapsibleSection title="Bibliografía">
         <ul className="ml-5 list-disc space-y-1 text-[12px]">
           <li>
             <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2025/12/granconcepcion.zip">
               DTPR · GTFS Gran Concepción20250228
             </SourceLink>{' '}
-            (ver <a href="/wiki/gtfs-gran-concepcion" className={LINK}>ficha del feed</a>)
+            (ver <a href="/wiki/gtfs-gran-concepcion">ficha del feed</a>)
           </li>
           <li>
             <SourceLink href={WIKI_PE}>Wikipedia · Perímetro de Exclusión del Gran Concepción</SourceLink>{' '}

@@ -181,11 +181,11 @@ export default function GtfsGranConcepcion() {
             <td className="px-3 py-2 font-medium">Interurbanos 201, 401, 302 y sus variantes</td>
             <td className="px-3 py-2"><strong>Sí</strong></td>
             <td className="px-3 py-2 text-[12px] text-muted-foreground">
-              Ver <a href="/wiki/recorridos-interurbanos" className="underline underline-offset-2">recorridos interurbanos</a>,{' '}
-              <a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">Ruta 201</a>{' '}
+              Ver <a href="/wiki/recorridos-interurbanos">recorridos interurbanos</a>,{' '}
+              <a href="/wiki/ruta-201-santa-juana">Ruta 201</a>{' '}
               <MapLink route="201">en el mapa →</MapLink>,{' '}
-              <a href="/wiki/concepcion-tome" className="underline underline-offset-2">Concepción ↔ Tomé</a> y{' '}
-              <a href="/wiki/concepcion-coronel-lota" className="underline underline-offset-2">Concepción ↔ Coronel ↔ Lota</a>.
+              <a href="/wiki/concepcion-tome">Concepción ↔ Tomé</a> y{' '}
+              <a href="/wiki/concepcion-coronel-lota">Concepción ↔ Coronel ↔ Lota</a>.
               La DTPR publica además un GTFS de Tomé (<SourceLink href={DTPR_TOME_PAGE}>tome.zip</SourceLink>,
               «Tomé20230308»); el visor usa el de Gran Concepción.
             </td>
@@ -194,8 +194,8 @@ export default function GtfsGranConcepcion() {
             <td className="px-3 py-2 font-medium">Florida, Yumbel, Biotrén, taxis colectivos</td>
             <td className="px-3 py-2"><strong>No</strong></td>
             <td className="px-3 py-2 text-[12px] text-muted-foreground">
-              Florida y Yumbel: trazado aproximado, sin horario. Biotrén: <a href="/wiki/biotren" className="underline underline-offset-2">horarios de EFE</a>.
-              Taxis: <a href="/wiki/taxis-colectivos-gran-concepcion" className="underline underline-offset-2">otro régimen</a>.
+              Florida y Yumbel: trazado aproximado, sin horario. Biotrén: <a href="/wiki/biotren">horarios de EFE</a>.
+              Taxis: <a href="/wiki/taxis-colectivos-gran-concepcion">otro régimen</a>.
             </td>
           </tr>
         </DataTable>
@@ -242,67 +242,6 @@ export default function GtfsGranConcepcion() {
         </Sources>
       </Section>
 
-      <Section title="Cómo lo usa el visor">
-        <p>
-          Desde el 8-dic-2026 el visor no dibuja la red con este GTFS sino con el de la app Transapp (abajo), que trae la
-          red de 2026. De este toma una sola cosa: <strong>cada cuánto sale</strong> cada sentido y cuánto dura el viaje a
-          cada hora, el programa de 2025. La 302 y la 304 (Lota), que Transapp no trae, salen enteras de aquí.
-        </p>
-        <p>
-          Un solo script, <code className="font-mono">scripts/sync-gtfs-official.ts</code> (
-          <code className="font-mono">npm run sync:gtfs</code>), descarga el zip, lee la copia de Transapp del repositorio
-          y regenera los <code className="font-mono">src/data/gtfs-*.generated.ts</code>. Un workflow lo corre cada día a
-          las 06:30 UTC y abre un pull request si el zip cambió; si dtpr.gob.cl falla, los datos anteriores quedan.
-        </p>
-        <CollapsibleSection title="Pipeline de sincronización">
-          <ol className="ml-5 list-decimal space-y-1 text-[13px]">
-            <li>
-              <strong>Descarga.</strong> Baja el zip desde dtpr.gob.cl (o lee uno local con{' '}
-              <code className="font-mono">GTFS_ZIP_PATH</code>), lo guarda en <code className="font-mono">.cache/gtfs/</code>{' '}
-              y no lo vuelve a bajar si no cambió. La copia de Transapp se lee del repositorio, nunca de la app.
-            </li>
-            <li>
-              <strong>Programa.</strong> De cada sentido del zip, sus salidas por día, con la 201-AU junto a la 201 (son
-              sus buses con acceso universal). Por hora: cuántas salidas hay y cuánto dura el viaje.
-            </li>
-            <li>
-              <strong>Red.</strong> Cada sentido de Transapp se junta con el sentido del zip que tiene su mismo nombre en
-              la fuente en vivo (la 10A es el sentido 0 de la 10AN). Las líneas que el zip no tiene se arman de a pares de
-              ida y regreso por sus cabeceras. Trazado, paraderos y horario de servicio son los de Transapp.
-            </li>
-            <li>
-              <strong>Salidas.</strong> En el horario de servicio de Transapp de cada tipo de día, el visor reparte salidas
-              con el intervalo del programa a esa hora; la duración es la del programa, ajustada al largo del recorrido
-              nuevo. Una línea que no estaba en el programa queda sin salidas: solo su horario de servicio.
-            </li>
-            <li>
-              <strong>Trazados.</strong> Simplificación Ramer-Douglas-Peucker en metros, tolerancia de 3 m contra cada
-              tramo (<code className="font-mono">scripts/lib/simplify.ts</code>), y polilínea codificada a 5 decimales en el
-              archivo generado.
-            </li>
-            <li>
-              <strong>Por paradero.</strong> Pasadas por hora, primera y última pasada, intervalo mediano y número de
-              pasadas, repartiendo la duración de cada viaje a lo largo del trazado. El visor detecta en tiempo de
-              ejecución los sentidos a intervalo fijo (<code className="font-mono">src/lib/schedule-program.ts</code>) y en
-              ellos muestra frecuencia y ventana; donde conoce la flota, ralea las micros estimadas.
-            </li>
-            <li>
-              <strong>Escritura.</strong> Paraderos (carga inmediata), recorridos (diferida) y horarios (al abrir una ficha
-              o mostrar micros según el programa). Después recalcula la grilla de cobertura.
-            </li>
-          </ol>
-          <p className="text-[12px] text-muted-foreground">
-            Versión, vigencia, URL, sha256 y fecha de descarga de los dos GTFS quedan en{' '}
-            <code className="font-mono">GTFS_CONCEPCION_SOURCE</code>.
-          </p>
-          <Sources>
-            <SourceLink href={`${REPO}/scripts/sync-gtfs-official.ts`}>scripts/sync-gtfs-official.ts</SourceLink>
-            <SourceLink href={`${REPO}/scripts/lib/transapp-gtfs.ts`}>scripts/lib/transapp-gtfs.ts</SourceLink>
-            <SourceLink href={`${REPO}/.github/workflows/sync-data.yml`}>.github/workflows/sync-data.yml</SourceLink>
-          </Sources>
-        </CollapsibleSection>
-      </Section>
-
       <Section title="El GTFS de la app Transapp">
         <p>
           La app Transapp de la DTPR, la que muestra las llegadas en vivo, publica su propio GTFS con la red vigente desde
@@ -316,7 +255,7 @@ export default function GtfsGranConcepcion() {
             ['Copia', 'La primera, del 8-dic-2026, con calendario del 1-sep-2026 al 1-ene-2028. Desde el 16-dic-2026 se pone al día sola cada noche con la versión que guarda el recolector, después de revisarla; si algo no cuadra, queda la anterior.'],
             ['Red', '194 servicio-sentido y 2.249 paraderos; el visor arma 102 recorridos (más la 302 y la 304 de la DTPR) y usa los 2.208 paraderos que tienen alguna línea.'],
             ['Líneas nuevas', <>02LH (02L y 02H, que reemplaza a la 02L-Y), 20NF, 30ZH, 50S-Y, 70F-Y, 70H-Y y 80BV: los 11 servicios que la fuente en vivo ya seguía y el GTFS de 2025 no traía. No tienen frecuencia, salvo la 02H, que toma la de la 02L-Y. Una línea nueva de la app entra sola, como la{' '}
-              <a href="/wiki/recorrido-80tc-las-galaxias" className="underline underline-offset-2">80 TC</a>, publicada el 17-dic-2026.</>],
+              <a href="/wiki/recorrido-80tc-las-galaxias">80 TC</a>, publicada el 17-dic-2026.</>],
             ['Paraderos', 'Trae las 330 paradas que el visor sumaba a mano al GTFS de la DTPR tras comprobarlas con la fuente en vivo y el GPS de las micros. En 108 de 180 sentidos la lista de paraderos cambió.'],
             ['Destinos', 'A veces le pone a un sentido el letrero del otro (las 80 de regreso dicen «San Vicente» y terminan en Hualqui): donde el sentido termina en el mismo lugar que en la DTPR, el visor deja el destino de la DTPR.'],
             ['Sentidos sueltos', 'Trae cada sentido de la 80 como una línea aparte (80J, 80K y 80L a San Vicente; 80Q, 80H y 80Z de regreso). El visor los junta en 80J/Q, 80K/H y 80L/Z, los recorridos de la ficha del programa de la DTPR: misma línea, empresa y color, uno termina donde parte el otro y, entre las parejas posibles, la que comparte más calles.'],
@@ -341,7 +280,7 @@ export default function GtfsGranConcepcion() {
         </PendingBanner>
       </Section>
 
-      <Section title="Limitaciones conocidas">
+      <Section title="Limitaciones">
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
             <strong>Programa vencido.</strong> Lo que cambió en la calle después de feb-2025 no está. El visor ya no lo usa para
@@ -376,7 +315,7 @@ export default function GtfsGranConcepcion() {
               <li>
                 La 201 trae 420 salidas en día hábil (y 84 la 201-AU); el operador vende 113 (
                 <SourceLink href="https://kupos.cl/en/bus/tickets/santa-juana/concepcion">kupos.cl</SourceLink>, 25-nov-2026). Ver{' '}
-                <a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">Ruta 201</a>.
+                <a href="/wiki/ruta-201-santa-juana">Ruta 201</a>.
               </li>
             </ul>
             <p className="mt-1">
@@ -505,7 +444,7 @@ export default function GtfsGranConcepcion() {
         </Sources>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Cómo contribuir">
+      <CollapsibleSection title="Cómo reportar un error">
         <ul className="ml-5 list-disc space-y-1">
           <li>
             <strong>DTPR</strong>, que publica el feed: <SourceLink href="https://dtpr.gob.cl/">dtpr.gob.cl</SourceLink> o tt@mtt.gob.cl.
@@ -515,14 +454,26 @@ export default function GtfsGranConcepcion() {
             para temas que cruzan jurisdicciones.
           </li>
           <li>
-            <strong>Este wiki</strong>, con información de campo mientras el feed no se corrige. Abre un pull request al{' '}
-            <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/tree/main/src/wiki/articles">repositorio del wiki</SourceLink>.
+            <strong>Este wiki</strong>, con información de campo mientras el feed no se corrige (ver{' '}
+            <a href="/wiki/contacto">Contacto</a>).
           </li>
         </ul>
         <p className="text-[12px] text-muted-foreground">
           Los reportes con foto, coordenadas o el <code className="font-mono">stop_id</code> exacto se procesan más rápido.
         </p>
       </CollapsibleSection>
+
+      <Section title="En el visor">
+        <p>
+          Desde el 8-dic-2026 el visor no dibuja la red con este GTFS sino con el de la app Transapp (abajo), que trae la
+          red de 2026. De este toma una sola cosa: <strong>cada cuánto sale</strong> cada sentido y cuánto dura el viaje a
+          cada hora, el programa de 2025. La 302 y la 304 (Lota), que Transapp no trae, salen enteras de aquí.
+        </p>
+        <p>
+          Cada día se vuelve a bajar el zip y, si cambió, se propone el cambio del visor; si dtpr.gob.cl falla, quedan los
+          datos anteriores.
+        </p>
+      </Section>
 
       <CollapsibleSection title="Cronología">
         <Timeline
@@ -569,15 +520,6 @@ export default function GtfsGranConcepcion() {
         />
       </CollapsibleSection>
 
-      <CollapsibleSection title="Vínculos con otros artículos">
-        <ul className="ml-5 list-disc space-y-1">
-          <li><a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className="underline underline-offset-2">Perímetro de Exclusión del Gran Concepción 2024</a>: el régimen de la mayoría de los recorridos.</li>
-          <li><a href="/wiki/recorridos-interurbanos" className="underline underline-offset-2">Recorridos interurbanos</a>: cuáles están en el feed y cuáles no.</li>
-          <li><a href="/wiki/seremitt-dtpr-biobio" className="underline underline-offset-2">SEREMITT Biobío y la DTPR</a>: la institución que publica el feed.</li>
-          <li><a href="/wiki/openstreetmap-fuente-visor" className="underline underline-offset-2">OpenStreetMap como fuente del visor</a>: lo que el feed no cubre.</li>
-        </ul>
-      </CollapsibleSection>
-
       <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Licencia de datos del feed publicado en dtpr.gob.cl.</li>
@@ -585,12 +527,12 @@ export default function GtfsGranConcepcion() {
           <li>Programas de operación vigentes por servicio (salidas por hora) para reemplazar el programa a intervalo fijo.</li>
           <li>Si existe un GTFS-Realtime oficial para Gran Concepción.</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Vía de cierre: consulta a la DTPR (tt@mtt.gob.cl) o solicitud por Ley de Transparencia.
+        <p>
+          Dónde buscarlos: consulta a la DTPR (tt@mtt.gob.cl) o solicitud por Ley de Transparencia.
         </p>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Fuentes">
+      <CollapsibleSection title="Bibliografía">
         <ul className="ml-5 list-disc space-y-1 text-[12px]">
           <li><SourceLink href={DTPR_GTFS_PAGE}>DTPR · Gran Concepción · GTFS (página)</SourceLink></li>
           <li><SourceLink href={DTPR_GTFS_ZIP}>DTPR · granconcepcion.zip (Gran Concepción20250228)</SourceLink></li>
@@ -607,6 +549,54 @@ export default function GtfsGranConcepcion() {
             <SourceLink href={`${REPO}/scripts/lib/simplify.ts`}>simplify.ts (RDP)</SourceLink>.
           </li>
         </ul>
+      </CollapsibleSection>
+
+    <CollapsibleSection title="Para programadores" printable={false}>
+        <ol className="ml-5 list-decimal space-y-1 text-[13px]">
+          <li>
+            <strong>Descarga.</strong> Baja el zip desde dtpr.gob.cl (o lee uno local con{' '}
+            <code className="font-mono">GTFS_ZIP_PATH</code>), lo guarda en <code className="font-mono">.cache/gtfs/</code>{' '}
+            y no lo vuelve a bajar si no cambió. La copia de Transapp se lee del repositorio, nunca de la app.
+          </li>
+          <li>
+            <strong>Programa.</strong> De cada sentido del zip, sus salidas por día, con la 201-AU junto a la 201 (son
+            sus buses con acceso universal). Por hora: cuántas salidas hay y cuánto dura el viaje.
+          </li>
+          <li>
+            <strong>Red.</strong> Cada sentido de Transapp se junta con el sentido del zip que tiene su mismo nombre en
+            la fuente en vivo (la 10A es el sentido 0 de la 10AN). Las líneas que el zip no tiene se arman de a pares de
+            ida y regreso por sus cabeceras. Trazado, paraderos y horario de servicio son los de Transapp.
+          </li>
+          <li>
+            <strong>Salidas.</strong> En el horario de servicio de Transapp de cada tipo de día, el visor reparte salidas
+            con el intervalo del programa a esa hora; la duración es la del programa, ajustada al largo del recorrido
+            nuevo. Una línea que no estaba en el programa queda sin salidas: solo su horario de servicio.
+          </li>
+          <li>
+            <strong>Trazados.</strong> Simplificación Ramer-Douglas-Peucker en metros, tolerancia de 3 m contra cada
+            tramo (<code className="font-mono">scripts/lib/simplify.ts</code>), y polilínea codificada a 5 decimales en el
+            archivo generado.
+          </li>
+          <li>
+            <strong>Por paradero.</strong> Pasadas por hora, primera y última pasada, intervalo mediano y número de
+            pasadas, repartiendo la duración de cada viaje a lo largo del trazado. El visor detecta en tiempo de
+            ejecución los sentidos a intervalo fijo (<code className="font-mono">src/lib/schedule-program.ts</code>) y en
+            ellos muestra frecuencia y ventana; donde conoce la flota, ralea las micros estimadas.
+          </li>
+          <li>
+            <strong>Escritura.</strong> Paraderos (carga inmediata), recorridos (diferida) y horarios (al abrir una ficha
+            o mostrar micros según el programa). Después recalcula la grilla de cobertura.
+          </li>
+        </ol>
+        <p className="text-[12px] text-muted-foreground">
+          Versión, vigencia, URL, sha256 y fecha de descarga de los dos GTFS quedan en{' '}
+          <code className="font-mono">GTFS_CONCEPCION_SOURCE</code>.
+        </p>
+        <Sources>
+          <SourceLink href={`${REPO}/scripts/sync-gtfs-official.ts`}>scripts/sync-gtfs-official.ts</SourceLink>
+          <SourceLink href={`${REPO}/scripts/lib/transapp-gtfs.ts`}>scripts/lib/transapp-gtfs.ts</SourceLink>
+          <SourceLink href={`${REPO}/.github/workflows/sync-data.yml`}>.github/workflows/sync-data.yml</SourceLink>
+        </Sources>
       </CollapsibleSection>
     </div>
   );

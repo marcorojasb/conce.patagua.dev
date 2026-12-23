@@ -99,7 +99,7 @@ export default function SubsidioLey20378() {
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">
-              <a href="/wiki/servicios-rurales-subsidiados" className="underline underline-offset-2">Buses rurales licitados</a>
+              <a href="/wiki/servicios-rurales-subsidiados">Buses rurales licitados</a>
             </td>
             <td className="px-3 py-2">Siete contratos en la provincia, de Lota–El Patagual–Santa Juana a Caleta Chome–Talcahuano, entre $1,77 y $5,94 millones al mes cada uno. En Florida son el nocturno a Concepción y Puente Seis–Roa (CTR0345) y la zona norte, Rahuil Alto (CTA0691).</td>
             <td className="px-3 py-2">Dos corriendo y cuatro adjudicados en 2025-2026; uno sin operador confirmado. El troncal Concepción–Florida sigue sin licitar.</td>
@@ -119,7 +119,7 @@ export default function SubsidioLey20378() {
           La ficha DTPR 2026 incluye el recaudo electrónico del Gran
           Concepción entre los usos del presupuesto regional. Con qué
           subtítulo se paga el contrato de BusPay no consta (ver{' '}
-          <a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>).
+          <a href="/wiki/buspay">BusPay</a>).
         </p>
         <Sources>
           <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/06/Ficha-Biobio-2026-vdef.pdf">
@@ -269,24 +269,6 @@ export default function SubsidioLey20378() {
         </Sources>
       </Section>
 
-      <CollapsibleSection title="Línea de tiempo">
-        <Timeline
-          items={[
-            { date: 'Feb-2007', event: 'El Transantiago arranca con problemas. El fisco inyecta recursos extraordinarios.' },
-            { date: '2008', event: 'Proyecto de "ley espejo" para compensar a las regiones.' },
-            { date: '5-sep-2009', event: 'Se publica la Ley 20.378 en el Diario Oficial, con vigencia inicial de 10 años.', source: { href: 'https://www.bcn.cl/leychile/navegar?idNorma=1005871', label: 'BCN Ley 20.378' } },
-            { date: '2010-2018', event: 'Implementación gradual: reembolso TNE, zonas aisladas, Renueva Tu Micro y distribución regional.' },
-            { date: '27-sep-2019', event: 'Primera prórroga según fuentes secundarias: Ley 21.175 (número sin cotejar).' },
-            { date: '2022', event: 'Segunda prórroga según fuentes secundarias: Ley 21.439 (número sin cotejar).' },
-            { date: '1-ene-2024', event: 'Entra en vigor el PE Gran Concepción 2024, con polinomio de ajuste sobre el subsidio.', source: { href: 'https://dprbiobio.dpr.gob.cl/2024/01/03/transporte-publico-del-gran-concepcion-opera-bajo-nueva-normativa-de-perimetro-de-exclusion/', label: 'DPR Biobío · 3-ene-2024' } },
-            { date: '2024-2025', event: 'Tercera prórroga según fuentes secundarias (sin cotejar, incluida su vigencia).' },
-            { date: 'feb-2025', event: 'Segundo ajuste polinómico del PE: tarifa adulto a $580.', source: { href: 'https://www.diarioconcepcion.cl/ciudad/2025/02/14/anuncian-alza-en-las-tarifas-del-transporte-publico-en-el-gran-concepcion-y-tome.html', label: 'Diario Concepción · 14-feb-2025' } },
-            { date: 'oct-2025', event: 'Empieza el bus rural subsidiado de la zona norte de Florida (CTA0691, Rahuil Alto ↔ Florida).' },
-            { date: '28-ene-2026', event: 'Adjudicación de BusPay (~$750 millones/año). Contrato de recaudación; su fuente de pago no consta.', source: { href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/01/28/gobierno-adjudica-operacion-del-sistema-de-pago-electronico-en-micros-del-gran-concepcion.shtml', label: 'BioBioChile · 28-ene-2026' } },
-          ]}
-        />
-      </CollapsibleSection>
-
       <Section title="Críticas y reformas pendientes">
         <div className="space-y-2">
           <IssueNotice title="Vigencia por prórrogas">
@@ -309,7 +291,7 @@ export default function SubsidioLey20378() {
         </ul>
       </Section>
 
-      <Section title="Qué ve el visor">
+      <Section title="En el visor">
         <p className="text-[13px]">
           El visor no muestra dinero, pero casi todo lo que se ve depende
           de esta ley: los buses del PE 2024, los servicios 401, 411 y 421
@@ -319,21 +301,25 @@ export default function SubsidioLey20378() {
         </p>
       </Section>
 
-      <Section title="Vínculos con otros artículos">
-        <ul className="ml-5 list-disc space-y-1 text-[13px]">
-          <li><a href="/wiki/seremitt-dtpr-biobio" className="underline underline-offset-2">SEREMITT Biobío y la DTPR</a>: ejecutan el subsidio en la región.</li>
-          <li><a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className="underline underline-offset-2">Perímetro de Exclusión del Gran Concepción 2024</a>: el régimen mayor financiado con el subsidio operacional.</li>
-          <li><a href="/wiki/perimetro-exclusion-tome" className="underline underline-offset-2">Perímetro de Exclusión de Tomé</a>: segundo régimen subsidiado.</li>
-          <li><a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">Ruta 201 Concepción ↔ Santa Juana</a>: caso de art. 4°.</li>
-          <li><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>: dos contratos rurales subsidiados sin licitar el troncal.</li>
-          <li><a href="/wiki/servicios-rurales-subsidiados" className="underline underline-offset-2">Buses rurales subsidiados</a>: los siete contratos de la provincia, con horarios, tarifas y decretos.</li>
-          <li><a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>: pago electrónico en los buses subsidiados.</li>
-          <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores MOP</a>: infraestructura del MOP; operación de buses bajo subsidio.</li>
-          <li><a href="/wiki/recorridos-interurbanos" className="underline underline-offset-2">Recorridos interurbanos</a>: servicios licitados según art. 4°.</li>
-        </ul>
-      </Section>
+      <CollapsibleSection title="Cronología">
+        <Timeline
+          items={[
+            { date: 'Feb-2007', event: 'El Transantiago arranca con problemas. El fisco inyecta recursos extraordinarios.' },
+            { date: '2008', event: 'Proyecto de "ley espejo" para compensar a las regiones.' },
+            { date: '5-sep-2009', event: 'Se publica la Ley 20.378 en el Diario Oficial, con vigencia inicial de 10 años.', source: { href: 'https://www.bcn.cl/leychile/navegar?idNorma=1005871', label: 'BCN Ley 20.378' } },
+            { date: '2010-2018', event: 'Implementación gradual: reembolso TNE, zonas aisladas, Renueva Tu Micro y distribución regional.' },
+            { date: '27-sep-2019', event: 'Primera prórroga según fuentes secundarias: Ley 21.175 (número sin cotejar).' },
+            { date: '2022', event: 'Segunda prórroga según fuentes secundarias: Ley 21.439 (número sin cotejar).' },
+            { date: '1-ene-2024', event: 'Entra en vigor el PE Gran Concepción 2024, con polinomio de ajuste sobre el subsidio.', source: { href: 'https://dprbiobio.dpr.gob.cl/2024/01/03/transporte-publico-del-gran-concepcion-opera-bajo-nueva-normativa-de-perimetro-de-exclusion/', label: 'DPR Biobío · 3-ene-2024' } },
+            { date: '2024-2025', event: 'Tercera prórroga según fuentes secundarias (sin cotejar, incluida su vigencia).' },
+            { date: 'feb-2025', event: 'Segundo ajuste polinómico del PE: tarifa adulto a $580.', source: { href: 'https://www.diarioconcepcion.cl/ciudad/2025/02/14/anuncian-alza-en-las-tarifas-del-transporte-publico-en-el-gran-concepcion-y-tome.html', label: 'Diario Concepción · 14-feb-2025' } },
+            { date: 'oct-2025', event: 'Empieza el bus rural subsidiado de la zona norte de Florida (CTA0691, Rahuil Alto ↔ Florida).' },
+            { date: '28-ene-2026', event: 'Adjudicación de BusPay (~$750 millones/año). Contrato de recaudación; su fuente de pago no consta.', source: { href: 'https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/01/28/gobierno-adjudica-operacion-del-sistema-de-pago-electronico-en-micros-del-gran-concepcion.shtml', label: 'BioBioChile · 28-ene-2026' } },
+          ]}
+        />
+      </CollapsibleSection>
 
-      <CollapsibleSection title="Datos pendientes y contribución">
+      <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Número y fecha exacta de la última prórroga vigente al 2026 (BCN).</li>
           <li>Monto nacional 2026 de la Partida 19 y su desagregación por DIPRES.</li>
@@ -343,16 +329,8 @@ export default function SubsidioLey20378() {
           <li>Costo por pasajero subsidiado.</li>
           <li>Fórmula del polinomio del PE Gran Concepción 2024.</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Vías de cierre: DIPRES, BCN Ley Chile y Subtrans vía Ley 20.285.
-        </p>
-        <p className="text-[13px]">
-          Si tienes el número de la última prórroga o las resoluciones MTT de
-          distribución regional, abre un PR en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/subsidio-ley-20378.tsx">
-            github.com/marcorojasb/conce.patagua.dev
-          </SourceLink>
-          .
+        <p>
+          Dónde buscarlos: DIPRES, BCN Ley Chile y la Subtrans por Ley 20.285.
         </p>
       </CollapsibleSection>
     </div>

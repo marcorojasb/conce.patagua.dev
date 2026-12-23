@@ -10,6 +10,7 @@
 // micro en el Registro Nacional, como en el resto del visor.
 
 import {
+  CollapsibleSection,
   DataTable,
   FactStrip,
   Lead,
@@ -102,9 +103,9 @@ export default function Recorrido80TcLasGalaxias() {
               { label: 'Salidas', value: '05:30 a 20:30, desde Valle La Piedra' },
               { label: 'Micros anunciadas', value: '8 eléctricas Yutong' },
               { label: 'Micros vistas, 17 al 20-dic', value: `${SEEN_TOTAL.buses}, de ellas ${SEEN_TOTAL.electric} eléctricas` },
-              { label: 'En el mapa', value: <a href="/?route=80TC" className="underline underline-offset-2">desde el 20-dic-2026</a> },
+              { label: 'En el mapa', value: <a href="/?route=80TC">desde el 20-dic-2026</a> },
               { label: 'Largo', value: '25,1 km de ida · 25,3 km de regreso' },
-              { label: 'Pasaje adulto', value: <a href="/wiki/buspay" className="underline underline-offset-2">$580, el urbano</a> },
+              { label: 'Pasaje adulto', value: <a href="/wiki/buspay">$580, el urbano</a> },
             ]}
           />
         }
@@ -168,7 +169,7 @@ export default function Recorrido80TcLasGalaxias() {
         <p>
           La app lo publicó en su GTFS el 17-dic-2026, como dos servicios: 80T de ida y 80C de regreso.
           El visor los junta en la{' '}
-          <a href="/?route=80TC" className="underline underline-offset-2">80 TC</a> y la dibuja desde el
+          <a href="/?route=80TC">80 TC</a> y la dibuja desde el
           20-dic-2026.
         </p>
         <DataTable columns={['Sentido', 'Paraderos', 'Largo en la app', 'En la ficha DTPR']} fitsPhone>
@@ -200,7 +201,7 @@ export default function Recorrido80TcLasGalaxias() {
         />
       </Section>
 
-      <Section title="Fuentes">
+      <CollapsibleSection title="Bibliografía">
         <Sources>
           <SourceLink href={SRC.dtprUn80.href}>{SRC.dtprUn80.label}</SourceLink>
           <SourceLink href={SRC.sabes15.href}>{SRC.sabes15.label}</SourceLink>
@@ -209,7 +210,7 @@ export default function Recorrido80TcLasGalaxias() {
           <SourceLink href={SRC.sabes05.href}>{SRC.sabes05.label}</SourceLink>
           <SourceLink href={SRC.rnt.href}>{SRC.rnt.label}</SourceLink>
         </Sources>
-      </Section>
+      </CollapsibleSection>
     </div>
   );
 }

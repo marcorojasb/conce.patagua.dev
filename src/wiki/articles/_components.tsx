@@ -10,6 +10,7 @@ import { Children, cloneElement, createContext, Fragment, isValidElement, use, u
 import { AlertTriangle, ChevronDown, CircleCheck } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
+import { Notice } from '@/components/ui/notice';
 import { StatusChip } from '@/components/ui/status-chip';
 import { curatedRouteColor } from '@/data/route-identity';
 import { cn } from '@/lib/utils';
@@ -68,6 +69,15 @@ export function Section({ title, children }: { title: string; children: ReactNod
       <div className="space-y-3">{body}</div>
     </section>
   );
+}
+
+/**
+ * Nota al inicio de un artículo que se confunde con otro de nombre parecido:
+ * de qué trata este y dónde está el otro. Una línea gris, sin caja ni ícono,
+ * antes de los avisos.
+ */
+export function Hatnote({ children }: { children: ReactNode }) {
+  return <p className="text-[13px] leading-snug text-muted-foreground">{children}</p>;
 }
 
 export function KeyValueList({ items }: { items: Array<[string, ReactNode]> }) {
@@ -146,21 +156,15 @@ export function Timeline({
   );
 }
 
-// Avisos al tope de un artículo o de una sección, como los de un wiki: una
-// caja con filete gris, una franja de color a la izquierda y su ícono. Verde
-// lo verificado (--live), ámbar lo pendiente o un problema conocido (--stale).
+// Avisos al tope de un artículo o de una sección, con la caja de aviso del
+// sitio (Notice): verde lo verificado (--live), ámbar lo pendiente o un
+// problema conocido (--stale).
 
 function Ambox({ tone, icon, children }: { tone: 'ok' | 'warning'; icon: ReactNode; children: ReactNode }) {
   return (
-    <div
-      className={cn(
-        'wiki-box flex items-start gap-2.5 border-l-[6px] px-3 py-2 text-[13px] leading-snug',
-        tone === 'ok' ? 'border-l-live' : 'border-l-stale',
-      )}
-    >
-      <span className={cn('mt-px shrink-0 [&_svg]:size-4', tone === 'ok' ? 'text-live' : 'text-stale')}>{icon}</span>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
+    <Notice tone={tone === 'ok' ? 'success' : 'warning'} icon={icon} className="text-[13px]">
+      {children}
+    </Notice>
   );
 }
 
@@ -176,7 +180,7 @@ export function VerifiedBanner({ children }: { children: ReactNode }) {
   if (folded && isValidElement<{ children?: ReactNode }>(head) && head.type === 'strong') {
     return (
       <aside aria-label="Bloque verificado">
-        <details className="group wiki-box border-l-[6px] border-l-live text-[13px] leading-snug">
+        <details className="group rounded-md border border-live/30 bg-live/10 text-[13px] leading-snug">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 px-3 py-2 focus-ring marker:content-none [&::-webkit-details-marker]:hidden">
             <CircleCheck aria-hidden className="size-4 shrink-0 text-live" />
             <strong className="min-w-0 flex-1 font-semibold">{head.props.children}</strong>
@@ -247,8 +251,8 @@ export function ServiceSign({ code, destination }: { code: string; destination: 
 //   su lado) → NewsPulse → secciones → CollapsibleSection (historia larga,
 //   pendientes)
 // La cabecera, la tabla de contenidos, «Véase también», «Referencias»,
-// «Enlaces externos», la caja de navegación y las categorías los pone el
-// wiki (src/wiki/article-page.tsx): un artículo no los repite.
+// «Enlaces externos» y la tarjeta de la categoría los pone el wiki
+// (src/wiki/article-page.tsx): un artículo no los repite.
 
 export type FactItem = { label: string; value: ReactNode };
 
@@ -276,13 +280,13 @@ export function FactStrip({
   const title = use(ArticleTitle);
   return (
     <aside aria-label="Ficha" className="wiki-infobox wiki-box overflow-hidden text-[13px] leading-snug">
-      <div className="bg-[hsl(var(--wiki-band))] px-3 py-2 text-center text-[15px] font-semibold leading-snug">{title ?? 'Ficha'}</div>
+      <div className="wiki-heading px-3 py-2 text-[17px] leading-snug">{title ?? 'Ficha'}</div>
       {image && <div className="border-t border-[hsl(var(--wiki-border)/0.6)] p-2">{image}</div>}
       <table className="w-full border-collapse">
         <tbody>
           {items.map((item) => (
             <tr key={item.label} className="border-t border-[hsl(var(--wiki-border)/0.6)] align-baseline">
-              <th scope="row" className="w-[42%] py-1.5 pl-3 pr-2 text-left font-semibold">
+              <th scope="row" className="w-[42%] py-1.5 pl-3 pr-2 text-left font-normal text-muted-foreground">
                 {item.label}
               </th>
               <td className="py-1.5 pr-3">{item.value}</td>
@@ -292,7 +296,7 @@ export function FactStrip({
       </table>
       {note && <p className="border-t border-[hsl(var(--wiki-border)/0.6)] px-3 py-1.5 text-[11px] text-muted-foreground">{note}</p>}
       {snapshot && (
-        <p className="border-t border-[hsl(var(--wiki-border)/0.6)] px-3 py-1.5 text-center text-[11px] text-muted-foreground">
+        <p className="border-t border-[hsl(var(--wiki-border)/0.6)] px-3 py-1.5 text-[11px] text-muted-foreground">
           Datos cotejados el <span className="whitespace-nowrap">{readableDate(snapshot)}</span>
         </p>
       )}

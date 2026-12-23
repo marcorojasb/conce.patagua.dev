@@ -25,12 +25,12 @@ import { useTheme } from '@/hooks/use-theme';
 import { LG_QUERY } from '@/lib/breakpoints';
 import { cn } from '@/lib/utils';
 import { ArticlePage } from './article-page';
-import { findArticle } from './articles';
-import { backToVisor, getSlugFromPath, navigateTo, wikiPath } from './navigation';
+import { findArticle, SECTION_LABELS } from './articles';
+import { backToVisor, categoryOfSlug, getSlugFromPath, navigateTo, RECENT_CHANGES_SLUG, wikiPath } from './navigation';
 import { WikiHome } from './wiki-home';
 import { INDEX_LABEL, WikiIndex, type SectionId } from './wiki-index';
 import { WikiNotFound } from './wiki-not-found';
-import './wiki-fonts.css';
+import { CategoryPage, RecentChangesPage } from './wiki-pages';
 
 const WIKI_TITLE = 'Wiki — conce.patagua.dev';
 const INDEX_ID = 'indice-del-wiki';
@@ -40,9 +40,22 @@ export default function WikiApp() {
   const slug = useSyncExternalStore(subscribeToHistory, getCurrentSlug, getCurrentSlug);
 
   const article = slug ? findArticle(slug) : null;
+  // Las páginas que no son artículos: la de una categoría que existe y «Cambios recientes».
+  const categoryId = categoryOfSlug(slug);
+  const category = categoryId !== null && Object.hasOwn(SECTION_LABELS, categoryId) ? (categoryId as SectionId) : null;
+  const recentChanges = slug === RECENT_CHANGES_SLUG;
+  const pageTitle = article
+    ? article.title
+    : category
+      ? `Categoría: ${SECTION_LABELS[category]}`
+      : recentChanges
+        ? 'Cambios recientes'
+        : slug
+          ? 'No encontramos esta página'
+          : null;
 
   // El wiki se abre con una carga completa desde el visor: no hay título anterior que devolver.
-  const title = article ? `${article.title} · ${WIKI_TITLE}` : slug ? `No encontramos esta página · ${WIKI_TITLE}` : WIKI_TITLE;
+  const title = pageTitle ? `${pageTitle} · ${WIKI_TITLE}` : WIKI_TITLE;
   useEffect(() => {
     document.title = title;
   }, [title]);
@@ -68,11 +81,13 @@ export default function WikiApp() {
 
   // Categorías abiertas, las mismas en la barra y en el panel: la del artículo
   // que se lee se abre sola al llegar a él; las demás, como las dejó la persona.
-  const [openSections, setOpenSections] = useState<ReadonlySet<SectionId>>(() => new Set(article ? [article.section] : []));
+  // En la página de una categoría, esa categoría.
+  const pageSection = article?.section ?? category;
+  const [openSections, setOpenSections] = useState<ReadonlySet<SectionId>>(() => new Set(pageSection ? [pageSection] : []));
   const [sectionsFor, setSectionsFor] = useState(slug);
   if (sectionsFor !== slug) {
     setSectionsFor(slug);
-    if (article && !openSections.has(article.section)) setOpenSections(new Set([...openSections, article.section]));
+    if (pageSection && !openSections.has(pageSection)) setOpenSections(new Set([...openSections, pageSection]));
   }
   const toggleSection = useCallback(
     (id: SectionId) =>
@@ -201,6 +216,10 @@ export default function WikiApp() {
           <ScrollArea className="h-full">
             {article ? (
               <ArticlePage key={article.slug} article={article} scroller={scroller} />
+            ) : category ? (
+              <CategoryPage key={category} id={category} />
+            ) : recentChanges ? (
+              <RecentChangesPage />
             ) : slug ? (
               <WikiNotFound key={slug} slug={slug} />
             ) : (

@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 import { REPO_BASE } from './article-page';
 import { ARTICLE_PICTOGRAM } from './article-pictograms';
 import { ARTICLES, articlesIn, SECTIONS, type ArticleMeta } from './articles';
-import { backToVisor, followWikiLink, getSlugFromPath, wikiPath } from './navigation';
+import { backToVisor, followWikiLink, getSlugFromPath, RECENT_CHANGES_SLUG, wikiPath } from './navigation';
 import { searchArticles } from './search';
 import { WikiSearchField, WikiSearchResults } from './wiki-search';
 
@@ -146,11 +146,12 @@ export function WikiIndex({
                 </li>
                 <li>
                   <a
-                    href="/wiki#cambios-recientes"
-                    onClick={(event) => followWikiLink(event, () => onNavigate(null, '#cambios-recientes'))}
-                    className={ROW}
+                    href={wikiPath(RECENT_CHANGES_SLUG)}
+                    onClick={(event) => followWikiLink(event, () => onNavigate(RECENT_CHANGES_SLUG))}
+                    aria-current={slug === RECENT_CHANGES_SLUG ? 'page' : undefined}
+                    className={cn(ROW, slug === RECENT_CHANGES_SLUG && CURRENT)}
                   >
-                    <RowIcon icon={History} />
+                    <RowIcon icon={History} current={slug === RECENT_CHANGES_SLUG} />
                     <span className="min-w-0 flex-1">Cambios recientes</span>
                     {LAST_CHANGE_LABEL && (
                       <time dateTime={LAST_CHANGE} className="shrink-0 whitespace-nowrap text-detalle text-muted-foreground">

@@ -25,14 +25,13 @@ import { readableDate } from '@/wiki/article-context';
 import {
   DataTable,
   FactStrip,
+  Hatnote,
   Lead,
   Section,
   SourceLink,
   Timeline,
   VerifiedBanner,
 } from './_components';
-
-const LINK = 'underline underline-offset-2';
 
 const SRC = {
   gore: { href: 'https://gorebiobio.cl/2026/10/28/transporte-publico-del-gran-concepcion-se-moderniza-con-la-llegada-de-15-buses-electricos/', label: 'GORE Biobío · 28-oct-2026' },
@@ -323,6 +322,9 @@ export default function MicrosAltoEstandar() {
 
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
+      <Hatnote>
+        Este artículo trata de la flota nueva. La red de micros urbanas va en <a href="/wiki/micros-urbanas-gran-concepcion">Las micros urbanas del Gran Concepción</a>.
+      </Hatnote>
       <VerifiedBanner>
         <strong>Anuncios cotejados con prensa regional y documentos de la DTPR hasta el 8-dic-2026.</strong>{' '}
         La cuenta por línea es la del GPS del visor
@@ -409,7 +411,7 @@ export default function MicrosAltoEstandar() {
         <p>
           <strong>Ninguna micro urbana entra por concurso.</strong> Desde el 1-ene-2024 las líneas
           urbanas operan bajo el{' '}
-          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>Perímetro de Exclusión</a>,
+          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024">Perímetro de Exclusión</a>,
           que fija la tarifa y exigencias a la flota pero no licita los recorridos: cada empresa compra
           sus micros.
         </p>
@@ -424,7 +426,7 @@ export default function MicrosAltoEstandar() {
           </li>
           <li>
             La primera licitación de micros urbanas será la de{' '}
-            <a href="/wiki/concepcion-coronel-lota" className={LINK}>Concepción–Coronel–Lota</a>, con 50 eléctricas y 30
+            <a href="/wiki/concepcion-coronel-lota">Concepción–Coronel–Lota</a>, con 50 eléctricas y 30
             diésel.
           </li>
         </ul>
@@ -595,7 +597,7 @@ export default function MicrosAltoEstandar() {
                 <>
                   Coronel–Lota: 50 eléctricas y 30 diésel. Las cinco ofertas quedaron admisibles el
                   2-dic-2026; evaluación técnica el 18-dic y económica y final hasta el 20-ene-2027 (ver{' '}
-                  <a href="/wiki/concepcion-coronel-lota" className={LINK}>Concepción–Coronel–Lota</a>).
+                  <a href="/wiki/concepcion-coronel-lota">Concepción–Coronel–Lota</a>).
                 </>
               ),
             },
