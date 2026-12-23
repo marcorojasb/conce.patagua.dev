@@ -190,6 +190,7 @@ function renderSurface({
           onFocusRoute={focusOn(selection)}
           onSelectStop={(id) => onSelect({ kind: 'stop', id }, 'list')}
           onShowRecharge={onShowRecharge}
+          onSelectProject={(id) => onSelect({ kind: 'project', id }, 'list')}
         />
       );
     }
@@ -263,6 +264,7 @@ function renderSurface({
           onFocus={focusOn(selection)}
           traceError={futureTraceError}
           onRetryTrace={onRetryFutureTrace}
+          onSelectRoute={selectRoute(onSelect)}
         />
       );
     case 'rural':

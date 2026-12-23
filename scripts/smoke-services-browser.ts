@@ -5751,6 +5751,48 @@ step('F1 tramos futuros: capa con replace, leyenda, ficha con Atrás y clic en e
   }),
 );
 
+step('F2 proyectos: «En proyecto» en la ficha de la línea y sus líneas de hoy en la del proyecto', () =>
+  withSession({}, async ({ page }) => {
+    const geometryRequests: string[] = [];
+    page.on('request', (request) => {
+      if (/future-projects-geometry/.test(request.url())) geometryRequests.push(request.url());
+    });
+    // La 30QE no se cruza con ningún proyecto: su ficha no baja la geometría.
+    await goto(page, '/?lineas=&micros=off&route=30QE');
+    await surfaceWith(page, /Sentidos/, '30QE route sheet');
+    await wait(1_000);
+    if (geometryRequests.length > 0) fail('Opening the 30QE route sheet loaded the future projects geometry.');
+    if ((await surface(page).locator('[data-route-projects]').count()) > 0) fail('The 30QE route sheet shows «En proyecto».');
+
+    // La 302 va por el corredor de la Ruta 160 y en paralelo al Biotrén a Lota.
+    await goto(page, '/?lineas=&micros=off&route=302');
+    const projects = surface(page).locator('[data-route-projects]');
+    await visible(projects.locator('[data-route-project="corredor-ruta-160"][data-relation="via"]'), '302 runs on the Ruta 160 corridor');
+    await visible(
+      projects.locator('[data-route-project="biotren-extension-coronel-lota"][data-relation="parallel"]'),
+      '302 runs along the Biotrén extension to Lota',
+    );
+    await visible(projects.getByText('Todavía no existen', { exact: true }), '«Todavía no existen» once, by the section title');
+    if (geometryRequests.length === 0) fail('The 302 route sheet never loaded the future projects geometry.');
+
+    await projects.locator('[data-route-project="biotren-extension-coronel-lota"]').click();
+    await surfaceWith(page, /Todavía no existe/, 'project sheet from its row in the route sheet');
+    await waitForUrl(page, (u) => param(u, 'proyecto') === 'biotren-extension-coronel-lota', 'Expected ?proyecto= after the row');
+    const today = surface(page).locator('[data-future-routes]');
+    for (const code of ['L2', '302', '304']) await visible(today.getByRole('button', { name: `Abrir la línea ${code}` }), `${code} in «Líneas de hoy por aquí»`);
+    await today.getByRole('button', { name: 'Abrir la línea L2' }).click();
+    await waitForUrl(page, (u) => param(u, 'route') === 'L2', 'Expected ?route=L2 from «Líneas de hoy por aquí»');
+    await visible(
+      surface(page).locator('[data-route-project="biotren-extension-coronel-lota"][data-relation="extends"]').getByText('sigue desde Coronel'),
+      'L2 says the extension follows it from Coronel',
+    );
+    await page.goBack();
+    await waitForUrl(page, (u) => param(u, 'proyecto') === 'biotren-extension-coronel-lota', 'Back returns to the project sheet');
+    await page.goBack();
+    await waitForUrl(page, (u) => param(u, 'route') === '302', 'Back again returns to the 302');
+  }),
+);
+
 const RURAL = RURAL_SERVICE_BY_CODE.get('CTR0402')!;
 
 step('RU1 buses rurales: capa con replace, leyenda, ficha con Atrás y focus del wiki', () =>
@@ -7177,7 +7219,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, map credits H4, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D19, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, map credits H4, accessibility A1–A7, future F1–F2, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D19, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

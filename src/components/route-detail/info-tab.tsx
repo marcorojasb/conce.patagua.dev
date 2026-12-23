@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatTile } from '@/components/ui/stat-tile';
 import { AboutData, routeCodeOf, ScheduleError } from '@/components/route-detail/data-notes';
 import { FareCard } from '@/components/route-detail/fare-card';
+import { RouteProjects } from '@/components/route-detail/route-projects';
 import { ServiceDayStrip } from '@/components/route-detail/service-day-strip';
 import {
   DAY_NAMES,
@@ -55,6 +56,7 @@ export function InfoTab({
   routeKm,
   onShowDirection,
   onShowRecharge,
+  onSelectProject,
 }: {
   route: Route;
   directions: DirectionView[];
@@ -65,6 +67,7 @@ export function InfoTab({
   routeKm: number;
   onShowDirection: (key: string) => void;
   onShowRecharge: () => void;
+  onSelectProject: (id: string) => void;
 }) {
   const today = chileClock(now).day;
   // Cada cuánto pasan según el GPS, del tipo de día de servicio de ahora (de 04:00 a 04:00).
@@ -253,6 +256,8 @@ export function InfoTab({
           </ul>
         </section>
       )}
+
+      <RouteProjects route={route} onSelectProject={onSelectProject} />
 
       <FareCard route={route} now={now} onShowRecharge={onShowRecharge} />
 

@@ -232,7 +232,8 @@ export default function BiotrenExtensionesProyectos() {
               'Coronel–Lota',
               <>
                 En la capa «Tramos futuros», con un trazado de referencia: la vía del ramal de carga en OpenStreetMap, porque
-                EFE no ha publicado el trazado ni las estaciones.
+                EFE no ha publicado el trazado ni las estaciones. La ficha de la L2 lo lleva en «En proyecto» como su
+                continuación desde Coronel, y la de la 302 y la 304, como un tren en paralelo.
               </>,
             ],
             [

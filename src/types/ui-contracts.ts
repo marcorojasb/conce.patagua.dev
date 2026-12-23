@@ -526,6 +526,8 @@ export interface RouteDetailSheetProps {
   onSelectStop: (id: string) => void;
   /** "Dónde recargar" en Tarifa: enciende la capa Recarga BusApp. */
   onShowRecharge: () => void;
+  /** «En proyecto» de Info: abre la ficha del tramo futuro. */
+  onSelectProject: (id: string) => void;
 }
 
 export interface StopDetailSheetProps {
@@ -585,6 +587,8 @@ export interface FutureProjectSheetProps {
   /** No cargó la geometría de la capa: la ficha lo dice aunque Capas tenga la capa apagada. */
   traceError: boolean;
   onRetryTrace: () => void;
+  /** «Líneas de hoy por aquí»: abre la ficha de la línea. */
+  onSelectRoute: (id: string) => void;
 }
 
 export interface RuralServiceSheetProps {
