@@ -66,7 +66,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El pago electrónico en las micros del Gran Concepción: medios de pago, marcha blanca desde el 1-dic-2026, dónde comprar y recargar la tarjeta, montos de recarga y qué comunas cubre.',
     section: 'estructural',
-    updated: '2026-12-02',
+    updated: '2026-12-10',
     keywords: ['busapp', 'recarga', 'saldo', 'tarifa', 'pasaje', 'tne', 'estudiante', 'adulto mayor', 'persona mayor'],
     Component: lazy(() => import('./articles/buspay')),
   },

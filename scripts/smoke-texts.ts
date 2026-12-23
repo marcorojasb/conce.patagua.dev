@@ -223,8 +223,13 @@ const STATES: State[] = [
 
 // Cada artículo del wiki, leído de su registro (sin cargar React).
 const WIKI_SLUGS = [...readFileSync(path.join(ROOT, 'src/wiki/articles.ts'), 'utf8').matchAll(/slug: '([^']+)'/g)].map((m) => m[1]);
-for (const slug of ['', ...WIKI_SLUGS]) {
-  STATES.push({ id: `wiki-${slug || 'portada'}`, url: `/wiki${slug ? `/${slug}` : ''}`, ready: (page) => page.locator('main h1').first().waitFor() });
+// Y las páginas que no son artículos: una categoría y «Cambios recientes» (src/wiki/wiki-pages.tsx).
+for (const slug of ['', ...WIKI_SLUGS, 'categoria:urbanos', 'cambios-recientes']) {
+  STATES.push({
+    id: `wiki-${slug.replace(':', '-') || 'portada'}`,
+    url: `/wiki${slug ? `/${slug}` : ''}`,
+    ready: (page) => page.locator('main h1').first().waitFor(),
+  });
 }
 
 interface Measured {

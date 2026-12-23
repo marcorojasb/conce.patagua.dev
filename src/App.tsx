@@ -22,7 +22,7 @@ import { useAppNotices } from '@/hooks/use-app-notices';
 import { useClock } from '@/hooks/use-clock';
 import { useMapLayerStatuses } from '@/hooks/use-map-layer-statuses';
 import { useIsDesktop, useMediaQuery } from '@/hooks/use-media-query';
-import { LG_QUERY } from '@/lib/breakpoints';
+import { LG_QUERY, SM_QUERY } from '@/lib/breakpoints';
 import { usePlannerState } from '@/hooks/use-planner-state';
 import { useTheme } from '@/hooks/use-theme';
 import { useVehicleSources } from '@/hooks/use-vehicle-sources';
@@ -395,6 +395,7 @@ export default function App() {
   // teléfono, y vuelve sola al cerrarla. Abierta a mano sobre una ficha, se
   // queda hasta que se abre otra.
   const isLarge = useMediaQuery(LG_QUERY, true);
+  const smUp = useMediaQuery(SM_QUERY, true);
   const surfaceKey = panel ? `panel:${panel}` : shownSelection ? `${shownSelection.kind}:${shownSelection.id}` : null;
   const [sidebarOverSurface, setSidebarOverSurface] = useState<string | null>(null);
   // Al cerrar la ficha se olvida: la misma ficha abierta otra vez vuelve a plegarla.
@@ -488,6 +489,12 @@ export default function App() {
     !!pickHint ||
     !!operatingHint ||
     !!plannerPointsHint;
+  // Desde 640 px, una tarjeta de la columna; en el teléfono, una hoja de abajo
+  // (NearbyCard decide su forma con el mismo corte).
+  const nearbyCard =
+    surfaceOpen && !isDesktop ? null : (
+      <NearbyCard live={live} onSelectStop={onSelectStopFromList} onShowRecharge={onShowRechargePoint} onPlanFrom={planner.onPlanFrom} />
+    );
 
   return (
     <div className="flex h-full w-full flex-col bg-background text-foreground">
@@ -619,16 +626,7 @@ export default function App() {
               />
             </OverlayItem>
             {/* En el teléfono con una ficha abierta queda poco mapa: "Cerca de ti" vuelve al cerrarla. */}
-            {!(surfaceOpen && !isDesktop) && (
-              <OverlayItem>
-                <NearbyCard
-                  live={live}
-                  onSelectStop={onSelectStopFromList}
-                  onShowRecharge={onShowRechargePoint}
-                  onPlanFrom={planner.onPlanFrom}
-                />
-              </OverlayItem>
-            )}
+            {nearbyCard && smUp && <OverlayItem>{nearbyCard}</OverlayItem>}
             {showWelcome && (
               <OverlayItem className="animate-fade-in">
                 <WelcomeCard
@@ -639,6 +637,9 @@ export default function App() {
               </OverlayItem>
             )}
           </MapOverlayColumn>
+
+          {/* En el teléfono, "Cerca de ti" es una hoja de abajo, fuera de la columna. */}
+          {!smUp && nearbyCard}
 
           <MapLayerControl
             layers={prefs.layers}
