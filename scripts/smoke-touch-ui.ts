@@ -131,12 +131,22 @@ async function staleRows(run: Run, area: Locator, screen: string): Promise<void>
   if (r.stale.length > 0) run.fail(`${screen}: ${r.stale.length} de ${r.rows} filas con el alto de otro ancho (${r.stale.slice(0, 3).join(', ')})`);
 }
 
-/** Lo que se difumina arriba y abajo de un área que se desplaza. */
-const edgeFades = (area: Locator) =>
-  area.first().evaluate((el) => {
-    const s = getComputedStyle(el);
-    return `${s.getPropertyValue('--scroll-fade-top').trim()} ${s.getPropertyValue('--scroll-fade-bottom').trim()}`;
-  });
+/**
+ * Lo que se difumina arriba y abajo de un área que se desplaza, cuando llega a
+ * `expected` o tras 5 s. Son varios cuadros (el desplazamiento, la marca y la
+ * transición), y el WebKit sin pantalla de una máquina cargada da uno cada
+ * ~0,4 s: hasta 1,5 s medidos con cinco páginas a la vez (22-12-2026).
+ */
+const edgeFades = (area: Locator, expected: string) =>
+  area.first().evaluate(async (el, want) => {
+    const read = () => {
+      const s = getComputedStyle(el);
+      return `${s.getPropertyValue('--scroll-fade-top').trim()} ${s.getPropertyValue('--scroll-fade-bottom').trim()}`;
+    };
+    const until = performance.now() + 5000;
+    while (read() !== want && performance.now() < until) await new Promise((done) => setTimeout(done, 50));
+    return read();
+  }, expected);
 
 // ── Zoom que Safari del iPhone hace solo ────────────────────────────────────
 // Safari (y todo navegador del iPhone, que usa WebKit) amplía la página al
@@ -367,8 +377,7 @@ const SCENARIOS: Scenario[] = [
         ['al final', 1, '20px 0px'],
       ] as const) {
         await viewport.evaluate((el, at) => el.scrollTo({ top: (el.scrollHeight - el.clientHeight) * at }), share);
-        await wait(400);
-        const fades = await edgeFades(area);
+        const fades = await edgeFades(area, expected);
         if (fades !== expected) run.fail(`barra ${where}: los bordes se difuminan ${fades}, no ${expected}`);
       }
       if (run.c.device.input === 'mouse') return;
