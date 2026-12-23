@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Moon, PanelLeft, Search, Sun } from 'lucide-react';
+import { BRAND_COLORS, ISOTIPO_BOUNDS } from '@/brand/isotipo';
 import { BrandInsignia } from '@/components/brand/insignia';
+import { Isotipo } from '@/components/brand/isotipo';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { SEARCH_MODIFIER_KEY } from '@/lib/platform';
@@ -63,7 +65,18 @@ export function AppHeader({
       {leading}
 
       <Title className="flex min-w-0 items-center gap-2.5 max-[359px]:gap-1.5">
-        <BrandInsignia dark className="h-[26px] w-auto shrink-0 md:h-7" />
+        <BrandInsignia dark className={cn('h-[26px] w-auto shrink-0 md:h-7', sectionOnPhone && 'max-[359px]:hidden')} />
+        {/* Bajo 360 px la insignia y el nombre de la vista no caben junto a cuatro botones: va el isotipo, como manda el manual para lo chico. */}
+        {sectionOnPhone && (
+          <Isotipo
+            viewBox={`${ISOTIPO_BOUNDS.x0} ${ISOTIPO_BOUNDS.y0} ${ISOTIPO_BOUNDS.x1 - ISOTIPO_BOUNDS.x0} ${ISOTIPO_BOUNDS.y1 - ISOTIPO_BOUNDS.y0}`}
+            role="img"
+            aria-hidden={false}
+            aria-label="conce · Gran Concepción"
+            className="hidden size-[26px] shrink-0 max-[359px]:block"
+            style={{ color: BRAND_COLORS.turquesa }}
+          />
+        )}
         {/* Una sola línea aunque los botones aprieten. */}
         <span className={cn('min-w-0 leading-tight', !sectionOnPhone && 'max-md:sr-only')}>
           <span className="block truncate font-display text-destacado font-bold">{section}</span>
