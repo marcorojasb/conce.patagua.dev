@@ -105,8 +105,8 @@ const MAX_GAP_MINUTES = 6 * 60;
 // Sentido como lo nombra la fuente en el recolector ("10B:I", "201AUR:R").
 const SOURCE_SERVICE = /^([0-9A-Z-]{1,12}):([IR])$/;
 const SEGMENTS_SECONDS = 86_400;
-/** El recolector rehace los desvíos una vez por hora, después de guardar en su base. */
-const DETOURS_SECONDS = 300;
+/** El recolector rehace los desvíos cada 5 min, con la foto del mapa (desde el 23-12-2026; antes, al cerrar cada ciclo de 15). */
+const DETOURS_SECONDS = 60;
 /** Una lista sin rehacer en este tiempo se da por vencida: el recolector dejó de guardar. */
 const DETOURS_STALE_MS = 3 * 3_600_000;
 /** El recolector rehace la lista de paraderos por donde las micros van por otra calle una vez al día. */
