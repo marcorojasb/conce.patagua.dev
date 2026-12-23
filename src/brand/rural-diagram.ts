@@ -27,6 +27,7 @@ import {
   MUTED,
   PAPER,
   SANS,
+  TITLE_FONT,
   U,
   W,
   WATER_COLOR,
@@ -205,7 +206,7 @@ function legendSvg(): string {
   const parts: string[] = [];
   const lh = DIAGRAM_MIN_TEXT * 1.15;
   let y = y0;
-  parts.push(text(x0, y, 'Servicios', { size: 18, weight: 700 }));
+  parts.push(text(x0, y, 'Servicios', { size: 18, ...TITLE_FONT }));
   y += 30;
   for (const s of RURAL_SERVICES) {
     const color = serviceColor(s.code);

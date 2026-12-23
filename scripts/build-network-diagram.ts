@@ -13,10 +13,10 @@
 // scripts/build-link-previews.ts. Con --svg solo escribe los datos y el SVG.
 
 import { register } from 'node:module';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { posterFontFaces } from './lib/poster-fonts.ts';
 import { BIOTREN_L1_STOPS, BIOTREN_L2_STOPS } from '../src/data/biotren.generated.ts';
 import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { GTFS_CONCEPCION_SOURCE } from '../src/data/gtfs-stops.generated.ts';
@@ -87,21 +87,7 @@ for (const { files, svg } of posters) writeFileSync(publicPath(files.svg), svg);
 console.log(`${data.corridors.length} tramos urbanos, ${data.interurban.length} redes interurbanas → ${posters.map((p) => p.files.svg).join(', ')}`);
 
 if (!process.argv.includes('--svg')) {
-  const require = createRequire(import.meta.url);
-  const FONTS: Array<[family: string, weight: number, style: 'normal' | 'italic', file: string]> = [
-    ['Inter', 400, 'normal', 'inter-ui/web/Inter-Regular.woff2'],
-    ['Inter', 400, 'italic', 'inter-ui/web/Inter-Italic.woff2'],
-    ['Inter', 500, 'normal', 'inter-ui/web/Inter-Medium.woff2'],
-    ['Inter', 500, 'italic', 'inter-ui/web/Inter-MediumItalic.woff2'],
-    ['Inter', 600, 'normal', 'inter-ui/web/Inter-SemiBold.woff2'],
-    ['Inter', 700, 'normal', 'inter-ui/web/Inter-Bold.woff2'],
-    ['JetBrains Mono', 500, 'normal', '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2'],
-  ];
-  const fontFaces = FONTS.map(
-    ([family, weight, style, file]) =>
-      `@font-face{font-family:'${family}';font-weight:${weight};font-style:${style};font-display:block;` +
-      `src:url(data:font/woff2;base64,${readFileSync(require.resolve(file)).toString('base64')}) format('woff2')}`,
-  ).join('');
+  const fontFaces = posterFontFaces();
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
   try {

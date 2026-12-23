@@ -39,7 +39,9 @@ import {
   PAPER,
   PIPE_EDGE,
   PIPE_FILL,
+  CARD_RADIUS,
   SANS,
+  TITLE_FONT,
   U,
   W,
   WATER_COLOR,
@@ -327,7 +329,7 @@ function areasSvg(nodes: Set<string>): string {
         const [x, y] = at(st.xy);
         return text(x, y, st.text, { size: DIAGRAM_MIN_TEXT, italic: true, fill: MUTED, anchor: 'middle', halo: PAPER });
       });
-      return `<rect x="${fmt(x0)}" y="${fmt(y0)}" width="${fmt(x1 - x0)}" height="${fmt(y1 - y0)}" rx="8" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>${streets.join('')}`;
+      return `<rect x="${fmt(x0)}" y="${fmt(y0)}" width="${fmt(x1 - x0)}" height="${fmt(y1 - y0)}" rx="${CARD_RADIUS}" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>${streets.join('')}`;
     })
     .join('');
 }
@@ -365,7 +367,7 @@ function bridgeKeySvg(data: NetworkDiagramData): string {
   const [x0, y0] = at(BRIDGE_KEY);
   const lh = DIAGRAM_MIN_TEXT * 1.15;
   // Mismo título y ritmo que la leyenda.
-  const parts = [text(x0, y0, 'Puentes', { size: 18, weight: 700, halo: PAPER })];
+  const parts = [text(x0, y0, 'Puentes', { size: 18, ...TITLE_FONT, halo: PAPER })];
   let y = y0 + 30;
   WATER.bridges.forEach((b, i) => {
     const crossing = bridgeCrossingLines(data, b.id);
@@ -793,7 +795,7 @@ function legendSvg(data: NetworkDiagramData): string {
   let y = LEGEND[1] * U;
   const row = 30;
   const heading = (t: string) => {
-    parts.push(text(x0, y, t, { size: 18, weight: 700 }));
+    parts.push(text(x0, y, t, { size: 18, ...TITLE_FONT }));
     y += row;
   };
   const sampleX = x0 + 50;
