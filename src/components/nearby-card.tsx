@@ -95,7 +95,7 @@ export function NearbyCard({ live, onSelectStop, onShowRecharge, onPlanFrom }: P
       className="surface-control w-[min(20rem,calc(100vw-4.5rem))] text-cuerpo animate-fade-in"
     >
       <div className="flex items-center justify-between gap-2 pl-3 pr-1 pt-1">
-        <h2 id="nearby-title" className="font-semibold">
+        <h2 id="nearby-title" className="font-display font-bold">
           Cerca de ti
         </h2>
         <button

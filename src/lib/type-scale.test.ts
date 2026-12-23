@@ -57,7 +57,7 @@ describe('escala de letras', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('el visor usa tres grosores; el 700 solo en la letra de la insignia y en el nombre del sitio', () => {
+  it('el visor usa tres grosores; el 700 solo en la letra de la insignia y de los títulos', () => {
     const offenders: string[] = [];
     for (const file of sourceFiles(SRC)) {
       const rel = relative(ROOT, file);

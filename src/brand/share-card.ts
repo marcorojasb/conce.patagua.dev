@@ -25,10 +25,9 @@
 import encodeQR from 'qr';
 import { readableTextOn } from '../lib/utils.ts';
 import { BRAND_COLORS } from './isotipo.ts';
-import { isotipoParts, logotipoLayout } from './logo.ts';
+import { logotipoLayout } from './logo.ts';
 import { PICTOGRAM_GRID, PICTOGRAM_STROKE, PICTOGRAMS, type PictogramId } from './pictograms.ts';
 import { fitShareMap, shareMapProjector, type ShareMapFit, type ShareMapRect, type ShareMapView } from './share-map.ts';
-import { WORDMARK_CONCE } from './wordmark.ts';
 
 export type ShareFormat = 'feed' | 'historia';
 
@@ -243,8 +242,8 @@ const INK = BRAND_COLORS.tinta;
 const PAPER = BRAND_COLORS.papel;
 const MUTED = BRAND_COLORS.dominio;
 /** zinc 100 y 200: fondo de la insignia «+N» y la raya sobre la fuente. */
-const PANEL = '#f1f5f9';
-const RULE = '#e2e8f0';
+const PANEL = '#f4f4f5';
+const RULE = '#e4e4e7';
 
 /**
  * Colores del mapa base claro (BASEMAP_PALETTE.light de src/lib/basemap-style.ts,
@@ -272,9 +271,9 @@ const MAP = SHARE_MAP_COLORS;
  */
 export const SHARE_DETOUR_COLORS = {
   street: '#b45309',
-  skipped: '#64748b',
+  skipped: '#71717a',
   casing: '#ffffff',
-  route: '#475569',
+  route: '#52525b',
 } as const;
 const DETOUR = SHARE_DETOUR_COLORS;
 
@@ -378,25 +377,21 @@ function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: numb
   ctx.closePath();
 }
 
-/** Logotipo corto a color sobre papel, `height` px de alto. Devuelve el ancho. */
+/** Logotipo corto (la insignia) a color sobre papel, `height` px de alto. Devuelve el ancho. */
 function paintLogotipo(ctx: Ctx, x: number, y: number, height: number): number {
   const l = logotipoLayout({ tone: 'color', domain: false });
   const k = height / l.height;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(k, k);
-  ctx.translate(0, -l.top);
-  ctx.save();
-  ctx.translate(l.iso.x, l.iso.y);
-  ctx.scale(l.iso.scale, l.iso.scale);
-  for (const part of isotipoParts('color', l.negative)) {
-    ctx.fillStyle = part.fill;
-    ctx.fill(new Path2D(part.d));
+  for (const shape of l.shapes) {
+    ctx.save();
+    ctx.translate(shape.x, shape.y);
+    ctx.scale(shape.scale, shape.scale);
+    ctx.fillStyle = shape.fill;
+    ctx.fill(new Path2D(shape.d));
+    ctx.restore();
   }
-  ctx.restore();
-  ctx.translate(l.textX, 0);
-  ctx.fillStyle = l.ink;
-  ctx.fill(new Path2D(WORDMARK_CONCE.d));
   ctx.restore();
   return l.width * k;
 }

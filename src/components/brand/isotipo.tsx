@@ -1,16 +1,8 @@
 import type { SVGProps } from 'react';
-import { ISOTIPO_COLOR_PARTS, ISOTIPO_GEOMETRY, ISOTIPO_PATH } from '@/brand/isotipo';
+import { ISOTIPO_COLOR_PARTS, ISOTIPO_GEOMETRY } from '@/brand/isotipo';
 
-interface Props extends SVGProps<SVGSVGElement> {
-  /**
-   * `color` (cabecera): la línea en el turquesa de la marca (--brand) y el
-   * paradero del color del texto. `ink`: todo del color del texto.
-   */
-  tone?: 'color' | 'ink';
-}
-
-/** Isotipo en su caja de 48 (el margen es el resguardo). */
-export function Isotipo({ tone = 'color', ...props }: Props) {
+/** Isotipo en su caja de 48 (el margen es el resguardo): la placa del color del texto y la «C» del color del fondo. */
+export function Isotipo(props: SVGProps<SVGSVGElement>) {
   const g = ISOTIPO_GEOMETRY.grid;
   return (
     <svg
@@ -24,14 +16,8 @@ export function Isotipo({ tone = 'color', ...props }: Props) {
       data-brand-mark
       {...props}
     >
-      {tone === 'ink' ? (
-        <path d={ISOTIPO_PATH} />
-      ) : (
-        <>
-          <path d={ISOTIPO_COLOR_PARTS.band} className="fill-brand" />
-          <path d={ISOTIPO_COLOR_PARTS.ring} />
-        </>
-      )}
+      <path d={ISOTIPO_COLOR_PARTS.plate} />
+      <path d={ISOTIPO_COLOR_PARTS.letter} className="fill-background" />
     </svg>
   );
 }

@@ -12,7 +12,7 @@ import { PrintEdition } from './print-edition';
 
 const SITE = 'conce.patagua.dev';
 const TITLE = 'Manual de normas gráficas';
-const MUTED = '#64748b';
+const MUTED = '#71717a';
 
 /** «5 dic 2026» desde «2026-12-05». */
 function readableDate(iso: string): string {

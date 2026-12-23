@@ -1,139 +1,97 @@
-// Isotipo del visor (manual: /wiki/sistema-grafico): la «C» de Conce dibujada
-// como una línea del plano de la red. Tramos rectos y chaflanes a 45° (como el
-// plano esquemático), punta redonda arriba y, abajo, la línea termina en un
-// paradero (disco con centro hueco, como las paradas del mapa). Se construye
-// aquí, en una grilla de 48, para que la cabecera, los íconos de la app, los
-// archivos de public/brand y el manual salgan de la misma geometría.
+// Isotipo del visor (manual: /wiki/sistema-grafico): la placa de la marca, un
+// cuadrado de esquinas redondeadas con la «C» de Conce, como la insignia de
+// una línea reducida a su inicial. Va solo donde la insignia entera no cabe
+// (favicon, ícono de la app). Se construye aquí, en una grilla de 48, para que
+// los íconos, los archivos de public/brand y el manual salgan de la misma
+// geometría.
 
 /** Colores de marca. La interfaz usa los tokens de index.css; estos son solo para la marca y las piezas. */
 export const BRAND_COLORS = {
-  /** Tinta río: el --foreground del tema claro, un azul casi negro. */
-  tinta: '#0b1d2a',
+  /** Tinta: el --foreground del tema claro y el fondo de la cabecera. */
+  tinta: '#09090b',
   papel: '#ffffff',
-  /** Noche: el --background del tema oscuro. */
-  noche: '#0b1620',
-  /** Gris pizarra del dominio en el logotipo (sobre papel) y su versión sobre tinta. */
-  dominio: '#64748b',
-  dominioNegativo: '#94a3b8',
-  /** Turquesa Biobío: la línea del isotipo sobre tinta o noche. */
+  /** Gris de la dirección junto a la insignia (zinc 500 sobre papel, zinc 400 sobre tinta). */
+  dominio: '#71717a',
+  dominioNegativo: '#a1a1aa',
+  /** Turquesa Biobío: la insignia y la placa sobre tinta, con letras en tinta. */
   turquesa: '#2dd4bf',
-  /** La misma, oscurecida para fondos claros (3,7:1 sobre papel). */
+  /** La misma, más oscura, sobre fondos claros, con letras en papel. */
   turquesaPapel: '#0d9488',
 } as const;
 
 /** Construcción del isotipo, en unidades de la grilla de 48. */
 export const ISOTIPO_GEOMETRY = {
   grid: 48,
-  /** Ancho de la línea. */
-  stroke: 7,
-  /** Eje vertical de la C (x) y ejes de sus tramos de arriba y de abajo (y). */
-  left: 11,
-  top: 9.5,
-  bottom: 35.5,
-  /** Lado del chaflán a 45° en cada esquina, medido en el eje. */
-  chamfer: 7,
-  /** Donde termina el tramo de arriba (centro de su punta redonda) y el centro del paradero, en x. */
-  end: 34,
-  /** Paradero: radio del disco y de su centro. El radio del disco es la medida x del resguardo. */
-  stopRadius: 6.5,
-  stopHole: 2.75,
+  /** Lado de la placa y radio de sus esquinas; el margen hasta la grilla es el resguardo. */
+  plate: 38,
+  plateRadius: 7,
+  /** Centro y radio del eje de la «C», corrido a la derecha para que se vea centrada (la abertura pesa menos). */
+  cx: 24.75,
+  cy: 24,
+  radius: 9.6,
+  /** Ancho del trazo de la «C», con puntas redondas. */
+  stroke: 5.6,
+  /** Abertura de la «C», hacia la derecha, en grados. */
+  opening: 90,
 } as const;
 
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
 type Point = [number, number];
 
-function circle([cx, cy]: Point, r: number, clockwise: boolean): string {
-  const sweep = clockwise ? 1 : 0;
-  return `M${fmt(cx + r)} ${fmt(cy)}A${fmt(r)} ${fmt(r)} 0 1 ${sweep} ${fmt(cx - r)} ${fmt(cy)}A${fmt(r)} ${fmt(r)} 0 1 ${sweep} ${fmt(cx + r)} ${fmt(cy)}Z`;
-}
-
-/** Eje de la línea: de la punta de arriba al paradero de abajo, en el sentido del dibujo. */
-function axis(): Point[] {
-  const { left: x, top, bottom, chamfer: c, end } = ISOTIPO_GEOMETRY;
-  return [
-    [end, top],
-    [x + c, top],
-    [x, top + c],
-    [x, bottom - c],
-    [x + c, bottom],
-    [end, bottom],
-  ];
-}
-
-/** Eje de la línea, para dibujar la construcción en el manual. */
-export const ISOTIPO_AXIS: readonly Point[] = axis();
-
-export const ISOTIPO_STOP_CENTER: Point = [ISOTIPO_GEOMETRY.end, ISOTIPO_GEOMETRY.bottom];
-
-const unit = ([ax, ay]: Point, [bx, by]: Point): Point => {
-  const l = Math.hypot(bx - ax, by - ay);
-  return [(bx - ax) / l, (by - ay) / l];
+const polar = (r: number, deg: number): Point => {
+  const { cx, cy } = ISOTIPO_GEOMETRY;
+  const a = (deg * Math.PI) / 180;
+  return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
 };
+const pt = ([x, y]: Point) => `${fmt(x)} ${fmt(y)}`;
 
-/**
- * Contorno de la línea con su ancho: por fuera, esquinas redondas (radio W/2,
- * como un trazo con `stroke-linejoin: round`); por dentro, en ángulo. La punta
- * de arriba es redonda; la de abajo termina recta dentro del disco, a W/2 del
- * centro del paradero: así el centro hueco nunca queda tapado por la línea.
- */
-function band(): string {
-  const h = ISOTIPO_GEOMETRY.stroke / 2;
-  const pts = axis();
-  pts[pts.length - 1] = [ISOTIPO_GEOMETRY.end - h, ISOTIPO_GEOMETRY.bottom];
-  const dirs = pts.slice(1).map((p, i) => unit(pts[i], p));
-  // Normal hacia afuera de la C: el eje gira siempre hacia el mismo lado, así
-  // que la misma normal del sentido del dibujo, (x, y) → (−y, x), es la de afuera.
-  const out = dirs.map(([dx, dy]): Point => [-dy, dx]);
-  const off = (p: Point, n: Point, s: number): Point => [p[0] + n[0] * h * s, p[1] + n[1] * h * s];
-  const outer: string[] = [];
-  outer.push(`M${fmt(off(pts[0], out[0], 1)[0])} ${fmt(off(pts[0], out[0], 1)[1])}`);
-  for (let i = 1; i < pts.length - 1; i++) {
-    const a = off(pts[i], out[i - 1], 1);
-    const b = off(pts[i], out[i], 1);
-    outer.push(`L${fmt(a[0])} ${fmt(a[1])}A${fmt(h)} ${fmt(h)} 0 0 0 ${fmt(b[0])} ${fmt(b[1])}`);
-  }
-  const last = pts.length - 1;
-  const endOut = off(pts[last], out[last - 1], 1);
-  const endIn = off(pts[last], out[last - 1], -1);
-  outer.push(`L${fmt(endOut[0])} ${fmt(endOut[1])}L${fmt(endIn[0])} ${fmt(endIn[1])}`);
-  // Por dentro, de vuelta: cada esquina es el cruce de los dos tramos corridos W/2 hacia adentro.
-  for (let i = last - 1; i >= 1; i--) {
-    const [ax, ay] = off(pts[i], out[i - 1], -1);
-    const [bx, by] = off(pts[i], out[i], -1);
-    const [d1x, d1y] = dirs[i - 1];
-    const [d2x, d2y] = dirs[i];
-    // a + t·d1 = b + s·d2
-    const det = d1x * -d2y - d1y * -d2x;
-    const t = ((bx - ax) * -d2y - (by - ay) * -d2x) / det;
-    outer.push(`L${fmt(ax + t * d1x)} ${fmt(ay + t * d1y)}`);
-  }
-  const startIn = off(pts[0], out[0], -1);
-  const startOut = off(pts[0], out[0], 1);
-  outer.push(`L${fmt(startIn[0])} ${fmt(startIn[1])}A${fmt(h)} ${fmt(h)} 0 0 0 ${fmt(startOut[0])} ${fmt(startOut[1])}Z`);
-  return outer.join('');
+/** Placa: cuadrado con esquinas redondeadas, en el sentido de las agujas del reloj. */
+function plate(): string {
+  const { grid, plate: s, plateRadius: r } = ISOTIPO_GEOMETRY;
+  const x = (grid - s) / 2;
+  const y = x;
+  return (
+    `M${fmt(x + r)} ${fmt(y)}H${fmt(x + s - r)}A${fmt(r)} ${fmt(r)} 0 0 1 ${fmt(x + s)} ${fmt(y + r)}` +
+    `V${fmt(y + s - r)}A${fmt(r)} ${fmt(r)} 0 0 1 ${fmt(x + s - r)} ${fmt(y + s)}` +
+    `H${fmt(x + r)}A${fmt(r)} ${fmt(r)} 0 0 1 ${fmt(x)} ${fmt(y + s - r)}` +
+    `V${fmt(y + r)}A${fmt(r)} ${fmt(r)} 0 0 1 ${fmt(x + r)} ${fmt(y)}Z`
+  );
 }
 
 /**
- * Isotipo de una tinta (regla nonzero): la línea y el disco en el mismo
- * sentido, centro del paradero al revés, hueco.
+ * Contorno de la «C» con su ancho: tres cuartos de vuelta por la izquierda,
+ * de la punta de arriba a la de abajo, con puntas redondas. Va en contra de las
+ * agujas del reloj: sobre la placa (regla nonzero) queda hueca.
  */
-export const ISOTIPO_PATH =
-  band() + circle(ISOTIPO_STOP_CENTER, ISOTIPO_GEOMETRY.stopRadius, false) + circle(ISOTIPO_STOP_CENTER, ISOTIPO_GEOMETRY.stopHole, true);
+function letterC(): string {
+  const { radius: r, stroke, opening } = ISOTIPO_GEOMETRY;
+  const h = stroke / 2;
+  const a = opening / 2;
+  const outerStart = polar(r + h, -a);
+  const outerEnd = polar(r + h, a);
+  const innerEnd = polar(r - h, a);
+  const innerStart = polar(r - h, -a);
+  return (
+    `M${pt(outerStart)}A${fmt(r + h)} ${fmt(r + h)} 0 1 0 ${pt(outerEnd)}` +
+    `A${fmt(h)} ${fmt(h)} 0 0 0 ${pt(innerEnd)}` +
+    `A${fmt(r - h)} ${fmt(r - h)} 0 1 1 ${pt(innerStart)}` +
+    `A${fmt(h)} ${fmt(h)} 0 0 0 ${pt(outerStart)}Z`
+  );
+}
 
-/** Versión a color: la línea (turquesa) y el paradero con su centro hueco (del color del texto). */
+/** Isotipo de una tinta (regla nonzero): la placa con la «C» hueca. */
+export const ISOTIPO_PATH = plate() + letterC();
+
+/** Versión a color: la placa (turquesa) y la «C» encima (papel o tinta). */
 export const ISOTIPO_COLOR_PARTS = {
-  band: band(),
-  ring: circle(ISOTIPO_STOP_CENTER, ISOTIPO_GEOMETRY.stopRadius, false) + circle(ISOTIPO_STOP_CENTER, ISOTIPO_GEOMETRY.stopHole, true),
+  plate: plate(),
+  letter: letterC(),
 };
 
-/** Caja de lo dibujado (sin el resguardo), en la grilla de 48. */
+/** Caja de lo dibujado (la placa, sin el resguardo), en la grilla de 48. */
 export const ISOTIPO_BOUNDS = (() => {
-  const { stroke: W, left, top, stopRadius } = ISOTIPO_GEOMETRY;
-  return {
-    x0: left - W / 2,
-    y0: top - W / 2,
-    x1: ISOTIPO_STOP_CENTER[0] + stopRadius,
-    y1: ISOTIPO_STOP_CENTER[1] + stopRadius,
-  };
+  const { grid, plate: s } = ISOTIPO_GEOMETRY;
+  const x0 = (grid - s) / 2;
+  return { x0, y0: x0, x1: x0 + s, y1: x0 + s };
 })();

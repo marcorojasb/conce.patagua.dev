@@ -3,8 +3,8 @@
 // redes. Correrlo después de cambiar la geometría: brand-files.test.ts falla
 // si los SVG quedaron atrás (los PNG se revisan a ojo).
 //
-// La tarjeta para redes usa las letras del sitio (Inter y Archivo de
-// node_modules, como src/fonts.css): no hace falta red.
+// La tarjeta para redes usa las letras del sitio (Inter de node_modules, como
+// src/fonts.css): no hace falta red.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -38,11 +38,11 @@ function socialCard(): string {
   html,body{margin:0;width:1200px;height:630px;background:${BRAND_COLORS.tinta};color:${BRAND_COLORS.papel};font-family:Inter,sans-serif}
   .card{box-sizing:border-box;width:1200px;height:630px;padding:88px 96px;display:flex;flex-direction:column;justify-content:space-between}
   svg{display:block}
-  p{margin:40px 0 0;font-size:38px;line-height:1.3;font-weight:400;color:#cbd5e1;max-width:1000px}
+  p{margin:40px 0 0;font-size:38px;line-height:1.3;font-weight:400;color:#d4d4d8;max-width:1000px}
   .icons{display:flex;gap:28px;opacity:.9}
 </style></head><body><div class="card">
   <div>
-    ${logotipoSvg({ tone: 'color', dark: true, domain: true, height: 92 })}
+    ${logotipoSvg({ tone: 'color', dark: true, domain: true, height: 84 })}
     <p>Micros, Biotrén y paraderos del Gran Concepción en un solo mapa, con llegadas en vivo.</p>
   </div>
   <div class="icons">${icons}</div>

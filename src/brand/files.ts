@@ -2,14 +2,14 @@
 // (rutas relativas a public/). Los escribe `npm run brand:build` y
 // brand-files.test.ts comprueba que sigan al día con la geometría.
 
-import { appIconSvg, isotipoSvg, logotipoSvg } from './logo.ts';
+import { appIconSvg, faviconSvg, isotipoSvg, logotipoSvg } from './logo.ts';
 import { PICTOGRAM_IDS, pictogramSvg } from './pictograms.ts';
 import { BRAND_COLORS } from './isotipo.ts';
 
 export function brandSvgFiles(): Record<string, string> {
   const files: Record<string, string> = {
-    // Favicon: placa con esquinas y el isotipo algo más grande, para que se lea a 16 px.
-    'icon.svg': appIconSvg({ size: 32, scale: 0.84 }),
+    // Favicon: la placa sola, de borde a borde, para que se lea a 16 px.
+    'icon.svg': faviconSvg(32),
     // Fuente de los PNG de iOS y de la PWA (los recorta el sistema).
     'apple-touch-icon.svg': appIconSvg({ size: 180, radius: 0 }),
     'brand/icono-app.svg': appIconSvg({ size: 512 }),
@@ -17,7 +17,7 @@ export function brandSvgFiles(): Record<string, string> {
     'brand/isotipo-negativo.svg': isotipoSvg('negativo'),
     'brand/isotipo-color.svg': isotipoSvg('color'),
     'brand/isotipo-color-negativo.svg': isotipoSvg('color', 48, true),
-    // El logotipo va a color, como en la cabecera; «positivo» y «negativo» dicen el fondo (claro u oscuro).
+    // A color; «positivo» y «negativo» dicen el fondo (claro u oscuro). El completo lleva la dirección; el corto es la insignia sola.
     'brand/logotipo-positivo.svg': logotipoSvg({ tone: 'color', domain: true }),
     'brand/logotipo-negativo.svg': logotipoSvg({ tone: 'color', dark: true, domain: true }),
     'brand/logotipo-corto-positivo.svg': logotipoSvg({ tone: 'color', domain: false }),

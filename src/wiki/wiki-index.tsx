@@ -250,7 +250,7 @@ function IndexGroup({
         aria-controls={open ? listId : undefined}
         className={cn(ROW, 'w-[calc(100%+0.5rem)] lg:min-h-9')}
       >
-        <span className="min-w-0 flex-1 text-balance font-display text-destacado font-semibold leading-tight">{label}</span>
+        <span className="min-w-0 flex-1 text-balance font-display text-destacado font-bold leading-tight">{label}</span>
         <span className="shrink-0 text-detalle tabular-nums text-muted-foreground">
           {items.length}
           <span className="sr-only"> artículos</span>

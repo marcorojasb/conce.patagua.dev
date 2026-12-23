@@ -2,7 +2,7 @@
 //
 // Los `route_color` del GTFS de la DTPR van de L 0,32 a 0,87 y C hasta 0,26
 // en OKLCH (verdes lima, morados, cian): ningún color único llega a 3:1 sobre
-// los dos mapas base (tierra clara #efefef, oscura #41484f). Por eso se
+// los dos mapas base (tierra clara #efefef, oscura #474749). Por eso se
 // conserva el tono del color oficial y se fija la luminosidad por tema
 // (claro 0,42–0,58, oscuro 0,70–0,82), con el croma acotado a 0,04–0,14.
 // Biotrén e interurbanos traen identidad curada (routes.ts) y su variante

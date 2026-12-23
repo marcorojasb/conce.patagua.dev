@@ -17,20 +17,6 @@
   src: url('inter-ui/variable-latin/InterVariable-subset.woff2') format('woff2');
 }
 
-/*
- * Archivo variable (Omnibus-Type, @fontsource-variable, eje wght, latino):
- * títulos (font-display) y el nombre del sitio en la cabecera, la misma letra
- * del logotipo. El texto, las horas y las cifras siguen en Inter. Licencia SIL
- * Open Font License 1.1.
- */
-@font-face {
-  font-family: Archivo;
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url('@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2') format('woff2');
-}
-
 @font-face {
   font-family: 'JetBrains Mono';
   font-style: normal;
@@ -48,8 +34,8 @@
 }
 
 /*
- * Roboto Condensed 500 (@fontsource, latino), solo para el nombre de la línea
- * bajo el código de la insignia («San Remo»): angosta para que todos, hasta
+ * Roboto Condensed 500 (@fontsource, latino), para el nombre de la línea junto
+ * al código de la insignia («San Remo»): angosta para que todos, hasta
  * «Expreso Chiguayante», quepan en un renglón a 11 px. Licencia SIL Open
  * Font License 1.1.
  */
@@ -62,9 +48,11 @@
 }
 
 /*
- * Roboto Condensed 700, solo para el código grande de la insignia «como en la
+ * Roboto Condensed 700, para el código grande de la insignia «como en la
  * micro» («22 | San / Pedro»): el número pintado en las micros es una letra
- * angosta y gruesa (no la del manual de la DTPR: esta es la nuestra).
+ * angosta y gruesa (no la del manual de la DTPR: esta es la nuestra). Es
+ * también la de los títulos (`font-display`) y la del logotipo, que es una
+ * insignia más («conce | Gran / Concepción»).
  */
 @font-face {
   font-family: 'Roboto Condensed';

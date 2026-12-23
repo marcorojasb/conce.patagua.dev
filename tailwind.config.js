@@ -25,9 +25,9 @@ export default {
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
-        // Títulos y el nombre del sitio: la letra del logotipo (Archivo).
-        display: ['Archivo', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        // Solo el nombre de la línea en la insignia (RouteBadge).
+        // Títulos (fichas, diálogos, secciones, cabecera): la letra angosta de la insignia y del logotipo, en 700.
+        display: ['"Roboto Condensed"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        // El código y el nombre de la línea en la insignia (RouteBadge).
         condensed: ['"Roboto Condensed"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       colors: {
@@ -65,7 +65,6 @@ export default {
           foreground: 'hsl(var(--destructive-foreground) / <alpha-value>)',
         },
         // La línea del isotipo (turquesa Biobío): solo la marca.
-        brand: 'hsl(var(--brand) / <alpha-value>)',
         live: 'hsl(var(--live) / <alpha-value>)',
         stale: 'hsl(var(--stale) / <alpha-value>)',
         origin: 'hsl(var(--origin) / <alpha-value>)',

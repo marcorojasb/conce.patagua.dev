@@ -3,24 +3,21 @@
 @tailwind utilities;
 
 @layer base {
-  /* Paleta (manual: /wiki/sistema-grafico, Color): neutros pizarra, la tinta
-     río (#0b1d2a) en claro y la noche (#0b1620) en oscuro. Los colores de las
-     líneas y de los estados no cambian con el tema de la marca. */
   :root {
     --background: 0 0% 100%;
-    --foreground: 205.2 58.5% 10.4%;
+    --foreground: 240 10% 3.9%;
     --card: 0 0% 100%;
-    --card-foreground: 205.2 58.5% 10.4%;
+    --card-foreground: 240 10% 3.9%;
     --popover: 0 0% 100%;
-    --popover-foreground: 205.2 58.5% 10.4%;
-    --primary: 205.2 58.5% 10.4%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 205.2 58.5% 10.4%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 205.2 58.5% 10.4%;
+    --popover-foreground: 240 10% 3.9%;
+    --primary: 240 5.9% 10%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 240 4.8% 95.9%;
+    --secondary-foreground: 240 5.9% 10%;
+    --muted: 240 4.8% 95.9%;
+    --muted-foreground: 240 3.8% 46.1%;
+    --accent: 240 4.8% 95.9%;
+    --accent-foreground: 240 5.9% 10%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
     /* --destructive es el relleno del botón; como texto o ícono sobre el fondo
@@ -32,16 +29,16 @@
        (en oscuro --muted y --accent son el mismo gris). -muted es el texto
        secundario dentro de la elegida (AA sobre ella en ambos temas). */
     --control-selected: 0 0% 100%;
-    --control-selected-muted: 215.4 16.3% 46.9%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    /* Anillo de foco: pizarra oscuro, ≥ 3:1 sobre el fondo y sobre el riel
-       (WCAG 1.4.11). No es turquesa: el turquesa es solo de la marca. */
-    --ring: 215.3 19.3% 34.5%;
-    --radius: 0.625rem;
+    --control-selected-muted: 240 3.8% 46.1%;
+    --border: 240 5.9% 90%;
+    --input: 240 5.9% 90%;
+    /* Darkened from `240 5% 64.9%` (~2.6:1 against white, failed WCAG 1.4.11
+       non-text 3:1) to ~4.5:1 — keeps the gray hue but makes the focus ring
+       legible in light mode. */
+    --ring: 240 5% 35%;
+    /* Esquinas más rectas, como las de la insignia (lg 6 px, md 4 px, sm 2 px). */
+    --radius: 0.375rem;
     color-scheme: light;
-    /* La línea del isotipo en la cabecera (turquesa Biobío). Solo la marca. */
-    --brand: 174.7 83.9% 31.6%;
     /* Tokens semánticos del visor. Un mismo valor sirve para texto y para el
        gráfico del mapa en cada tema (AA sobre el fondo y ≥ 3:1 sobre la
        tierra del mapa base); map-theme.ts repite estos hex para el canvas. */
@@ -58,39 +55,37 @@
   }
 
   .dark {
-    --background: 208.6 48.8% 8.4%;
-    --foreground: 210 40% 98%;
-    --card: 208.6 48.8% 8.4%;
-    --card-foreground: 210 40% 98%;
-    --popover: 208.6 48.8% 8.4%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 205.2 58.5% 10.4%;
-    --secondary: 211.1 36% 14.7%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 211.1 36% 14.7%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 211.1 36% 14.7%;
-    --accent-foreground: 210 40% 98%;
+    --background: 240 10% 3.9%;
+    --foreground: 0 0% 98%;
+    --card: 240 10% 3.9%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 10% 3.9%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 240 5.9% 10%;
+    --secondary: 240 3.7% 15.9%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 3.7% 15.9%;
+    --muted-foreground: 240 5% 64.9%;
+    --accent: 240 3.7% 15.9%;
+    --accent-foreground: 0 0% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
     --destructive-text: 0 84% 70%;
-    --control-selected: 212 22% 33%;
-    --control-selected-muted: 212.7 26.8% 83.9%;
-    --border: 210 32.6% 18%;
-    --input: 210 32.6% 18%;
-    --ring: 212.7 26.8% 83.9%;
+    --control-selected: 240 5.2% 33.9%;
+    --control-selected-muted: 240 4.9% 83.9%;
+    --border: 240 3.7% 15.9%;
+    --input: 240 3.7% 15.9%;
+    --ring: 240 4.9% 83.9%;
     color-scheme: dark;
-    --brand: 172.5 66% 50.4%;
     --live: 158 64% 52%;
     --stale: 43 96% 56%;
     --origin: 142 72% 29%;
     --destination: 0 72% 51%;
     --feria: 91 46.7% 58.8%;
     --official: 233 100% 79.4%;
-    /* Tierra del mapa base oscuro: el gris de Esri Dark Gray Base llevado al azul
-       de la noche, con la misma luminancia (los contrastes no cambian). */
-    --map-land: 210 9.7% 28.2%;
+    /* Tierra del mapa base oscuro (la misma de Esri Dark Gray Base). */
+    --map-land: 240 1% 28%;
   }
 }
 

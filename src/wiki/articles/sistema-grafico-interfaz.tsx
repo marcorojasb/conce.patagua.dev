@@ -581,7 +581,7 @@ export default function SistemaGraficoInterfaz() {
     <div className="space-y-5 text-[14px] leading-relaxed">
       <FactStrip
         items={[
-          { label: 'Radio base', value: '10 px' },
+          { label: 'Radio base', value: '6 px' },
           { label: 'Toque mínimo', value: '44 × 44 px con el dedo' },
           { label: 'Superficies', value: '3, opacas' },
           { label: 'Texto mínimo', value: '11 px' },
@@ -631,9 +631,9 @@ export default function SistemaGraficoInterfaz() {
         <h3 className="pt-2 text-[14px] font-semibold">Radios</h3>
         <KeyValueList
           items={[
-            ['10 px (lg)', 'Superficies que flotan: controles sobre el mapa, fichas, paneles, leyenda.'],
-            ['8 px (md)', 'Lo que va dentro: botones, insignias de línea, chips, avisos, campos.'],
-            ['6 px (sm)', 'Detalles chicos: teclas, barras de progreso.'],
+            ['6 px (lg)', 'Superficies que flotan: controles sobre el mapa, fichas, paneles, leyenda.'],
+            ['4 px (md)', 'Lo que va dentro: botones, insignias de línea, chips, avisos, campos.'],
+            ['2 px (sm)', 'Detalles chicos: teclas, barras de progreso.'],
             ['22 %', 'Placas de pictograma (el manual de marca).'],
             ['Redondo', 'Solo lo que es un punto: paraderos, puntos de estado, mi ubicación, micro estimada.'],
           ]}
@@ -716,7 +716,6 @@ export default function SistemaGraficoInterfaz() {
             ['muted-foreground', 'bg-muted-foreground', 'Texto secundario (4,5:1 o más).'],
             ['border', 'bg-border', 'Bordes y separadores de filas.'],
             ['control-selected', 'bg-control-selected', 'Opción elegida sobre el riel gris.'],
-            ['brand', 'bg-brand', 'Turquesa de la marca: solo el isotipo.'],
             ['live', 'bg-live', 'En vivo.'],
             ['stale', 'bg-stale', 'Dato viejo.'],
           ].map(([token, cls, use]) => (

@@ -36,7 +36,7 @@ describe('paradas', () => {
     expect(paraderoMarkerStyle({ selected: false, dim: false, theme: 'light' })).toEqual({
       radius: 3,
       weight: 1,
-      color: '#64748b',
+      color: '#71717a',
       fillColor: '#ffffff',
       fillOpacity: 0.86,
       opacity: 0.9,

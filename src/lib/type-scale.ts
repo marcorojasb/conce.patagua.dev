@@ -31,9 +31,9 @@ export const TYPE_SCALE: readonly TypeStep[] = [
 ];
 
 /**
- * Grosores: 400 normal, 500 medio (filas, botones), 600 seminegrita (títulos,
- * horas). Los títulos van en Archivo (font-display) con los mismos grosores; el
- * 700 queda para la insignia y el nombre del sitio en la cabecera, como el logotipo.
+ * Grosores de Inter: 400 normal, 500 medio (filas, botones), 600 seminegrita
+ * (horas, cifras). El 700 es de Roboto Condensed: la insignia (`font-condensed`)
+ * y los títulos (`font-display`), en la letra del logotipo.
  */
 export const TYPE_WEIGHTS = ['normal', 'medium', 'semibold'] as const;
 
