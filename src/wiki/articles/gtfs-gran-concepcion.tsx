@@ -27,11 +27,11 @@
 
 import { CompareBars, type CompareBar } from '@/components/ui/compare-bars';
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   KeyValueList,
+  Lead,
   NewsPulse,
   PendingBanner,
   Section,
@@ -78,48 +78,40 @@ export default function GtfsGranConcepcion() {
         <strong>Pendiente</strong>: licencia de datos y cadencia de republicación.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-24"
-        items={[
-          { label: 'Publicador', value: 'DTPR · Subsecretaría de Transportes' },
-          { label: 'Versión', value: 'Programa del 28-feb-2025' },
-          { label: 'Vigencia declarada', value: '1-ene-2024 a 31-dic-2025 (vencida)' },
-          { label: 'Recorridos', value: '102 · 188 sentidos' },
-          { label: 'Paraderos', value: '2.239' },
-          { label: 'Viajes', value: '57.019 (programa)' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Es el GTFS oficial que la <strong>DTPR</strong> publica para el Gran
-            Concepción. El visor lo revisa cada día y propone los cambios en un pull request.
-          </>,
-          <>
-            Desde el <strong>8-dic-2026</strong> el visor dibuja la red de 2026 con el{' '}
-            <strong>GTFS de la app Transapp</strong> (líneas, recorridos, paraderos y horario de servicio) y de este
-            toma solo la <strong>frecuencia</strong>; la 302 y la 304, que Transapp no trae, salen enteras de aquí.
-          </>,
-          <>
-            Su calendario venció el <strong>31-dic-2025</strong>. No hay versión
-            posterior publicada: el visor lo usa como el último programa oficial y lo indica en cada ficha.
-          </>,
-          <>
-            Cubre la red urbana y los interurbanos <strong>201 / 201-AU</strong>,{' '}
-            <strong>401 / 401Y / 411 / 421</strong> y <strong>302 / 304</strong>.
-            Biotrén, Florida, Yumbel y taxis colectivos quedan fuera.
-          </>,
-          <>
-            Desde el 24-nov-2026 reemplazó al feed 2019 de la Subsecretaría (169 servicios, uno por letra).
-          </>,
-          <>
-            Es un <strong>programa a intervalo fijo</strong>, no un itinerario: reparte las salidas cada 5 min (en la
-            mayoría de los sentidos) de la primera a la última. El visor muestra su frecuencia y su ventana, no cuenta
-            salidas. Las llegadas en vivo vienen de otra fuente, no oficial.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-24"
+            items={[
+              { label: 'Publicador', value: 'DTPR · Subsecretaría de Transportes' },
+              { label: 'Versión', value: 'Programa del 28-feb-2025' },
+              { label: 'Vigencia declarada', value: '1-ene-2024 a 31-dic-2025 (vencida)' },
+              { label: 'Recorridos', value: '102 · 188 sentidos' },
+              { label: 'Paraderos', value: '2.239' },
+              { label: 'Viajes', value: '57.019 (programa)' },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>GTFS Gran Concepción</strong> es el horario oficial que
+          la <a href="/wiki/seremitt-dtpr-biobio">DTPR</a> publica para el Gran Concepción en formato GTFS; el visor
+          lo revisa cada día y propone los cambios en un pull request. Cubre la red urbana y los interurbanos 201 /
+          201-AU, 401 / 401Y / 411 / 421 y 302 / 304; el Biotrén, Florida, Yumbel y los taxis colectivos quedan fuera.
+          Desde el 24-nov-2026 reemplazó al feed 2019 de la Subsecretaría (169 servicios, uno por letra).
+        </p>
+        <p>
+          Su calendario venció el <strong>31-dic-2025</strong> y no hay versión posterior publicada: el visor lo usa
+          como el último programa oficial y lo indica en cada ficha. Es un <strong>programa a intervalo fijo</strong>,
+          no un itinerario: reparte las salidas cada 5 min (en la mayoría de los sentidos) de la primera a la última,
+          y el visor muestra su frecuencia y su ventana, sin contar salidas.
+        </p>
+        <p>
+          Desde el <strong>8-dic-2026</strong> el visor dibuja la red de 2026 con el GTFS de la app Transapp (líneas,
+          recorridos, paraderos y horario de servicio) y de este toma solo la frecuencia; la 302 y la 304, que
+          Transapp no trae, salen enteras de aquí. Las llegadas en vivo vienen de otra fuente, no oficial.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[

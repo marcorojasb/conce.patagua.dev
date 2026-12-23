@@ -7,7 +7,22 @@
 //     institucional, sanciones DTPR). Todo dato regulatorio aquí enlaza a esa ficha.
 
 import { FigureRow } from '@/components/ui/figure-row';
-import { ArticleSummary, CollapsibleSection, DataTable, FactStrip, IssueNotice, KeyValueList, NewsPulse, PendingBanner, Section, ServiceCode, SourceLink, Sources, Timeline, VerifiedBanner } from './_components';
+import {
+  CollapsibleSection,
+  DataTable,
+  FactStrip,
+  IssueNotice,
+  KeyValueList,
+  Lead,
+  NewsPulse,
+  PendingBanner,
+  Section,
+  ServiceCode,
+  SourceLink,
+  Sources,
+  Timeline,
+  VerifiedBanner,
+} from './_components';
 import { MapLink } from '@/wiki/map-link';
 
 const LINK = 'underline underline-offset-2';
@@ -30,50 +45,36 @@ export default function ConcepcionTome() {
         reconfirmada.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Servicios', value: '401 · 401Y · 411 · 421' },
-          { label: 'Tarifa adulto', value: '$780 Tomé · $830 Dichato' },
-          { label: 'Operador', value: 'Transportes Tomé SpA' },
-          { label: 'Distancia', value: '~30 km a Tomé' },
-          { label: 'Pago electrónico', value: 'marcha blanca 1-dic-2026' },
-          { label: 'Mapa', value: <MapLink route="401">401</MapLink> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            El corredor une Concepción con Penco, Lirquén, Tomé y Dichato por
-            la <strong>Ruta 150</strong>. Los servicios <strong>401, 401Y, 411
-            y 421</strong> los opera <strong>Transportes Tomé</strong> bajo el{' '}
-            <a href="/wiki/perimetro-exclusion-tome" className={LINK}>
-              Perímetro de Exclusión de Tomé
-            </a>
-            .
-          </>,
-          <>
-            El visor los dibuja con el GTFS de la app Transapp (trazado,
-            paraderos y horario de servicio, desde el 8-dic-2026) y la
-            frecuencia del programa de la DTPR (a intervalo fijo, no un
-            itinerario). Sin llegadas en vivo.
-          </>,
-          <>
-            Tarifa vigente conocida: <strong>$780</strong> a Tomé y{' '}
-            <strong>$830</strong> a Dichato, desde el 23-feb-2025; sin alzas
-            posteriores documentadas.
-          </>,
-          <>
-            Refuerzo de mayo de 2025: 70 salidas en la punta de la tarde
-            Concepción → Tomé (+11 %).
-          </>,
-          <>
-            El Biotrén no llega al corredor; la extensión a Penco-Lirquén
-            sigue en estudio.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            items={[
+              { label: 'Servicios', value: '401 · 401Y · 411 · 421' },
+              { label: 'Tarifa adulto', value: '$780 Tomé · $830 Dichato' },
+              { label: 'Operador', value: 'Transportes Tomé SpA' },
+              { label: 'Distancia', value: '~30 km a Tomé' },
+              { label: 'Pago electrónico', value: 'marcha blanca 1-dic-2026' },
+              { label: 'Mapa', value: <MapLink route="401">401</MapLink> },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>corredor norte</strong> une Concepción con Penco, Lirquén, Tomé y Dichato por la Ruta 150. Sus
+          servicios 401, 401Y, 411 y 421 los opera Transportes Tomé bajo
+          el <a href="/wiki/perimetro-exclusion-tome">Perímetro de Exclusión de Tomé</a>. La tarifa vigente conocida
+          es de <strong>$780</strong> a Tomé y <strong>$830</strong> a Dichato desde el 23-feb-2025, sin alzas
+          posteriores documentadas. En mayo de 2025 se reforzó con 70 salidas en la punta de la tarde Concepción →
+          Tomé (+11 %).
+        </p>
+        <p>
+          El visor los dibuja con el GTFS de la app Transapp (trazado, paraderos y horario de servicio, desde el
+          8-dic-2026) y la frecuencia del programa de la DTPR, que es a intervalo fijo y no un itinerario; no hay
+          llegadas en vivo. El <a href="/wiki/biotren">Biotrén</a> no llega al corredor:
+          la <a href="/wiki/biotren-extensiones-proyectos">extensión a Penco-Lirquén</a> sigue en estudio.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[

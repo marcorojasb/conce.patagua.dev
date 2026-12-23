@@ -71,3 +71,35 @@ export function PosterDownloads({
     </>
   );
 }
+
+/**
+ * El plano en la ficha de un artículo, como la imagen de la ficha de un
+ * wiki: la miniatura abre el PNG grande y el pie lo nombra. Las descargas
+ * quedan en la sección «Plano esquemático» del artículo.
+ */
+export function DiagramThumb({ view }: { view: PosterId }) {
+  const files = diagramFiles(view, useCurrentTheme());
+  return (
+    <figure className="space-y-1.5 text-center">
+      <a href={files.png} target="_blank" rel="noreferrer" className="wiki-plain block bg-white focus-ring dark:bg-background">
+        <img src={files.svg} alt={ALT[view]} width={1190} height={1684} loading="lazy" decoding="async" className="block h-auto w-full" />
+      </a>
+      <figcaption className="text-[12px] leading-snug text-muted-foreground">Plano esquemático · {POSTERS[view].title.replace('\n', ' ')}</figcaption>
+    </figure>
+  );
+}
+
+/**
+ * Las descargas de un afiche en los dos temas, para la sección «Plano
+ * esquemático» de un artículo que ya lleva el plano en su ficha.
+ */
+export function DiagramFiles({ view }: { view: PosterId }) {
+  return (
+    <p className="text-[13px] text-muted-foreground">
+      Descargar <DiagramDownloads view={view} theme="light" />
+      <span className="block">
+        Versión oscura: <DiagramDownloads view={view} theme="dark" />
+      </span>
+    </p>
+  );
+}

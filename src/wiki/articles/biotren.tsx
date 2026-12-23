@@ -7,12 +7,12 @@
 // Extensiones futuras → `biotren-extensiones-proyectos`.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   IssueNotice,
   KeyValueList,
+  Lead,
   NewsPulse,
   PendingBanner,
   Section,
@@ -23,7 +23,7 @@ import {
 } from './_components';
 import { BIOTREN_FARE_SOURCES, BIOTREN_SAME_ZONE_ADULT, BIOTREN_ZONE_FARES } from '@/data/biotren-fares';
 import { formatClp } from '@/lib/fares';
-import { DiagramCard } from '@/wiki/diagram-card';
+import { DiagramFiles, DiagramThumb } from '@/wiki/diagram-card';
 import { MapLink } from '@/wiki/map-link';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
@@ -39,51 +39,41 @@ export default function Biotren() {
         25-nov-2026).
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Líneas', value: 'L1 · L2' },
-          { label: 'Estaciones', value: '25 (OSM)' },
-          { label: 'Tarifa adulto', value: '$420–$970 según el tramo' },
-          { label: 'Operador', value: 'EFE Trenes Metropolitanos' },
-          { label: 'Trenes lun–vie', value: 'L1 37 · L2 104 (itinerario EFE)' },
-          { label: 'Mapa', value: <><MapLink route="L1">L1</MapLink>{' · '}<MapLink route="L2">L2</MapLink></> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Único tren urbano de Chile en operación regular fuera de Metro
-            Santiago; lo opera EFE Trenes Metropolitanos (EFE Sur).
-          </>,
-          <>
-            <strong>L1</strong> Hualqui ↔ Mercado de Talcahuano (12 estaciones)
-            y <strong>L2</strong> Coronel ↔ Concepción (14), con estación común
-            en Concepción.
-          </>,
-          <>
-            Se cobra por tramo, según la zona de subida y la de bajada
-            (<strong>Z1–Z10</strong> desde el 2-ene-2026; adulto $420–$970).
-            Se paga con tarjeta Conecta, no con BusPay.
-          </>,
-          <>
-            Itinerarios EFE desde el 15-jul-2026: en día hábil, L1 corre 37
-            trenes (cada ~30 min en punta) y L2 104 (cada ~12 min en punta).
-          </>,
-          <>
-            EFE no publica GTFS: el visor dibuja L1/L2 desde OSM y proyecta
-            cada tren según el itinerario oficial. No es GPS en vivo.
-          </>,
-          <>
-            Extensiones a Penco-Lirquén y Lota → {' '}
-            <a href="/wiki/biotren-extensiones-proyectos" className="underline underline-offset-2">
-              ficha de proyectos
-            </a>
-            .
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            image={<DiagramThumb view="biotren" />}
+            items={[
+              { label: 'Líneas', value: 'L1 · L2' },
+              { label: 'Estaciones', value: '25 (OSM)' },
+              { label: 'Tarifa adulto', value: '$420–$970 según el tramo' },
+              { label: 'Operador', value: 'EFE Trenes Metropolitanos' },
+              { label: 'Trenes lun–vie', value: 'L1 37 · L2 104 (itinerario EFE)' },
+              { label: 'Mapa', value: <><MapLink route="L1">L1</MapLink>{' · '}<MapLink route="L2">L2</MapLink></> },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>Biotrén</strong> es el tren urbano del Gran Concepción y el
+          único de Chile en operación regular fuera del Metro de Santiago. Lo
+          opera EFE Trenes Metropolitanos (EFE Sur) en dos líneas con estación
+          común en Concepción: la <strong>L1</strong>, Hualqui ↔ Mercado de
+          Talcahuano (12 estaciones), y la <strong>L2</strong>, Coronel ↔
+          Concepción (14). Se cobra por tramo, según la zona de subida y la de
+          bajada (Z1–Z10 desde el 2-ene-2026; adulto $420–$970), y se paga con
+          la tarjeta Conecta, no con BusPay.
+        </p>
+        <p>
+          Desde el 15-jul-2026 rigen los itinerarios de EFE: en día hábil la L1
+          corre 37 trenes (cada ~30 min en punta) y la L2 104 (cada ~12 min en
+          punta). EFE no publica GTFS, así que el visor dibuja las dos líneas
+          desde OSM y proyecta cada tren según el itinerario oficial; no es GPS
+          en vivo. Las extensiones a Penco-Lirquén y Lota están en{' '}
+          <a href="/wiki/biotren-extensiones-proyectos">Biotrén · extensiones y proyectos</a>.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[
@@ -138,9 +128,7 @@ export default function Biotren() {
           </a>
           .
         </p>
-        <div className="max-w-[260px]">
-          <DiagramCard view="biotren" caption={false} />
-        </div>
+        <DiagramFiles view="biotren" />
       </Section>
 
       <Section title="Horario oficial y trenes en el mapa">

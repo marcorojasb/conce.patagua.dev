@@ -5,10 +5,10 @@
 // (el PDF original respondió 404 al verificarlo).
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
+  Lead,
   PendingBanner,
   Section,
   ServiceCode,
@@ -16,7 +16,7 @@ import {
   SourceLink,
   VerifiedBanner,
 } from './_components';
-import { DiagramCard } from '@/wiki/diagram-card';
+import { DiagramFiles, DiagramThumb } from '@/wiki/diagram-card';
 import { MapLink } from '@/wiki/map-link';
 
 const LINK = 'underline underline-offset-2';
@@ -55,42 +55,35 @@ export default function MicrosUrbanasGranConcepcion() {
         abrir: ver los pendientes al final.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Recorridos', value: '102' },
-          { label: 'Sentidos', value: '188' },
-          { label: 'Paraderos', value: '2.239' },
-          { label: 'Feed', value: 'DTPR · Gran Concepción20250228' },
-          { label: 'Régimen', value: 'Perímetro de exclusión' },
-          { label: 'Tarifa adulto', value: <a href="/wiki/buspay" className={LINK}>$580</a> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Las micros urbanas son el servicio licitado del{' '}
-            <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>perímetro de exclusión</a>.
-          </>,
-          <>
-            «Línea» es la empresa (una unidad de negocio con su número); el
-            recorrido es el <strong>servicio</strong>: número + letra + destino.
-          </>,
-          <>
-            Un código del visor junta los dos sentidos: <MapLink route="10AN">10AN</MapLink>{' '}
-            es la 10A (sentido 0) más la 10N (sentido 1).
-          </>,
-          <>
-            El número indica la zona del terminal de la empresa en la licitación de 2002,
-            no adónde van sus micros.
-          </>,
-          <>
-            El feed vence el 31-dic-2025 y no trae 11 servicios de 2026. El mapa muestra
-            las micros con GPS y estima solo los sentidos donde el GPS no está.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            image={<DiagramThumb view="urbanos" />}
+            snapshot="2026-11-25"
+            items={[
+              { label: 'Recorridos', value: '102' },
+              { label: 'Sentidos', value: '188' },
+              { label: 'Paraderos', value: '2.239' },
+              { label: 'Feed', value: 'DTPR · Gran Concepción20250228' },
+              { label: 'Régimen', value: 'Perímetro de exclusión' },
+              { label: 'Tarifa adulto', value: <a href="/wiki/buspay" className={LINK}>$580</a> },
+            ]}
+          />
+        }
+      >
+        <p>
+          Las <strong>micros urbanas</strong> del Gran Concepción son el servicio licitado
+          del <a href="/wiki/perimetro-exclusion-gran-concepcion-2024">perímetro de exclusión</a>. «Línea» es la
+          empresa, una unidad de negocio con su número; el recorrido es el <strong>servicio</strong>: número, letra y
+          destino. El número indica la zona del terminal de la empresa en la licitación de 2002, no adónde van sus
+          micros.
+        </p>
+        <p>
+          Un código del visor junta los dos sentidos: <MapLink route="10AN">10AN</MapLink> es la 10A (sentido 0) más
+          la 10N (sentido 1). El <a href="/wiki/gtfs-gran-concepcion">feed oficial</a> vence el 31-dic-2025 y no trae
+          11 servicios de 2026; el mapa muestra las micros con GPS y estima solo los sentidos donde el GPS no está.
+        </p>
+      </Lead>
 
       <Section title="Plano esquemático">
         <p>
@@ -100,9 +93,7 @@ export default function MicrosUrbanasGranConcepcion() {
           </a>
           .
         </p>
-        <div className="max-w-[260px]">
-          <DiagramCard view="urbanos" caption={false} />
-        </div>
+        <DiagramFiles view="urbanos" />
       </Section>
 
       <Section title="Qué son">

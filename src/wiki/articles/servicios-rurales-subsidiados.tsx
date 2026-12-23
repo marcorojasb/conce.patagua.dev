@@ -19,13 +19,13 @@ import { useCurrentTheme } from '@/hooks/use-theme';
 import { MONTH_ABBREVIATIONS } from '@/lib/chile-time';
 import { RURAL_COLOR } from '@/lib/map-theme';
 import { formatClp, formatRuralDays, ruralStateChips } from '@/lib/rural-schedule';
-import { DiagramCard } from '@/wiki/diagram-card';
+import { DiagramFiles, DiagramThumb } from '@/wiki/diagram-card';
 import { MapLink } from '@/wiki/map-link';
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
+  Lead,
   PendingBanner,
   Section,
   ServiceCode,
@@ -107,42 +107,35 @@ export default function ServiciosRuralesSubsidiados() {
         desde mayo de 2026.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-12-07"
-        items={[
-          { label: 'Servicios en bus', value: String(RURAL_SERVICES.length) },
-          { label: 'Rutas', value: String(RURAL_SERVICES.reduce((n, s) => n + s.routes.length, 0)) },
-          { label: 'Tarifa adulto', value: 'hasta $1.500' },
-          { label: 'GTFS', value: 'No hay' },
-          { label: 'Mapa', value: <MapLink rural="CTR0402">Capa del visor</MapLink> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            La provincia tiene siete buses rurales que el MTT subsidia con la{' '}
-            <a href="/wiki/subsidio-ley-20378" className="underline underline-offset-2">Ley 20.378</a>:
-            cinco de conectividad rural (CTR), uno de zona aislada (CTA) y el
-            contrato de Florida, que suma el nocturno a Concepción.
-          </>,
-          <>
-            Corren pocas veces: de una salida por semana a seis por día. En los
-            festivos corren como el día de la semana que es, al revés que la{' '}
-            <a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">201</a>.
-          </>,
-          <>
-            Gratis para estudiantes de básica, menores de 7 años, adultos
-            mayores y personas con discapacidad; media y superior pagan el 33 %.
-            Es más que la rebaja urbana, donde el adulto mayor paga la mitad.
-          </>,
-          <>
-            Ninguno está en el GTFS ni en datos abiertos. Las bases nombran
-            localidades, no paraderos: en el visor van como capa aparte, con
-            trazado aproximado.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            image={<DiagramThumb view="rurales" />}
+            snapshot="2026-12-07"
+            items={[
+              { label: 'Servicios en bus', value: String(RURAL_SERVICES.length) },
+              { label: 'Rutas', value: String(RURAL_SERVICES.reduce((n, s) => n + s.routes.length, 0)) },
+              { label: 'Tarifa adulto', value: 'hasta $1.500' },
+              { label: 'GTFS', value: 'No hay' },
+              { label: 'Mapa', value: <MapLink rural="CTR0402">Capa del visor</MapLink> },
+            ]}
+          />
+        }
+      >
+        <p>
+          Los <strong>buses rurales subsidiados</strong> de la provincia son siete servicios que el MTT subsidia con
+          la <a href="/wiki/subsidio-ley-20378">Ley 20.378</a>: cinco de conectividad rural (CTR), uno de zona aislada
+          (CTA) y el contrato de <a href="/wiki/concepcion-florida">Florida</a>, que suma el nocturno a Concepción.
+          Corren pocas veces, de una salida por semana a seis por día, y en los festivos corren como el día de la
+          semana que es, al revés que la <a href="/wiki/ruta-201-santa-juana">201</a>.
+        </p>
+        <p>
+          Son gratis para estudiantes de básica, menores de 7 años, adultos mayores y personas con discapacidad; los
+          de media y superior pagan el 33 %. Es más que la rebaja urbana, donde el adulto mayor paga la mitad. Ninguno
+          está en el GTFS ni en datos abiertos: las bases nombran localidades, no paraderos, así que en el visor van
+          como capa aparte, con trazado aproximado.
+        </p>
+      </Lead>
 
       <Section title="Los siete servicios">
         <DataTable columns={['Servicio', 'Días', { label: 'Tarifa máx.', numeric: true }, 'Operador', 'Estado']}>
@@ -187,9 +180,7 @@ export default function ServiciosRuralesSubsidiados() {
           </a>
           .
         </p>
-        <div className="max-w-[260px]">
-          <DiagramCard view="rurales" caption={false} />
-        </div>
+        <DiagramFiles view="rurales" />
       </Section>
 
       <Section title="Fichas">

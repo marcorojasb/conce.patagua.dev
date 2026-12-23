@@ -217,8 +217,9 @@ function measure(page: Page): Promise<Measured[]> {
       const node = walker.currentNode as Text;
       if (!node.textContent?.trim()) continue;
       const parent = node.parentElement;
-      // Lo que solo oye un lector de pantalla no es texto de la pantalla, ni los créditos del mapa.
-      if (!parent || parent.closest('script,style,noscript,.sr-only,[aria-hidden="true"],.leaflet-control-attribution')) continue;
+      // Lo que solo oye un lector de pantalla no es texto de la pantalla, ni los créditos del mapa, ni las
+      // llamadas a una fuente del wiki («[3]»: un número que lleva a «Referencias», no palabras que leer).
+      if (!parent || parent.closest('script,style,noscript,.sr-only,[aria-hidden="true"],.leaflet-control-attribution,.wiki-cite')) continue;
       let block: Element | null = parent;
       while (block && block !== document.body && !isBlock(block)) block = block.parentElement;
       if (!block) continue;

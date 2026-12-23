@@ -10,7 +10,7 @@
 // mañana. Bitácora: docs/research/viaducto-chacabuco-gps-2026-12-22.md.
 
 import { RouteBadge } from '@/components/route-badge';
-import { ArticleSummary, DataTable, FactStrip, Section, SourceLink, Sources, Timeline } from './_components';
+import { DataTable, FactStrip, Lead, Section, SourceLink, Sources, Timeline } from './_components';
 
 const SRC = {
   diarioAjuste: {
@@ -70,27 +70,33 @@ const SEEN: Array<{ hours: string; loop?: number; unseen?: number; viaduct: numb
 export default function ViaductoChacabuco() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
-      <FactStrip
-        snapshot="2026-12-22"
-        items={[
-          { label: 'Une', value: 'Puente Bicentenario y Av. Chacabuco' },
-          { label: 'Abierto', value: 'martes 22-dic-2026, cerca de las 09:00' },
-          { label: 'Largo', value: '540 m' },
-          { label: 'Pasa sobre', value: 'la vía del Biotrén y Padre Hurtado' },
-          { label: 'Obra', value: 'MOP, construye OHLA desde sep-2023' },
-          { label: 'Pendiente', value: 'paisajismo del Parque Aurora, a mar-2027' },
-          { label: 'Micros', value: '8 servicios cambian su viraje a Esmeralda' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>Une el Puente Bicentenario con Av. Chacabuco por sobre la vía del tren: de San Pedro de la Paz al centro sin pasar por Esmeralda.</>,
-          <>Con la apertura se acabó el viraje a la izquierda de Costanera a Esmeralda.</>,
-          <>Ocho servicios que doblaban ahí dan ahora una vuelta por el acceso al puente. Desde Esmeralda siguen igual: ningún paradero cambia.</>,
-          <>Ninguna línea tiene el viaducto en su recorrido. El primer día el GPS vio pocas micros cruzarlo, casi todas antes de que rigiera el ajuste.</>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-12-22"
+            items={[
+              { label: 'Une', value: 'Puente Bicentenario y Av. Chacabuco' },
+              { label: 'Abierto', value: 'martes 22-dic-2026, cerca de las 09:00' },
+              { label: 'Largo', value: '540 m' },
+              { label: 'Pasa sobre', value: 'la vía del Biotrén y Padre Hurtado' },
+              { label: 'Obra', value: 'MOP, construye OHLA desde sep-2023' },
+              { label: 'Pendiente', value: 'paisajismo del Parque Aurora, a mar-2027' },
+              { label: 'Micros', value: '8 servicios cambian su viraje a Esmeralda' },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>viaducto Chacabuco</strong> une el Puente Bicentenario con la Av. Chacabuco por sobre la vía del
+          tren: de San Pedro de la Paz al centro sin pasar por Esmeralda. Con su apertura se acabó el viraje a la
+          izquierda de Costanera a Esmeralda. Ocho servicios que doblaban ahí dan ahora una vuelta por el acceso al
+          puente; desde Esmeralda siguen igual y ningún paradero cambia.
+        </p>
+        <p>
+          Ninguna línea tiene el viaducto en su recorrido, y el primer día el GPS vio pocas micros cruzarlo, casi
+          todas antes de que rigiera el ajuste.
+        </p>
+      </Lead>
 
       <Section title="Cambio en las micros">
         <p>

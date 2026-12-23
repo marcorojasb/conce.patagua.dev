@@ -12,11 +12,11 @@
 // subsidiados, el 2026-12-07 con las bases y decretos de la DTPR.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   FactStrip,
   IssueNotice,
   KeyValueList,
+  Lead,
   OperatorTable,
   PendingBanner,
   Section,
@@ -40,49 +40,37 @@ export default function ConcepcionFlorida() {
         fuente abierta.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Operadores', value: '4 privados' },
-          { label: 'Distancia', value: '~42–50 km' },
-          { label: 'Viaje', value: '50 min–1 h 10' },
-          { label: 'Tarifa adulto', value: '$1.700–$2.500 (referencial)' },
-          { label: 'GTFS', value: 'No hay' },
-          { label: 'Mapa', value: <MapLink corridor="concepcion-florida">Corredor Florida</MapLink> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Servicio rural-interurbano <strong>privado</strong> entre Florida
-            (~10.624 hab., 60,19 % rural) y Concepción, por la cuesta de la
-            Cordillera de la Costa. El MTT no puede obligar a los operadores a
-            subir la frecuencia.
-          </>,
-          <>
-            Todos terminan en el paradero Colo-Colo / Av. Los Carrera. El
-            Terminal Camilo Henríquez, cabecera histórica, aparece en obra en{' '}
-            <SourceLink href="https://www.openstreetmap.org/way/114474600">OSM</SourceLink>{' '}
-            desde el 31-may-2026.
-          </>,
-          <>
-            Hay dos contratos subsidiados: el <strong>CTR0345</strong>, con el
-            nocturno Florida ↔ Concepción (desde sept. 2022) y el Puente
-            Seis–Roa ↔ Concepción de martes y jueves, y el{' '}
-            <strong>CTA0691</strong> Rahuil Alto ↔ Florida, la «zona norte»
-            (desde oct. 2025). Fichas en{' '}
-            <a href="/wiki/servicios-rurales-subsidiados" className="underline underline-offset-2">buses rurales subsidiados</a>.
-          </>,
-          <>
-            No está en el{' '}
-            <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">GTFS</a>{' '}
-            ni en BusPay. Distinto de la{' '}
-            <a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">201 Santa Juana</a>,
-            que va por la costa (Ruta 156).
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            items={[
+              { label: 'Operadores', value: '4 privados' },
+              { label: 'Distancia', value: '~42–50 km' },
+              { label: 'Viaje', value: '50 min–1 h 10' },
+              { label: 'Tarifa adulto', value: '$1.700–$2.500 (referencial)' },
+              { label: 'GTFS', value: 'No hay' },
+              { label: 'Mapa', value: <MapLink corridor="concepcion-florida">Corredor Florida</MapLink> },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>corredor de El Pimentón</strong> es el servicio rural-interurbano <strong>privado</strong> entre
+          Florida (~10.624 hab., 60,19 % rural) y Concepción, por la cuesta de la Cordillera de la Costa; el MTT no
+          puede obligar a los operadores a subir la frecuencia. Todos terminan en el paradero Colo-Colo / Av. Los
+          Carrera. El Terminal Camilo Henríquez, su cabecera histórica, aparece en obra
+          en <SourceLink href="https://www.openstreetmap.org/way/114474600">OSM</SourceLink> desde el 31-may-2026.
+        </p>
+        <p>
+          Hay dos contratos subsidiados: el <strong>CTR0345</strong>, con el nocturno Florida ↔ Concepción (desde
+          sep-2022) y el Puente Seis–Roa ↔ Concepción de martes y jueves, y el <strong>CTA0691</strong> Rahuil Alto ↔
+          Florida, la «zona norte» (desde oct-2025); sus fichas están
+          en <a href="/wiki/servicios-rurales-subsidiados">buses rurales subsidiados</a>. No está en
+          el <a href="/wiki/gtfs-gran-concepcion">GTFS</a> ni en <a href="/wiki/buspay">BusPay</a>. Es distinto de
+          la <a href="/wiki/ruta-201-santa-juana">201 Santa Juana</a>, que va por la costa (Ruta 156).
+        </p>
+      </Lead>
 
       <Section title="Trazado">
         <p>

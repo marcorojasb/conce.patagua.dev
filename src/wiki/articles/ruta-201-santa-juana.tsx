@@ -10,12 +10,12 @@
 // y prensa sobre BusPay).
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   IssueNotice,
   KeyValueList,
+  Lead,
   NewsPulse,
   Section,
   ServiceCode,
@@ -40,51 +40,41 @@ export default function Ruta201SantaJuana() {
         2026 (ver "Datos pendientes").
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Servicios', value: '201 · 201 AU' },
-          { label: 'Operador', value: 'Transportes Santa Juana SpA' },
-          { label: 'Tarifa adulto', value: '$1.000 (jul-2024)' },
-          { label: 'Flota', value: '23 buses (6 AU)' },
-          { label: 'Salidas lun–vie', value: '113 (operador)' },
-          { label: 'Salidas sábado', value: '67 (operador, 5-dic)' },
-          { label: 'Salidas domingo y festivos', value: '41 (operador, 6 y 8-dic)' },
-          { label: 'Desde', value: '15-jul-2024' },
-          { label: 'Mapa', value: <MapLink route="201">201</MapLink> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Servicio rural subsidiado Santa Juana ↔ Concepción (~52 km), de la
-            licitación{' '}
-            <SourceLink href="https://dtpr.mtt.gob.cl/consultalicitaciones/webpage/ConsultaLicitaciones.aspx?id=5927">DTPR ELC0007</SourceLink>
-            . Opera desde el 15-jul-2024 con 23 buses nuevos.
-          </>,
-          <>
-            Está en el{' '}
-            <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">
-              GTFS oficial
-            </a>
-            : el visor dibuja trazado y paraderos de la 201, con la 201 AU
-            junta (es la misma ruta). De lunes a viernes usa las 113 salidas
-            que vende el operador, porque el GTFS trae un programa a intervalo
-            fijo (420), no un itinerario.
-          </>,
-          <>
-            Tarifa adulto $1.000 desde el inicio; adultos mayores, personas con
-            discapacidad y menores de 7 años van gratis.
-          </>,
-          <>
-            Primer servicio rural del país con pago electrónico (BusPay).
-            La marcha blanca partió el 1-dic-2026 en la red regulada, de
-            Tomé a Santa Juana; no hay reporte propio de la 201. Efectivo
-            hasta el 28-feb-2027.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            items={[
+              { label: 'Servicios', value: '201 · 201 AU' },
+              { label: 'Operador', value: 'Transportes Santa Juana SpA' },
+              { label: 'Tarifa adulto', value: '$1.000 (jul-2024)' },
+              { label: 'Flota', value: '23 buses (6 AU)' },
+              { label: 'Salidas lun–vie', value: '113 (operador)' },
+              { label: 'Salidas sábado', value: '67 (operador, 5-dic)' },
+              { label: 'Salidas domingo y festivos', value: '41 (operador, 6 y 8-dic)' },
+              { label: 'Desde', value: '15-jul-2024' },
+              { label: 'Mapa', value: <MapLink route="201">201</MapLink> },
+            ]}
+          />
+        }
+      >
+        <p>
+          La <strong>Ruta 201</strong> es el servicio rural subsidiado Santa Juana ↔ Concepción (~52 km), de la
+          licitación <SourceLink href="https://dtpr.mtt.gob.cl/consultalicitaciones/webpage/ConsultaLicitaciones.aspx?id=5927">DTPR
+          ELC0007</SourceLink>. Opera desde el 15-jul-2024 con 23 buses nuevos y tarifa adulto de $1.000 desde el
+          inicio; adultos mayores, personas con discapacidad y menores de 7 años van gratis.
+        </p>
+        <p>
+          Está en el <a href="/wiki/gtfs-gran-concepcion">GTFS oficial</a>: el visor dibuja su trazado y sus
+          paraderos, con la 201 AU junta porque es la misma ruta. De lunes a viernes usa las 113 salidas que vende el
+          operador, porque el GTFS trae un programa a intervalo fijo (420), no un itinerario.
+        </p>
+        <p>
+          Es el primer servicio rural del país con pago electrónico (<a href="/wiki/buspay">BusPay</a>). La marcha
+          blanca partió el 1-dic-2026 en la red regulada, de Tomé a Santa Juana, sin reporte propio de la 201; el
+          efectivo sigue hasta el 28-feb-2027.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[

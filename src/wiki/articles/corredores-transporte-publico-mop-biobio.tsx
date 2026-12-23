@@ -14,12 +14,12 @@ import { curatedRouteColor } from '@/data/route-identity';
 import { MapLink } from '@/wiki/map-link';
 import { TraceFigure } from '@/wiki/trace-figure';
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   IssueNotice,
   KeyValueList,
+  Lead,
   NewsPulse,
   PendingBanner,
   Section,
@@ -123,55 +123,44 @@ export default function CorredoresTransportePublicoMOPBiobio() {
         circularán buses eléctricos y diésel.
       </Notice>
 
-      <FactStrip
-        snapshot="2026-12-04"
-        items={[
-          { label: 'Proyectos', value: '3 (2 licitaciones)' },
-          { label: 'Pista exclusiva', value: '23,5 km (14,2 + 9,3)' },
-          { label: 'Presupuesto oficial 2024', value: 'UF 8,8 M (~US$ 398 M)' },
-          { label: 'Régimen', value: 'Obra pública (MOP Vialidad)' },
-          { label: 'Próximo hito', value: '27-ene-2027, ofertas del diseño de la Ruta 160' },
-          { label: 'Mapa', value: <MapLink project="corredor-ruta-160">Ruta 160 (proyecto)</MapLink> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Son pistas exclusivas para buses sobre la Ruta 160 (San Pedro de
-            la Paz ↔ Coronel), la Ruta 150 (Concepción ↔ Penco) y la
-            Autopista Concepción-Talcahuano Tramo II.
-          </>,
-          <>
-            Se licitaron en 2024 como dos concesiones: la Ruta 160, y la Ruta
-            150 con el Tramo II. Cada llamado tuvo una sola oferta, de
-            consorcios del Grupo Azvi, y las dos pidieron el subsidio máximo.
-            Un oficio de Hacienda del 24-jul-2026, conocido el 4-ago, frenó
-            los decretos de adjudicación, que nunca se firmaron.
-          </>,
-          <>
-            El 6-ago-2026 el MOP anunció que los ejecutará como obra pública,
-            vía Vialidad; según la prensa, la DGC cerró las licitaciones de
-            concesión entre septiembre y octubre. El 30-nov-2026 Vialidad publicó la licitación de la
-            ingeniería de detalle de la Ruta 160: 600 días, ofertas hasta el
-            27-ene-2027. La del diseño de la Ruta 150 y el Tramo II se anunció
-            para diciembre. No hay licitación de obras.
-          </>,
-          <>
-            El MOP mantuvo la apertura a fines de 2031 (6-ago-2026); después
-            el biministro de Obras Públicas y de Transportes, Louis de Grange,
-            estimó atrasos de unos 2 meses en la Ruta 160 y 11 en la Ruta 150.
-            El seremi MOP espera iniciar la construcción de la Ruta 150 y el
-            Tramo II en 2029-2030 (25-nov-2026); no dio fecha de operación.
-          </>,
-          <>
-            La Ruta 160 se ve en la capa «Tramos futuros» del mapa. La Ruta
-            150 y el Tramo II entran cuando haya un documento oficial a la
-            vista: el aviso de licitación de su diseño o la ficha BIP de su
-            RS.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-12-04"
+            items={[
+              { label: 'Proyectos', value: '3 (2 licitaciones)' },
+              { label: 'Pista exclusiva', value: '23,5 km (14,2 + 9,3)' },
+              { label: 'Presupuesto oficial 2024', value: 'UF 8,8 M (~US$ 398 M)' },
+              { label: 'Régimen', value: 'Obra pública (MOP Vialidad)' },
+              { label: 'Próximo hito', value: '27-ene-2027, ofertas del diseño de la Ruta 160' },
+              { label: 'Mapa', value: <MapLink project="corredor-ruta-160">Ruta 160 (proyecto)</MapLink> },
+            ]}
+          />
+        }
+      >
+        <p>
+          Los <strong>corredores de transporte público del MOP</strong> son pistas exclusivas para buses sobre la Ruta
+          160 (San Pedro de la Paz ↔ Coronel), la Ruta 150 (Concepción ↔ Penco) y la Autopista Concepción-Talcahuano
+          Tramo II. Se licitaron en 2024 como dos concesiones, la Ruta 160 y la Ruta 150 con el Tramo II; cada llamado
+          tuvo una sola oferta, de consorcios del Grupo Azvi, y las dos pidieron el subsidio máximo.
+        </p>
+        <p>
+          Un oficio de Hacienda del 24-jul-2026, conocido el 4-ago, frenó los decretos de adjudicación, que nunca se
+          firmaron. El 6-ago-2026 el MOP anunció que los ejecutará como obra pública, vía Vialidad, y según la prensa
+          la DGC cerró las licitaciones de concesión entre septiembre y octubre. El 30-nov-2026 Vialidad publicó la
+          licitación de la ingeniería de detalle de la Ruta 160 (600 días, ofertas hasta el 27-ene-2027); la del
+          diseño de la Ruta 150 y el Tramo II se anunció para diciembre. No hay licitación de obras.
+        </p>
+        <p>
+          El MOP mantuvo la apertura a fines de 2031 (6-ago-2026); después el biministro Louis de Grange estimó
+          atrasos de unos 2 meses en la Ruta 160 y 11 en la Ruta 150. El seremi MOP espera iniciar la construcción de
+          la Ruta 150 y el Tramo II en 2029-2030 (25-nov-2026), sin fecha de operación.
+        </p>
+        <p>
+          La Ruta 160 se ve en la capa «Tramos futuros» del mapa. La Ruta 150 y el Tramo II entran cuando haya un
+          documento oficial a la vista: el aviso de licitación de su diseño o la ficha BIP de su RS.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[

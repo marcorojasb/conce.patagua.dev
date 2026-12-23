@@ -22,7 +22,7 @@ import {
 } from '@/lib/ferias';
 import { OFFICIAL_BEFORE_MIN, OFFICIAL_NEAR_M } from '@/lib/official-notices';
 import { cn } from '@/lib/utils';
-import { ArticleSummary, DataTable, FactStrip, PendingBanner, Section, SourceLink, Sources } from './_components';
+import { DataTable, FactStrip, Lead, PendingBanner, Section, SourceLink, Sources } from './_components';
 
 const LINK = 'underline underline-offset-2';
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
@@ -282,41 +282,33 @@ export default function FeriasLibres() {
         propia del 9 al 14 de diciembre de 2026.
       </PendingBanner>
 
-      <FactStrip
-        snapshot="2026-12-14"
-        items={[
-          { label: 'Ferias', value: `${FERIAS.length} en ${COMMUNES} comunas` },
-          { label: 'En la calle', value: `${ON_STREET}, ${PLACED} con su tramo ubicado` },
-          { label: 'Día con más', value: `${BUSIEST.label} (${BUSIEST.ferias.length})` },
-          { label: 'Lista', value: `ODEPA, ${FERIAS_SOURCE.updated}` },
-          { label: 'Visto por el GPS', value: '16 desvíos, 9 al 14 de diciembre de 2026' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Una feria libre ocupa una o varias cuadras un día fijo de la semana. Las micros que pasan por esa calle se desvían, y
-            las de las calles de al lado van más lentas.
-          </>,
-          <>
-            El GPS de las micros lo ve: del 9 al 14 de diciembre de 2026, 16 tramos de desvío estuvieron junto a una feria de ese
-            día, desde unas tres horas antes de abrir hasta casi cuatro horas después de cerrar.
-          </>,
-          <>
-            En el visor, un desvío junto a una feria de hoy lleva la etiqueta de la feria, con su calle y su horario, no cuenta como
-            desvío nuevo y se dibuja con la feria. La{' '}
-            <a href="/?ferias=1" className={LINK}>
-              capa Ferias libres
-            </a>{' '}
-            muestra las de hoy y las de los demás días.
-          </>,
-          <>
-            Otros eventos que se repiten cada semana, aunque no estén en ninguna lista, el visor los reconoce como «lo de siempre» a
-            esa hora.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-12-14"
+            items={[
+              { label: 'Ferias', value: `${FERIAS.length} en ${COMMUNES} comunas` },
+              { label: 'En la calle', value: `${ON_STREET}, ${PLACED} con su tramo ubicado` },
+              { label: 'Día con más', value: `${BUSIEST.label} (${BUSIEST.ferias.length})` },
+              { label: 'Lista', value: `ODEPA, ${FERIAS_SOURCE.updated}` },
+              { label: 'Visto por el GPS', value: '16 desvíos, 9 al 14 de diciembre de 2026' },
+            ]}
+          />
+        }
+      >
+        <p>
+          Una <strong>feria libre</strong> ocupa una o varias cuadras un día fijo de la semana. Las micros que pasan
+          por esa calle se desvían y las de las calles de al lado van más lentas. El GPS de las micros lo ve: del 9 al
+          14 de diciembre de 2026, 16 tramos de desvío estuvieron junto a una feria de ese día, desde unas tres horas
+          antes de abrir hasta casi cuatro horas después de cerrar.
+        </p>
+        <p>
+          En el visor, un desvío junto a una feria de hoy lleva la etiqueta de la feria, con su calle y su horario, no
+          cuenta como desvío nuevo y se dibuja con la feria. La <a href="/?ferias=1">capa Ferias libres</a> muestra
+          las de hoy y las de los demás días. Otros eventos que se repiten cada semana, aunque no estén en ninguna
+          lista, el visor los reconoce como «lo de siempre» a esa hora.
+        </p>
+      </Lead>
 
       <Section title="Qué hace una feria con las micros">
         <p>
