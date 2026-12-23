@@ -5,7 +5,8 @@
 //   (en vivo) GPS hace 20 s · estimada ~210 m adelante
 //   Patente PRUE51
 // y la estimada: «[24F] a Hualpén» / «(reloj) Estimada según el programa» o, si
-// sale al intervalo que midió el GPS, «Estimada con la frecuencia medida». El reloj
+// sale al intervalo que midió el GPS, «Estimada con la frecuencia medida», o
+// con el programa corregido por la red, «Estimada con el programa corregido». El reloj
 // es el pictograma «Según horario» (nunca GPS) y la de GPS lleva el de en vivo.
 // La gota (llena con GPS, hueca la estimada, desteñida con un punto ámbar si el
 // dato es viejo) la dibuja src/components/map/vehicle-symbol.ts, igual en el
@@ -14,7 +15,7 @@
 
 import { STATIC_SERVICE_PATTERNS } from '@/data/static-service-patterns';
 import { formatAge } from '@/realtime/live-arrivals';
-import type { Route } from '@/types/transport';
+import type { EstimateBasis, Route } from '@/types/transport';
 import type { VehicleTooltip } from '@/types/ui-contracts';
 
 export interface VehicleLabel {
@@ -85,9 +86,15 @@ export function gpsTooltip(vehicle: {
  * dice su pictograma (el reloj, «según horario», frente a las ondas del GPS
  * en vivo) y así el globo no crece.
  */
-export function estimateTooltip(destination: string | null, measured = false): VehicleTooltip {
-  return { destination, status: measured ? 'Estimada con la frecuencia medida' : 'Estimada según el programa' };
+export function estimateTooltip(destination: string | null, basis: EstimateBasis = 'program'): VehicleTooltip {
+  return { destination, status: ESTIMATE_STATUS[basis] };
 }
+
+const ESTIMATE_STATUS: Readonly<Record<EstimateBasis, string>> = {
+  measured: 'Estimada con la frecuencia medida',
+  corrected: 'Estimada con el programa corregido',
+  program: 'Estimada según el programa',
+};
 
 /** Una pasada de «Cerca de ti» según la fuente en vivo. */
 export interface NearbyPass {

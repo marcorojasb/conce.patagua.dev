@@ -27,7 +27,7 @@ export default function RecorridosInterurbanos() {
           Los <strong>recorridos interurbanos</strong> del visor son la 201, 401, 411, 421, 302 y 304, que vienen
           del <a href="/wiki/gtfs-gran-concepcion">GTFS oficial de la DTPR</a> con sus dos sentidos, paraderos y
           horario programado. Las llegadas en vivo y el GPS no siguen la 302 ni la 304: en el mapa sus micros van
-          siempre estimadas, nunca son GPS.
+          siempre estimadas, nunca son GPS, con el programa corregido por lo que el GPS mide en el resto de la red.
         </p>
         <p>
           Florida y Yumbel no publican GTFS ni horario. En el mapa van en la capa de corredores interurbanos, con un

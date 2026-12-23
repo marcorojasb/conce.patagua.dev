@@ -153,11 +153,11 @@ function buildSources(): Source[] {
       license: ['no oficial', 'sin licencia publicada'],
     },
     {
-      title: 'Micros estimadas · según la frecuencia medida o el programa',
+      title: 'Micros estimadas · según la frecuencia medida o el programa corregido',
       gives: ['Micros estimadas en el mapa'],
       facts: [
         { text: 'frecuencia medida', tone: 'live' },
-        { text: 'sin medición: programa de la DTPR' },
+        { text: 'sin medición: programa corregido' },
         { text: 'sin atrasos, cancelaciones ni desvíos', tone: 'dashed' },
       ],
       detail: [
@@ -165,11 +165,13 @@ function buildSources(): Source[] {
           Donde el GPS no está, y en el Biotrén, <Line code="302" /> y <Line code="304" />, el visor estima dónde iría cada
           micro o tren.
         </>,
-        'Donde el GPS midió cada cuánto pasan en los días del mismo tipo, salen a ese intervalo en cada hora, con la duración del viaje del programa, y su globo dice «Estimada con la frecuencia medida».',
+        'Donde el GPS midió cada cuánto pasan en los días del mismo tipo, salen a ese intervalo y con lo que dura el viaje según el GPS, y su globo dice «Estimada con la frecuencia medida». Fuera de las horas en que el GPS las ve correr, no hay estimadas.',
         <>
-          Sin medición, salen con la frecuencia del programa de la DTPR dentro del horario de servicio de Transapp; las
-          líneas sin programa no aparecen. El Biotrén va con el itinerario de EFE y la <Line code="201" />, con la lista de
-          venta del operador.
+          Sin medición, el programa de la DTPR va corregido con lo que el GPS mide en el resto de la red: más espaciado y
+          con la duración real. Su globo dice «Estimada con el programa corregido». Las líneas sin programa no aparecen.
+        </>,
+        <>
+          El Biotrén va con el itinerario de EFE y la <Line code="201" />, con la lista de venta del operador.
         </>,
         `Con el programa puede haber otra cantidad de micros en la calle, casi siempre menos: de día, con toda la red, pone más micros urbanas que las ${count(URBAN_PERIMETER_FLEET.buses)} inscritas.`,
         <>

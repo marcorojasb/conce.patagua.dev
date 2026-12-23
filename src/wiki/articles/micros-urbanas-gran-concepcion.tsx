@@ -209,10 +209,12 @@ export default function MicrosUrbanasGranConcepcion() {
           <li>
             <strong>Micros en el mapa.</strong> Un solo mapa: las micros con GPS real
             y, solo en los sentidos donde el GPS no está, micros estimadas con la
-            frecuencia que midió el GPS o, sin ella, con el programa.
+            frecuencia y la duración del viaje que midió el GPS o, sin ellas, con el
+            programa corregido por lo que el GPS mide en el resto de la red.
             <ul className="mt-1 ml-4 list-disc space-y-0.5">
               <li>Un mismo sentido nunca lleva las dos.</li>
               <li>Un sentido que suele tener GPS y ahora no muestra micros no se rellena: es una pausa o ya no opera.</li>
+              <li>Fuera de las horas en que el GPS ve correr un sentido no se estima nada, salvo que la app diga que anda sin GPS.</li>
               <li>La barra «Ahora en el mapa» cuenta las que van con GPS y las estimadas; el globo de cada estimada lo dice.</li>
               <li>Donde se conoce la flota, no se estiman más micros que buses tiene la línea.</li>
             </ul>

@@ -21,6 +21,8 @@ import { useEffect, useMemo } from 'react';
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { useClock } from '@/hooks/use-clock';
 import { useRouteVehicles } from '@/hooks/use-route-vehicles';
+import { measuredDirectionWindow } from '@/lib/measured-edges';
+import { gtfsStopPlace } from '@/lib/stop-index';
 import { currentAnomalies, useAnomalies } from '@/realtime/anomalies';
 import { serviceMoment, useMeasuredFrequency } from '@/realtime/frequency';
 import { directionKey, gpsCoverage } from '@/realtime/gps-coverage';
@@ -95,7 +97,7 @@ export function useGpsMode({ enabled, routes, selectedRouteId, stopLive }: GpsMo
 
   // Lo normal a esta hora: la medición del tipo de día de hoy y, mientras no
   // la haya (un sábado sin días medidos), la de días hábiles.
-  const { dayType, hour } = serviceMoment(new Date(now));
+  const { dayType, hour, minute } = serviceMoment(new Date(now));
   const frequency = useMeasuredFrequency(enabled ? dayType : null);
   const fallback = useMeasuredFrequency(enabled && dayType !== 0 ? 0 : null);
   const anomalies = useAnomalies(enabled);
@@ -109,6 +111,8 @@ export function useGpsMode({ enabled, routes, selectedRouteId, stopLive }: GpsMo
       frequency,
       fallback: dayType === 0 ? null : fallback,
       hour,
+      minute,
+      windowOf: (key) => measuredDirectionWindow(frequency, key, gtfsStopPlace),
       anomalies: currentAnomalies(anomalies, now),
     });
     // Un sentido con una micro con GPS dibujada (también una del paradero abierto) nunca se estima.
@@ -118,7 +122,7 @@ export function useGpsMode({ enabled, routes, selectedRouteId, stopLive }: GpsMo
       if (result.byDirection.has(key)) result.byDirection.set(key, 'gps');
     }
     return result;
-  }, [enabled, selection.routeByPair, routesById, state, sourceNow, frequency, fallback, dayType, hour, anomalies, now, vehicles]);
+  }, [enabled, selection.routeByPair, routesById, state, sourceNow, frequency, fallback, dayType, hour, minute, anomalies, now, vehicles]);
   useEffect(() => {
     publishGpsCoverage(coverage);
   }, [coverage]);
