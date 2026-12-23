@@ -166,9 +166,11 @@ function buildSources(): Source[] {
           micro o tren.
         </>,
         'Donde el GPS midió cada cuánto pasan en los días del mismo tipo, van tantas como suelen andar a la vez a esa hora, con lo que dura el viaje según el GPS, y su globo dice «Estimada con la frecuencia medida». Fuera de las horas en que el GPS las ve correr, no hay estimadas.',
+        'Entre la salida y la llegada, las micros avanzan tramo a tramo al ritmo que midió el GPS en la última hora: más lentas en el centro, más rápidas en la carretera.',
         <>
           Sin medición, el programa de la DTPR va corregido con lo que el GPS mide en el resto de la red: más espaciado y
-          con la duración real. Su globo dice «Estimada con el programa corregido». Las líneas sin programa no aparecen.
+          con la duración real. Su globo dice «Estimada con el programa corregido» y la barra las cuenta «sin medición». Las
+          líneas sin programa no aparecen.
         </>,
         <>
           El Biotrén va con el itinerario de EFE y la <Line code="201" />, con la lista de venta del operador.

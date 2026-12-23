@@ -46,6 +46,7 @@ const IDLE_VIEW: GpsModeView = {
   lines: [],
   vehicles: 0,
   estimated: 0,
+  unmeasured: 0,
   stale: 0,
   sourceDown: false,
 };
@@ -150,9 +151,10 @@ export function useGpsMode({ enabled, routes, selectedRouteId, stopLive }: GpsMo
       failure: state.lastFailure,
       // En la hora del equipo, para que "hace 12 s" no dependa de su reloj corrido.
       fetchedAt: state.fetchedAt != null ? state.fetchedAt + (now - sourceNow) : null,
-      lines: summarizeGpsLines(selection, routesById, statusByRoute, coverage, simulation.byRoute),
+      lines: summarizeGpsLines(selection, routesById, statusByRoute, coverage, simulation.byRoute, simulation.unmeasuredByRoute),
       vehicles: vehicles.length,
       estimated: simulation.count,
+      unmeasured: simulation.unmeasured,
       stale,
       sourceDown: coverage?.sourceDown ?? false,
     };
