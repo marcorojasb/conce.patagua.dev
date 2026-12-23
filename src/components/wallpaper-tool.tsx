@@ -113,7 +113,7 @@ export default function WallpaperTool({
   const setLayer = (key: keyof LayerToggleState) => () =>
     setLayers((cur) => ({ ...cur, [key]: !cur[key] }));
   // Como en el mapa: las estimadas salen al intervalo que midió el GPS en los
-  // días de este tipo y, donde no hay medición, según el programa.
+  // días de este tipo y, donde no hay medición, con el programa corregido.
   // El mapa ya la pidió para el mismo tipo de día: casi nunca es otra consulta.
   const frequency = useMeasuredFrequency(serviceMoment(new Date()).dayType);
   const estimatedFrom = frequency ? 'con la frecuencia medida' : 'según el programa';
@@ -679,7 +679,7 @@ async function loadSchools(bbox: [[number, number], [number, number]]) {
 
 /**
  * Micros estimadas ahora (siempre estimadas: el PNG no lleva GPS), al
- * intervalo medido donde lo hay y si no según el programa.
+ * intervalo medido donde lo hay y si no con el programa corregido.
  */
 async function loadWallpaperVehicles(
   scope: SimulationScope,
