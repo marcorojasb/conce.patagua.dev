@@ -24,7 +24,7 @@ function Tile({ icon, label, onClick }: { icon: ReactNode; label: string; onClic
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 py-1 text-nota font-medium leading-tight transition-colors hover:bg-accent focus-ring"
+      className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 py-1 text-nota font-medium leading-tight transition-colors hover:bg-accent focus-ring"
     >
       <span aria-hidden className="grid size-5 place-items-center text-foreground/80 [&_svg]:size-5">
         {icon}
@@ -41,7 +41,8 @@ export function StartPoints({ actions, onOpenNotices, className }: { actions: St
   const showFavorites = onOpenLines != null && favorites.routes.length + favorites.stops.length > 0;
   return (
     <div className={className}>
-      <div className="grid auto-cols-fr grid-flow-col gap-0.5 p-0.5" data-start-tiles>
+      {/* Los 48 px van en la fila: con min-h en cada acceso, Safari no los vuelve a medir al girar el teléfono. */}
+      <div className="grid auto-cols-fr grid-flow-col grid-rows-[minmax(3rem,auto)] gap-0.5 p-0.5" data-start-tiles>
         {onOpenLines && <Tile icon={<Pictogram kind="micro" />} label="Líneas" onClick={onOpenLines} />}
         <Tile icon={<Pictogram kind="paradero" />} label="Paraderos" onClick={onShowStops} />
         <Tile icon={<RouteIcon />} label="Planificar" onClick={onOpenPlanner} />

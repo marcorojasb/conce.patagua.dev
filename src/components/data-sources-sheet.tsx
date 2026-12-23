@@ -165,7 +165,7 @@ function buildSources(): Source[] {
           Donde el GPS no está, y en el Biotrén, <Line code="302" /> y <Line code="304" />, el visor estima dónde iría cada
           micro o tren.
         </>,
-        'Donde el GPS midió cada cuánto pasan en los días del mismo tipo, salen a ese intervalo y con lo que dura el viaje según el GPS, y su globo dice «Estimada con la frecuencia medida». Fuera de las horas en que el GPS las ve correr, no hay estimadas.',
+        'Donde el GPS midió cada cuánto pasan en los días del mismo tipo, van tantas como suelen andar a la vez a esa hora, con lo que dura el viaje según el GPS, y su globo dice «Estimada con la frecuencia medida». Fuera de las horas en que el GPS las ve correr, no hay estimadas.',
         <>
           Sin medición, el programa de la DTPR va corregido con lo que el GPS mide en el resto de la red: más espaciado y
           con la duración real. Su globo dice «Estimada con el programa corregido». Las líneas sin programa no aparecen.

@@ -299,7 +299,8 @@ export default function WallpaperTool({
             value: s.id,
             label: <TwoLineOption label={s.label} detail={s.description} />,
           }))}
-          className={`grid grid-cols-2 ${STACKED_OPTIONS}`}
+          // En una grilla los 40 px van en la fila: Safari no vuelve a medir un min-h al cambiar de ancho.
+          className={`grid auto-rows-[minmax(2.5rem,auto)] grid-cols-2 ${STACKED_OPTIONS} [&>button]:min-h-0`}
         />
       </div>
 

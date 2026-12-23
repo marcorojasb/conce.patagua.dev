@@ -966,6 +966,7 @@ describe('worker/velocidad', () => {
     const m = h.map((v) => (v ? 8.46 : 0));
     const n = h.map((v) => (v ? 30 : 0));
     const t = h.map((v, hour) => (v ? 3_600 + hour * 60 : 0));
+    const r = h.map((v) => (v ? 2.456 : 0));
     // Como lo manda el recolector: 0 es «sin dato» en la primera y la última pasada.
     const stops = { s: ['51075', '51074', '51073'], f: [362, 365, 371], l: [1322, 1325, 0], d: [5, 5, 0] };
     const binding = collector({
@@ -978,9 +979,9 @@ describe('worker/velocidad', () => {
         days: 5,
         pending: 0,
         directions: {
-          '401#0': { h, w, m, n, a: h.map((_, hour) => (hour === 7 ? 62 : 0)), t, ...stops, vehicles: ['ABCD12'] },
-          '401#1': { h, w, m, n, a: h.map(() => 0), t: h.map(() => 0), ...stops, f: [362, 365] },
-          '402#0': { h, w, t: t.map((v) => (v ? 5 * 3_600 : 0)) },
+          '401#0': { h, w, m, n, a: h.map((_, hour) => (hour === 7 ? 62 : 0)), t, r, ...stops, vehicles: ['ABCD12'] },
+          '401#1': { h, w, m, n, a: h.map(() => 0), t: h.map(() => 0), r: h.map(() => 0), ...stops, f: [362, 365] },
+          '402#0': { h, w, t: t.map((v) => (v ? 5 * 3_600 : 0)), r: r.map((v) => (v ? -1 : 0)) },
           '10TK#1': { h, w, m, n, a: h.map(() => 101) },
           '10AN#0': { h: h.slice(1), w, m },
           '11EQ#0': { h: h.map(() => 0), w: h.map(() => 0) },
@@ -1000,9 +1001,10 @@ describe('worker/velocidad', () => {
       days: 5,
       source: 'service',
       directions: {
-        '401#0': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n, a: h.map((_, hour) => (hour === 7 ? 62 : 0)), t, ...stops, l: [1322, 1325, null] },
+        // Micros en ruta con centésimas.
+        '401#0': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n, a: h.map((_, hour) => (hour === 7 ? 62 : 0)), t, r: r.map((v) => (v ? 2.46 : 0)), ...stops, l: [1322, 1325, null] },
         '401#1': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n },
-        // Un viaje de más de 4 h no es un viaje: el sentido queda con su frecuencia.
+        // Un viaje de más de 4 h no es un viaje, ni menos de 0 micros en ruta: el sentido queda con su frecuencia.
         '402#0': { h, w },
         '10TK#1': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n },
       },

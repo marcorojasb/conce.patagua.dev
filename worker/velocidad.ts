@@ -1179,6 +1179,12 @@ export interface FrequencyDirectionBody {
    * hora es la de la mitad del viaje.
    */
   t?: number[];
+  /**
+   * Por hora: cuántas micros andan a la vez por el sentido, en promedio
+   * (mediana de los días, con centésimas); 0 = sin dato (solo de /service; va
+   * si alguna hora lo tiene).
+   */
+  r?: number[];
   /** Paraderos del sentido, en orden (solo junto a f, l y d). */
   s?: string[];
   /**
@@ -1211,11 +1217,11 @@ function hourly(value: unknown, max: number): number[] | null {
   return Array.isArray(value) && value.length === HOURS && value.every((v) => wholeIn(v, max)) ? (value as number[]) : null;
 }
 
-/** Micros por hora, con una décima (un promedio de los días medidos). */
-function hourlyMicros(value: unknown): number[] | null {
+/** Micros por hora, con una décima (un promedio de los días medidos); `step` 100 para centésimas. */
+function hourlyMicros(value: unknown, step = 10): number[] | null {
   if (!Array.isArray(value) || value.length !== HOURS) return null;
   const ok = value.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_FREQUENCY_MICROS);
-  return ok ? value.map((v: number) => Math.round(v * 10) / 10) : null;
+  return ok ? value.map((v: number) => Math.round(v * step) / step) : null;
 }
 
 /** Primera y última pasada por paradero; si algo no calza, el sentido queda solo con su frecuencia. */
@@ -1267,6 +1273,7 @@ export function readService(raw: unknown, now = Date.now()): FrequencyBody | nul
     const n = hourly(value.n, MAX_FREQUENCY_INTERVALS);
     const a = hourly(value.a, 100);
     const t = hourly(value.t, MAX_TRIP_SECONDS);
+    const r = hourlyMicros(value.r, 100);
     const stops = readStopTimes(value);
     if (h.every((v) => v === 0) && !stops.f) continue;
     body.directions[key] = {
@@ -1276,6 +1283,7 @@ export function readService(raw: unknown, now = Date.now()): FrequencyBody | nul
       ...(n ? { n } : {}),
       ...(a?.some((v) => v > 0) ? { a } : {}),
       ...(t?.some((v) => v > 0) ? { t } : {}),
+      ...(r?.some((v) => v > 0) ? { r } : {}),
       ...stops,
     };
   }
