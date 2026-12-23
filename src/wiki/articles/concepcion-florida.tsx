@@ -190,9 +190,9 @@ export default function ConcepcionFlorida() {
           Horarios y tarifas son los de las bases de la licitación, el mínimo
           que exige el contrato; los festivos corren como el día de la semana.
           Detalle en{' '}
-          <a href="/wiki/servicios-rurales-subsidiados#ctr0345" className="underline underline-offset-2">CTR0345</a>{' '}
+          <a href="/wiki/servicios-rurales-subsidiados#ctr0345">CTR0345</a>{' '}
           y{' '}
-          <a href="/wiki/servicios-rurales-subsidiados#cta0691" className="underline underline-offset-2">CTA0691</a>.
+          <a href="/wiki/servicios-rurales-subsidiados#cta0691">CTA0691</a>.
         </p>
         <Sources>
           <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/06/Ficha-Biobio-2026-vdef.pdf">DTPR · Ficha Biobío 2026 (jun-2026)</SourceLink>
@@ -206,8 +206,8 @@ export default function ConcepcionFlorida() {
         <p className="text-[12px] text-muted-foreground">
           Sobre BusPay: Florida no está en el perímetro inicial (Gran
           Concepción, Santa Juana y{' '}
-          <a href="/wiki/concepcion-tome" className="underline underline-offset-2">Tomé</a>
-          ); ver <a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>.
+          <a href="/wiki/concepcion-tome">Tomé</a>
+          ); ver <a href="/wiki/buspay">BusPay</a>.
         </p>
       </Section>
 
@@ -240,7 +240,7 @@ export default function ConcepcionFlorida() {
         </PendingBanner>
       </Section>
 
-      <Section title="Issues recientes">
+      <Section title="Problemas conocidos">
         <div className="space-y-2">
           <IssueNotice title="27-jul-2024 · El MTT no puede obligar a los privados">
             El SEREMI Silva: <em>"La regulación es muy genérica y no nos
@@ -307,7 +307,32 @@ export default function ConcepcionFlorida() {
         </Sources>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Línea de tiempo">
+      <CollapsibleSection title="Sobre el topónimo «El Pimentón»">
+        <p>
+          "El Pimentón" es uso popular, no oficial: en{' '}
+          <SourceLink href="https://nominatim.openstreetmap.org/search?q=Pimenton&countrycodes=cl&format=json&limit=10">Nominatim</SourceLink>{' '}
+          solo aparece en Valparaíso, y las monografías históricas ni la
+          municipalidad de Hualqui (
+          <SourceLink href="https://hualqui.com/caracteristicas/">altitudes 4-677 m</SourceLink>
+          ) lo mencionan. Lo tratamos como nombre paraguas del corredor hasta
+          que una fuente IGM, municipal o comunitaria lo confirme.
+        </p>
+      </CollapsibleSection>
+
+      <Section title="En el visor">
+        <p>
+          No es un recorrido del visor: son buses privados sin GTFS. La capa de corredores
+          interurbanos lo dibuja con un trazado aproximado por sus dos caminos, la Ruta del Itata y
+          la Ruta 148, de Colo-Colo con Los Carrera a Florida, sin paraderos ni horario. Su ficha
+          repite los operadores, el tiempo de viaje y la tarifa de referencia de este artículo. Los
+          dos servicios subsidiados van en la capa de buses rurales.
+        </p>
+        <p className="text-[13px]">
+          <MapLink corridor="concepcion-florida">Ver corredor Florida en el mapa →</MapLink>
+        </p>
+      </Section>
+
+      <CollapsibleSection title="Cronología">
         <Timeline
           items={[
             { date: '12-dic-2019', event: 'Se habilita el enlace Florida ↔ Ruta del Itata (-30 min).' },
@@ -332,18 +357,6 @@ export default function ConcepcionFlorida() {
         />
       </CollapsibleSection>
 
-      <CollapsibleSection title='Sobre el topónimo "El Pimentón"'>
-        <p>
-          "El Pimentón" es uso popular, no oficial: en{' '}
-          <SourceLink href="https://nominatim.openstreetmap.org/search?q=Pimenton&countrycodes=cl&format=json&limit=10">Nominatim</SourceLink>{' '}
-          solo aparece en Valparaíso, y las monografías históricas ni la
-          municipalidad de Hualqui (
-          <SourceLink href="https://hualqui.com/caracteristicas/">altitudes 4-677 m</SourceLink>
-          ) lo mencionan. Lo tratamos como nombre paraguas del corredor hasta
-          que una fuente IGM, municipal o comunitaria lo confirme.
-        </p>
-      </CollapsibleSection>
-
       <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Razón social, RUT y N° RNTPP de los 4 operadores.</li>
@@ -353,11 +366,9 @@ export default function ConcepcionFlorida() {
           <li>Cumplimiento del acuerdo de tecnología (GPS, cámaras, app).</li>
           <li>Demanda diaria (no hay encuesta O/D pública 2020+).</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Vías de cierre: Ley de Transparencia a la DTPR Biobío, consulta SII y
-          foto del cartel en Colo-Colo. Aportes por pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/concepcion-florida.tsx">concepcion-florida.tsx</SourceLink>
-          .
+        <p>
+          Dónde buscarlos: Ley de Transparencia a la DTPR Biobío, consulta al SII y
+          foto del cartel en Colo-Colo.
         </p>
       </CollapsibleSection>
     </div>

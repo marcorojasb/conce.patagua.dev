@@ -1600,7 +1600,7 @@ export default function SistemaGraficoInterfaz() {
           <li>El dibujo no se toca (los recorridos y paraderos de debajo siguen respondiendo) y se va al cerrar la opción.</li>
           <li>
             Con «Ir», el viaje sigue dibujado con el planificador cerrado y, en el teléfono, el mapa te sigue: ver{' '}
-            <a href="/wiki/sistema-grafico-ir" className="underline underline-offset-2">
+            <a href="/wiki/sistema-grafico-ir">
               Ir paso a paso
             </a>
             .

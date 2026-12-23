@@ -56,7 +56,6 @@ import { SHARE_GEOGRAPHY } from '@/data/share-geography.generated';
 import { cn } from '@/lib/utils';
 import { CollapsibleSection, FactStrip, KeyValueList, Lead, Section } from './_components';
 
-const LINK = 'underline underline-offset-2';
 const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
 /** Tinta al 14 %: la pieza es siempre blanca, en los dos temas. */
 const SAFE_ZONE = 'rgb(9 9 11 / 0.14)';
@@ -684,7 +683,7 @@ export default function SistemaGraficoPiezas() {
         </div>
         <p>
           Para armar uno, el{' '}
-          <a href="/wiki/editor-de-avisos" className={LINK}>
+          <a href="/wiki/editor-de-avisos">
             editor de avisos
           </a>{' '}
           lo dibuja mientras se llena y lo descarga en PNG, con su texto alternativo.

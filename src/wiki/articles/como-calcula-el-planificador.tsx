@@ -39,7 +39,7 @@ const REPO = 'https://github.com/marcorojasb/conce.patagua.dev/blob/main';
 
 function WikiLink({ slug, children }: { slug: string; children: string }) {
   return (
-    <a href={`/wiki/${slug}`} className="underline underline-offset-2">
+    <a href={`/wiki/${slug}`}>
       {children}
     </a>
   );
@@ -53,7 +53,6 @@ const APP_ERROR_ROWS: [string, string, string, string][] = [
   ['10 a 20 min', '0,3', '3', '7,8'],
   ['20 min o más', '−0,1', '4,2', '9,8'],
 ];
-
 
 // Lo que se mira a pie (los mismos números del texto: el test los compara con journeys.ts y nearby.ts).
 const WALK_FIGURES: Figure[] = [

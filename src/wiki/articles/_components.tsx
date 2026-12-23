@@ -71,6 +71,15 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
+/**
+ * Nota al inicio de un artículo que se confunde con otro de nombre parecido:
+ * de qué trata este y dónde está el otro. Una línea gris, sin caja ni ícono,
+ * antes de los avisos.
+ */
+export function Hatnote({ children }: { children: ReactNode }) {
+  return <p className="text-[13px] leading-snug text-muted-foreground">{children}</p>;
+}
+
 export function KeyValueList({ items }: { items: Array<[string, ReactNode]> }) {
   return (
     <dl className="overflow-hidden border border-[hsl(var(--wiki-border))]">
