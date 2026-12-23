@@ -367,6 +367,25 @@
     margin-right: 12px !important;
   }
 }
+/* Con una hoja de abajo en el teléfono (una ficha o «Cerca de ti»), el más
+   bajo de los botones de la derecha se apoya sobre ella (--map-sheet-inset,
+   use-map-sheet-inset.ts), y los que no caben entre la hoja y el riel se
+   esconden (data-map-controls): primero el zoom, después «Mi ubicación» y,
+   con ella, la leyenda (la hoja subida deja arriba solo el control de micros).
+   El más bajo es el que va justo antes de la atribución. */
+.leaflet-right .leaflet-control-zoom:has(+ .leaflet-control-attribution) {
+  margin-bottom: calc(10px + var(--map-sheet-inset, 0px)) !important;
+}
+.leaflet-right .my-location-control:has(+ .leaflet-control-attribution) {
+  /* Sin hoja, 6 px sobre la atribución; con hoja, 10 px sobre ella, como el zoom. */
+  margin-bottom: calc(6px + var(--map-sheet-inset, 0px) + min(4px, var(--map-sheet-inset, 0px))) !important;
+}
+#mapa[data-map-controls='no-zoom'] .leaflet-control-zoom,
+#mapa[data-map-controls='none'] .leaflet-control-zoom,
+#mapa[data-map-controls='none'] .my-location-control,
+#mapa[data-map-controls='none'] [data-map-legend] {
+  display: none;
+}
 /* El punto de mi ubicación: azul con aro blanco (no es una micro ni una
    línea), y un cono de rumbo cuando hay movimiento. */
 .my-location-wrap {
