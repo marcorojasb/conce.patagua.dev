@@ -84,6 +84,27 @@ async function stays(run: Run, locator: Locator, what: string, appearMs = 3000):
   return true;
 }
 
+/**
+ * Cambia el tamaño de la ventana (girar el teléfono, el teclado) y espera a que
+ * la página lo sepa y termine de acomodarse. El visor cambia de diseño cuando
+ * avisa matchMedia, y en un equipo cargado ese aviso tardó 2,7 s: con una
+ * espera fija la prueba miraba el diseño de antes, con la barra «abierta» que
+ * un momento después se plegaba (23-12-2026).
+ */
+async function resize(run: Run, size: { width: number; height: number }): Promise<void> {
+  const { page } = run.c;
+  await page.setViewportSize(size);
+  await page.waitForFunction(({ width, height }) => window.matchMedia(`(width: ${width}px) and (height: ${height}px)`).matches, size, { timeout: AFTER_NAVIGATION_MS });
+  await page.evaluate(async () => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    // Los avisos de matchMedia salen antes de requestAnimationFrame: al segundo cuadro ya se dibujó lo que cambiaron.
+    await frame();
+    await frame();
+    const moving = document.getAnimations().filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.race([Promise.allSettled(moving.map((animation) => animation.finished)), new Promise((done) => setTimeout(done, 2000))]);
+  });
+}
+
 const sheet = (run: Run) => run.c.page.locator(DATA.surface).first();
 const param = (run: Run, key: string) => new URL(run.c.page.url()).searchParams.get(key);
 
@@ -364,7 +385,7 @@ const SCENARIOS: Scenario[] = [
       if (!(await stays(run, input, 'el buscador'))) return;
       // El teclado del teléfono achica la ventana visible.
       const size = page.viewportSize()!;
-      if (run.c.device.input !== 'mouse') await page.setViewportSize({ width: size.width, height: Math.round(size.height * 0.55) });
+      if (run.c.device.input !== 'mouse') await resize(run, { width: size.width, height: Math.round(size.height * 0.55) });
       await wait(600);
       if (!(await input.isVisible())) run.fail('el buscador se cerró al abrirse el teclado');
       await input.focus();
@@ -376,8 +397,7 @@ const SCENARIOS: Scenario[] = [
         return;
       }
       await tapOn(run, option);
-      if (run.c.device.input !== 'mouse') await page.setViewportSize(size);
-      await wait(400);
+      if (run.c.device.input !== 'mouse') await resize(run, size);
       if (await stays(run, sheet(run), 'la ficha elegida en el buscador')) run.steps.push(`ficha «${await sheet(run).getAttribute('data-surface')}»`);
     },
   },
@@ -432,7 +452,7 @@ const SCENARIOS: Scenario[] = [
 
       await page.goto(`${run.base}/wiki/editor-de-avisos`);
       const form = page.locator('form').filter({ has: page.locator('textarea') });
-      if (await stays(run, form, 'el editor de avisos')) await checkScreen(run, 'editor de avisos');
+      if (await stays(run, form, 'el editor de avisos', AFTER_NAVIGATION_MS)) await checkScreen(run, 'editor de avisos');
     },
   },
   {
@@ -459,23 +479,25 @@ const SCENARIOS: Scenario[] = [
       // Girar el teléfono y volver: la barra y las fichas pasan por otro ancho.
       const size = page.viewportSize()!;
       const turn = async () => {
-        await page.setViewportSize({ width: size.height, height: size.width });
-        await wait(400);
-        await page.setViewportSize(size);
-        await wait(400);
+        await resize(run, { width: size.height, height: size.width });
+        await resize(run, size);
       };
       await turn();
       if (await search.isVisible().catch(() => false)) await staleRows(run, area, 'barra tras girar');
       // Acostado en un teléfono grande la barra y la ficha son las del computador, pero se usan con el
       // dedo: «Planificador» abría Contacto, y la parte baja de un paradero, el siguiente.
-      await page.setViewportSize({ width: 852, height: 393 });
-      await wait(1000);
-      if (!(await search.isVisible().catch(() => false))) await tapOn(run, page.getByRole('button', { name: UI.sidebarToggle }));
+      await resize(run, { width: 852, height: 393 });
+      // Con una ficha abierta, a ese ancho la barra se pliega sola (App.tsx, foldedForSurface); el botón la abre encima.
+      const folded = page.locator(`aside[aria-label="${UI.sidebar}"][data-state="closed"]`);
+      if (!(await folded.waitFor({ state: 'attached', timeout: 3000 }).then(() => true, () => false))) {
+        run.fail('la barra no se plegó al girar el teléfono con una ficha abierta');
+        return;
+      }
+      await tapOn(run, page.getByRole('button', { name: UI.sidebarToggle }));
       if (!(await stays(run, search, 'la barra con el teléfono acostado'))) return;
       await missedTaps(run, page.locator(`aside[aria-label="${UI.sidebar}"] [data-sidebar-footer]`), 'pie de la barra con el teléfono acostado');
       await missedTaps(run, sheet(run), 'paraderos del recorrido con el teléfono acostado');
-      await page.setViewportSize(size);
-      await wait(400);
+      await resize(run, size);
       await gotoApp(page, run.base, '/?stop=gtfs-stop-37477');
       if (!(await stays(run, sheet(run), 'la ficha del paradero', AFTER_NAVIGATION_MS))) return;
       await turn();
@@ -774,11 +796,11 @@ const SCENARIOS: Scenario[] = [
       const { page } = run.c;
       if (!(await stays(run, sheet(run), 'la ficha', AFTER_NAVIGATION_MS))) return;
       const size = page.viewportSize()!;
-      await page.setViewportSize({ width: size.height, height: size.width });
+      await resize(run, { width: size.height, height: size.width });
       await wait(900);
       run.steps.push(`apaisado: ficha ${await sheet(run).isVisible()} · route=${param(run, 'route')}`);
       if (!(await sheet(run).isVisible()) || param(run, 'route') !== '30QE') run.fail('la ficha se cerró al girar');
-      await page.setViewportSize(size);
+      await resize(run, size);
       await wait(900);
       if (!(await sheet(run).isVisible())) run.fail('la ficha se cerró al volver a vertical');
     },
