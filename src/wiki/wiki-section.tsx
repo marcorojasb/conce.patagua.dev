@@ -1,5 +1,5 @@
-// Sección de un artículo del wiki, como en un wiki: título en serif con
-// filete. En el teléfono, como en la versión móvil de un wiki, cada sección
+// Sección de un artículo del wiki: su título en la letra de los títulos del
+// sitio. En el teléfono, como en la versión móvil de un wiki, cada sección
 // va plegada bajo su título y se abre al tocarlo: la entrada, la ficha y la
 // lista de secciones caben en una pantalla. En el escritorio va abierta,
 // salvo las que el artículo pliega a propósito (historia larga, pendientes).
@@ -34,7 +34,7 @@ export function SectionHeading({ title, id = anchorId(title), className }: { tit
 }
 
 /**
- * Sección plegable: el mismo título con filete y una flecha que dice que se
+ * Sección plegable: el mismo título, sobre una línea, y una flecha que dice que se
  * abre. Como <details>, el buscador de la página y la tabla de contenidos la
  * abren solos. El título sigue siendo un <h2> (dentro del <summary>), así el
  * lector de pantalla salta de sección en sección también en el teléfono.
@@ -60,7 +60,7 @@ export function FoldSection({
   return (
     <section data-fold aria-label={label} className={className}>
       <details id={id} data-toc={title} className="group scroll-mt-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <summary className="wiki-h2 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm focus-ring marker:content-none [&::-webkit-details-marker]:hidden">
+        <summary className="wiki-h2 flex min-h-11 cursor-pointer list-none items-center gap-2 border-b py-1 focus-ring marker:content-none [&::-webkit-details-marker]:hidden">
           <ChevronDown
             aria-hidden
             className="size-4 shrink-0 -rotate-90 text-muted-foreground transition-transform group-open:rotate-0 motion-reduce:transition-none"

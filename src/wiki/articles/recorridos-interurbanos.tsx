@@ -27,7 +27,7 @@ export default function RecorridosInterurbanos() {
           Los <strong>recorridos interurbanos</strong> del visor son la 201, 401, 411, 421, 302 y 304, que vienen
           del <a href="/wiki/gtfs-gran-concepcion">GTFS oficial de la DTPR</a> con sus dos sentidos, paraderos y
           horario programado. Las llegadas en vivo y el GPS no siguen la 302 ni la 304: en el mapa sus micros van
-          siempre estimadas, nunca son GPS.
+          siempre estimadas, nunca son GPS, con el programa corregido por lo que el GPS mide en el resto de la red.
         </p>
         <p>
           Florida y Yumbel no publican GTFS ni horario. En el mapa van en la capa de corredores interurbanos, con un
@@ -40,7 +40,7 @@ export default function RecorridosInterurbanos() {
       <Section title="Plano esquemático">
         <p>
           Los interurbanos del GTFS (201, 302 y 304, y la red a Tomé) por los lugares donde pasan, en un afiche para ver o imprimir. Con el Biotrén y las micros urbanas, en el{' '}
-          <a href="/wiki/plano-red-gran-concepcion" className="underline underline-offset-2">
+          <a href="/wiki/plano-red-gran-concepcion">
             plano de la red
           </a>
           .
@@ -55,7 +55,7 @@ export default function RecorridosInterurbanos() {
             <td className="px-3 py-2 font-mono text-[12px]">201 · 201-AU</td>
             <td className="px-3 py-2 text-muted-foreground">Sociedad de Transporte de Pasajeros Santa Juana SpA</td>
             <td className="px-3 py-2 text-[12px]">
-              <a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">Ruta 201</a>
+              <a href="/wiki/ruta-201-santa-juana">Ruta 201</a>
               {' · '}
               <MapLink route="201">Mapa</MapLink>
             </td>
@@ -65,7 +65,7 @@ export default function RecorridosInterurbanos() {
             <td className="px-3 py-2 font-mono text-[12px]">401 · 401Y · 411 · 421</td>
             <td className="px-3 py-2 text-muted-foreground">Transportes Tomé (operador único del perímetro de Tomé)</td>
             <td className="px-3 py-2 text-[12px]">
-              <a href="/wiki/concepcion-tome" className="underline underline-offset-2">Concepción ↔ Tomé</a>
+              <a href="/wiki/concepcion-tome">Concepción ↔ Tomé</a>
               {' · '}
               <MapLink route="401">Mapa</MapLink>
             </td>
@@ -75,7 +75,7 @@ export default function RecorridosInterurbanos() {
             <td className="px-3 py-2 font-mono text-[12px]">302 · 304</td>
             <td className="px-3 py-2 text-muted-foreground">Pendiente: el GTFS no nombra al operador</td>
             <td className="px-3 py-2 text-[12px]">
-              <a href="/wiki/concepcion-coronel-lota" className="underline underline-offset-2">Concepción ↔ Coronel ↔ Lota</a>
+              <a href="/wiki/concepcion-coronel-lota">Concepción ↔ Coronel ↔ Lota</a>
               {' · '}
               <MapLink route="302">Mapa</MapLink>
             </td>
@@ -85,7 +85,7 @@ export default function RecorridosInterurbanos() {
             <td className="px-3 py-2 text-muted-foreground">Sin GTFS</td>
             <td className="px-3 py-2 text-muted-foreground">Cuatro operadores privados (corredor de El Pimentón)</td>
             <td className="px-3 py-2 text-[12px]">
-              <a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>
+              <a href="/wiki/concepcion-florida">Concepción ↔ Florida</a>
               {' · '}
               <MapLink corridor="concepcion-florida">Mapa</MapLink>
             </td>
@@ -95,7 +95,7 @@ export default function RecorridosInterurbanos() {
             <td className="px-3 py-2 text-muted-foreground">Sin GTFS (Ruta 146)</td>
             <td className="px-3 py-2 text-muted-foreground">Cuatro operadores privados</td>
             <td className="px-3 py-2 text-[12px]">
-              <a href="/wiki/concepcion-yumbel" className="underline underline-offset-2">Concepción ↔ Yumbel</a>
+              <a href="/wiki/concepcion-yumbel">Concepción ↔ Yumbel</a>
               {' · '}
               <MapLink corridor="concepcion-yumbel">Mapa</MapLink>
             </td>
@@ -108,27 +108,13 @@ export default function RecorridosInterurbanos() {
         </p>
       </Section>
 
-      <p className="text-[13px] text-muted-foreground">
-        ¿Tienes horarios, operador o trazado de un interurbano? Abre un pull
-        request al{' '}
-        <a
-          href="https://github.com/marcorojasb/conce.patagua.dev/tree/main/src/wiki/articles"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline underline-offset-2"
-        >
-          repositorio del wiki
-        </a>{' '}
-        y cita la fuente de cada dato. Sin fuente, queda como pendiente de verificación.
-      </p>
-
-      <CollapsibleSection title="Fuentes oficiales conocidas">
+      <CollapsibleSection title="Bibliografía">
         <ul className="ml-5 list-disc space-y-1">
           <li>
             <SourceLink href="https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/">
               DTPR · GTFS Gran Concepción
             </SourceLink>
-            : el zip que usa el visor (201, 201-AU, 401, 401Y, 411, 421, 302 y 304).
+            : el programa oficial de la 201, la 201-AU, la 401, la 401Y, la 411, la 421, la 302 y la 304.
           </li>
           <li>
             <SourceLink href="https://dtpr.gob.cl/pe/tome/gtfs/">DTPR · GTFS Tomé</SourceLink>

@@ -60,17 +60,17 @@ describe('parseFrequency', () => {
 
 describe('serviceMoment', () => {
   it('el día de servicio va de 04:00 a 04:00, en la hora de Chile', () => {
-    expect(serviceMoment(new Date('2026-12-11T20:00:00Z'))).toEqual({ dayType: 0, hour: 17 }); // viernes 17:00
-    expect(serviceMoment(new Date('2026-12-12T04:30:00Z'))).toEqual({ dayType: 0, hour: 1 }); // sábado 01:30: noche del viernes
-    expect(serviceMoment(new Date('2026-12-12T08:00:00Z'))).toEqual({ dayType: 1, hour: 5 }); // sábado 05:00
-    expect(serviceMoment(new Date('2026-12-13T15:00:00Z'))).toEqual({ dayType: 2, hour: 12 }); // domingo
-    expect(serviceMoment(new Date('2026-12-14T05:00:00Z'))).toEqual({ dayType: 2, hour: 2 }); // lunes 02:00: noche del domingo
+    expect(serviceMoment(new Date('2026-12-11T20:00:00Z'))).toEqual({ dayType: 0, hour: 17, minute: 1020 }); // viernes 17:00
+    expect(serviceMoment(new Date('2026-12-12T04:30:00Z'))).toEqual({ dayType: 0, hour: 1, minute: 1530 }); // sábado 01:30: noche del viernes
+    expect(serviceMoment(new Date('2026-12-12T08:00:00Z'))).toEqual({ dayType: 1, hour: 5, minute: 300 }); // sábado 05:00
+    expect(serviceMoment(new Date('2026-12-13T15:00:00Z'))).toEqual({ dayType: 2, hour: 12, minute: 720 }); // domingo
+    expect(serviceMoment(new Date('2026-12-14T05:00:00Z'))).toEqual({ dayType: 2, hour: 2, minute: 1560 }); // lunes 02:00: noche del domingo
   });
 
   it('un festivo cuenta como domingo, también su madrugada siguiente', () => {
-    expect(serviceMoment(new Date('2026-12-08T15:00:00Z'))).toEqual({ dayType: 2, hour: 12 }); // martes 8, Inmaculada Concepción
-    expect(serviceMoment(new Date('2026-12-09T05:00:00Z'))).toEqual({ dayType: 2, hour: 2 });
-    expect(serviceMoment(new Date('2026-12-09T08:00:00Z'))).toEqual({ dayType: 0, hour: 5 });
+    expect(serviceMoment(new Date('2026-12-08T15:00:00Z'))).toEqual({ dayType: 2, hour: 12, minute: 720 }); // martes 8, Inmaculada Concepción
+    expect(serviceMoment(new Date('2026-12-09T05:00:00Z'))).toEqual({ dayType: 2, hour: 2, minute: 1560 });
+    expect(serviceMoment(new Date('2026-12-09T08:00:00Z'))).toEqual({ dayType: 0, hour: 5, minute: 300 });
   });
 });
 

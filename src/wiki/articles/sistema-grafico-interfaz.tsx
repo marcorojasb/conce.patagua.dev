@@ -1399,6 +1399,12 @@ export default function SistemaGraficoInterfaz() {
           de ahora: en una línea, lo mismo que «Ahora» en Info («En servicio · próxima salida 08:35»); en un paradero, la
           próxima micro en vivo. Sin dato de ahora no se agrega nada.
         </p>
+        <p>
+          En el teléfono, «Cerca de ti» también es una hoja de abajo: recogida muestra el paradero más cercano y su
+          próxima micro, sin tapar el punto azul; subida, los demás paraderos, la estación, la recarga y «Salir desde
+          aquí». La leyenda, el zoom y «Mi ubicación» se apoyan sobre cualquier hoja de abajo; si no caben entre la hoja y
+          los botones de la derecha, se esconden. Nunca quedan a medias debajo.
+        </p>
 
         <h3 className="pt-2 text-[14px] font-semibold">Anatomía de la barra de recorridos</h3>
         <p>
@@ -1594,7 +1600,7 @@ export default function SistemaGraficoInterfaz() {
           <li>El dibujo no se toca (los recorridos y paraderos de debajo siguen respondiendo) y se va al cerrar la opción.</li>
           <li>
             Con «Ir», el viaje sigue dibujado con el planificador cerrado y, en el teléfono, el mapa te sigue: ver{' '}
-            <a href="/wiki/sistema-grafico-ir" className="underline underline-offset-2">
+            <a href="/wiki/sistema-grafico-ir">
               Ir paso a paso
             </a>
             .

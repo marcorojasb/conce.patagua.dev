@@ -5,6 +5,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { PlacePair } from '@/components/place-pair';
 import { SHEET_TOOL, SheetContext, type SheetControls } from '@/components/sheet-context';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useMapSheetInset } from '@/hooks/use-map-sheet-inset';
 import { useSheetDrag } from '@/hooks/use-sheet-drag';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
 import { nextCompact, nextSnap, shownSnap, toggleSnap, type SheetSnap } from '@/lib/sheet-snap';
@@ -158,6 +159,8 @@ export function FloatingInfoPanel({
 
   // La hoja existe solo bajo `sm`; en escritorio la ficha no sabe de alturas.
   const isSheet = !useMediaQuery(SM_QUERY, false);
+  // La leyenda y los botones de abajo del mapa van sobre la hoja, no a medias debajo.
+  useMapSheetInset(sheetRef, isSheet);
   // Una pestaña o un resultado recién pedido que quedaría bajo el borde sube
   // la hoja entera: con el encabezado de una ficha larga, la media altura de
   // un iPhone (664 px con las barras de Safari) no dejaba nada a la vista.

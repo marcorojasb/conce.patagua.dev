@@ -151,6 +151,9 @@ export type CoverageCell = [number, number, number];
  * scheduled trip; not real GPS.
  */
 export type ScheduledTrip = [number, number];
+
+/** De qué sale una micro estimada: lo medido en su sentido, el programa corregido por la red o el programa. */
+export type EstimateBasis = 'measured' | 'corrected' | 'program';
 export type RouteSchedule = [
   ScheduledTrip[],
   ScheduledTrip[],
@@ -185,8 +188,13 @@ export interface SimulatedVehicle {
   startMin: number;
   sourceKind: SimulationSourceKind;
   confidence: SimulationConfidence;
-  /** Sale al intervalo que midió el GPS (src/lib/measured-departures.ts), no al del programa. */
-  measured?: boolean;
+  /**
+   * Con qué sale (src/lib/measured-departures.ts): `measured`, con el
+   * intervalo y la duración que midió el GPS en ese sentido; `corrected`, con
+   * el programa corregido por lo que mide el GPS en la red; sin él, el
+   * programa o el itinerario tal cual.
+   */
+  estimate?: EstimateBasis;
   sourceLabel?: string;
   sourceUrl?: string;
 }
