@@ -408,7 +408,7 @@ export function FloatingInfoPanel({
               <div className={cn(titleActions && 'flex items-center gap-3')}>
                 <h2
                   className={cn(
-                    'min-w-0 text-titulo font-semibold leading-tight tracking-tight text-foreground',
+                    'min-w-0 font-display text-titulo font-semibold leading-tight tracking-tight text-foreground',
                     titleActions && 'flex-1 text-balance',
                     // Con las acciones al lado, el título ocupa hasta dos renglones y no se corta.
                     (peek || compactShown) && !titleActions && 'max-sm:truncate',

@@ -57,7 +57,7 @@ describe('escala de letras', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('el visor usa tres grosores; el 700 solo en la letra de la insignia', () => {
+  it('el visor usa tres grosores; el 700 solo en la letra de la insignia y en el nombre del sitio', () => {
     const offenders: string[] = [];
     for (const file of sourceFiles(SRC)) {
       const rel = relative(ROOT, file);
@@ -65,7 +65,7 @@ describe('escala de letras', () => {
         for (const m of cls.matchAll(WEIGHT_UTILITY)) {
           const weight = m[1];
           if (weight === 'normal' || weight === 'medium' || weight === 'semibold') continue;
-          if (weight === 'bold' && /(?<![\w-])font-condensed(?![\w-])/.test(cls)) continue;
+          if (weight === 'bold' && /(?<![\w-])font-(condensed|display)(?![\w-])/.test(cls)) continue;
           offenders.push(`${rel}: ${m[0]}`);
         }
       }

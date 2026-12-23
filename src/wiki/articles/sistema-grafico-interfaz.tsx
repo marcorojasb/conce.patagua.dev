@@ -296,8 +296,7 @@ const OLD_COVERAGE = ['#15803d', '#65a30d', '#facc15', '#f97316', '#dc2626'];
 
 /** Los cinco pasos sobre la tierra de un tema: como trazo (velocidad, tráfico) y como relleno (cobertura). */
 function SeverityOnLand({ theme }: { theme: Theme }) {
-  const land = MAP_THEME[theme].land;
-  const ink = theme === 'dark' ? '#fafafa' : '#27272a';
+  const { land, text: ink } = MAP_THEME[theme];
   return (
     <figure className="overflow-hidden rounded-md border">
       <div className="space-y-2 px-3 py-3" style={{ background: land, color: ink }}>
@@ -582,13 +581,13 @@ export default function SistemaGraficoInterfaz() {
     <div className="space-y-5 text-[14px] leading-relaxed">
       <FactStrip
         items={[
-          { label: 'Radio base', value: '8 px' },
+          { label: 'Radio base', value: '10 px' },
           { label: 'Toque mínimo', value: '44 × 44 px con el dedo' },
           { label: 'Superficies', value: '3, opacas' },
           { label: 'Texto mínimo', value: '11 px' },
           { label: 'Movimiento', value: '150 a 220 ms' },
         ]}
-        snapshot="8 dic 2026"
+        snapshot="23 dic 2026"
       />
 
       <ArticleSummary
@@ -632,9 +631,9 @@ export default function SistemaGraficoInterfaz() {
         <h3 className="pt-2 text-[14px] font-semibold">Radios</h3>
         <KeyValueList
           items={[
-            ['8 px (lg)', 'Superficies que flotan: controles sobre el mapa, fichas, paneles, leyenda.'],
-            ['6 px (md)', 'Lo que va dentro: botones, insignias de línea, chips, avisos, campos.'],
-            ['4 px (sm)', 'Detalles chicos: teclas, barras de progreso.'],
+            ['10 px (lg)', 'Superficies que flotan: controles sobre el mapa, fichas, paneles, leyenda.'],
+            ['8 px (md)', 'Lo que va dentro: botones, insignias de línea, chips, avisos, campos.'],
+            ['6 px (sm)', 'Detalles chicos: teclas, barras de progreso.'],
             ['22 %', 'Placas de pictograma (el manual de marca).'],
             ['Redondo', 'Solo lo que es un punto: paraderos, puntos de estado, mi ubicación, micro estimada.'],
           ]}
@@ -717,6 +716,7 @@ export default function SistemaGraficoInterfaz() {
             ['muted-foreground', 'bg-muted-foreground', 'Texto secundario (4,5:1 o más).'],
             ['border', 'bg-border', 'Bordes y separadores de filas.'],
             ['control-selected', 'bg-control-selected', 'Opción elegida sobre el riel gris.'],
+            ['brand', 'bg-brand', 'Turquesa de la marca: solo el isotipo.'],
             ['live', 'bg-live', 'En vivo.'],
             ['stale', 'bg-stale', 'Dato viejo.'],
           ].map(([token, cls, use]) => (

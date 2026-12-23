@@ -17,6 +17,7 @@
 // comparten colores a propósito (map-theme.ts): como en el mapa, los separa la
 // forma (el lugar es un pin con aro y pictograma, el establecimiento un punto).
 
+import { BRAND_COLORS } from '@/brand/isotipo';
 import { paintVehicleSymbol, vehicleRouteColor, vehicleSpriteHalf } from '@/components/map/vehicle-symbol';
 import {
   COVERAGE_OPACITY,
@@ -271,7 +272,7 @@ export function buildWallpaperLegend(
   theme: WallpaperTheme = 'light',
 ): WallpaperLegendItem[] {
   const c = MAP_THEME[theme];
-  const ink = theme === 'dark' ? '#fafafa' : '#3f3f46';
+  const ink = c.text;
   const items: WallpaperLegendItem[] = [];
   if (input.routesCount > 0) items.push({ label: `${input.routesCount} recorridos`, color: c.sample, kind: 'line' });
   if (input.vehiclesCount > 0) {
@@ -411,7 +412,7 @@ export async function buildWallpaper(cfg: WallpaperConfig): Promise<Blob> {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable');
 
-  ctx.fillStyle = renderTheme === 'dark' ? '#0b0b0d' : '#FFFFFF';
+  ctx.fillStyle = renderTheme === 'dark' ? BRAND_COLORS.noche : BRAND_COLORS.papel;
   ctx.fillRect(0, 0, width, height);
 
   // Pedimos los tiles un nivel más profundo que el zoom de composición para
@@ -552,7 +553,7 @@ export async function buildWallpaper(cfg: WallpaperConfig): Promise<Blob> {
   // viewer can tell them apart at glance.
   if (terminales && terminales.length > 0) {
     const s = 5 * lineScale;
-    ctx.fillStyle = renderTheme === 'dark' ? '#fafafa' : '#0f0f0f';
+    ctx.fillStyle = MAP_THEME[renderTheme].text;
     ctx.strokeStyle = renderTheme === 'dark' ? '#000' : '#fff';
     ctx.lineWidth = 1.2 * lineScale;
     for (const t of terminales) {

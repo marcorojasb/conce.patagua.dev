@@ -59,7 +59,7 @@ export const DAY_CAROUSEL_COLORS = {
   day: DAY_VIDEO_COLORS.live,
   other: '#8e8e96',
   dayWash: 'rgba(4,120,87,0.10)',
-  grid: '#e4e4e7',
+  grid: '#e2e8f0',
   /** La red de fondo del mapa del otro día: su gris muy claro, como la del día de la pieza en su verde. */
   otherNetwork: 'rgba(142,142,150,0.2)',
 } as const;

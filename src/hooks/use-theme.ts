@@ -12,7 +12,7 @@ import { useSyncExternalStore } from 'react';
 import type { Theme } from '@/types/transport';
 
 const STORAGE_KEY = 'conce.theme';
-const THEME_COLOR: Record<Theme, string> = { light: '#ffffff', dark: '#09090b' };
+const THEME_COLOR: Record<Theme, string> = { light: '#ffffff', dark: '#0b1620' };
 
 function readInitial(): Theme {
   if (typeof window === 'undefined') return 'light';

@@ -16,10 +16,14 @@ export function brandSvgFiles(): Record<string, string> {
     'brand/isotipo-positivo.svg': isotipoSvg('positivo'),
     'brand/isotipo-negativo.svg': isotipoSvg('negativo'),
     'brand/isotipo-color.svg': isotipoSvg('color'),
-    'brand/logotipo-positivo.svg': logotipoSvg({ tone: 'positivo', domain: true }),
-    'brand/logotipo-negativo.svg': logotipoSvg({ tone: 'negativo', domain: true }),
-    'brand/logotipo-corto-positivo.svg': logotipoSvg({ tone: 'positivo', domain: false }),
-    'brand/logotipo-corto-negativo.svg': logotipoSvg({ tone: 'negativo', domain: false }),
+    'brand/isotipo-color-negativo.svg': isotipoSvg('color', 48, true),
+    // El logotipo va a color, como en la cabecera; «positivo» y «negativo» dicen el fondo (claro u oscuro).
+    'brand/logotipo-positivo.svg': logotipoSvg({ tone: 'color', domain: true }),
+    'brand/logotipo-negativo.svg': logotipoSvg({ tone: 'color', dark: true, domain: true }),
+    'brand/logotipo-corto-positivo.svg': logotipoSvg({ tone: 'color', domain: false }),
+    'brand/logotipo-corto-negativo.svg': logotipoSvg({ tone: 'color', dark: true, domain: false }),
+    // Para imprimir con una sola tinta (timbres, fotocopias, grabados).
+    'brand/logotipo-una-tinta.svg': logotipoSvg({ tone: 'positivo', domain: true }),
   };
   for (const id of PICTOGRAM_IDS) files[`brand/pictogramas/${id}.svg`] = pictogramSvg(id, BRAND_COLORS.tinta);
   for (const name of Object.keys(files)) files[name] += '\n';

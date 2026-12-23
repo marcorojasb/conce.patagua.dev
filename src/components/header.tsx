@@ -31,12 +31,13 @@ interface AppHeaderProps {
   children?: ReactNode;
 }
 
-/** «conce» en negrita y el resto del dominio en gris, como el logotipo (el nombre accesible no cambia). */
+/** «conce» en negrita y el resto del dominio en gris, en Archivo como el logotipo (el nombre accesible no cambia). */
 function logotypeTitle(title: string): ReactNode {
   if (!title.startsWith('conce')) return title;
   return (
     <>
-      conce<span className="font-normal text-muted-foreground">{title.slice('conce'.length)}</span>
+      <span className="font-display font-bold">conce</span>
+      <span className="font-medium text-muted-foreground">{title.slice('conce'.length)}</span>
     </>
   );
 }
@@ -65,7 +66,7 @@ export function AppHeader({
         <Isotipo className="size-8 shrink-0 md:size-9" />
         {/* Una sola línea aunque los botones aprieten. */}
         <div className="min-w-0 leading-tight">
-          <Title className="truncate text-destacado font-semibold tracking-tight">
+          <Title className="truncate font-display text-destacado font-semibold tracking-tight">
             {phoneTitle ? (
               <>
                 <span className="sm:hidden">{phoneTitle}</span>

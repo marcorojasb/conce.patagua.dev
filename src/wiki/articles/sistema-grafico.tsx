@@ -4,7 +4,7 @@
 // visor, cambia el manual. Sin datos GTFS.
 
 import type { CSSProperties, ReactNode } from 'react';
-import { BRAND_COLORS, ISOTIPO_BOUNDS, ISOTIPO_GEOMETRY, ISOTIPO_PATH, ISOTIPO_STOP_CENTER } from '@/brand/isotipo';
+import { BRAND_COLORS, ISOTIPO_AXIS, ISOTIPO_BOUNDS, ISOTIPO_GEOMETRY, ISOTIPO_PATH, ISOTIPO_STOP_CENTER } from '@/brand/isotipo';
 import { PICTOGRAM_IDS, PICTOGRAMS, type PictogramGroup, type PictogramId } from '@/brand/pictograms';
 import { AccessSymbol } from '@/components/access-symbol';
 import { Isotipo } from '@/components/brand/isotipo';
@@ -137,15 +137,12 @@ function Figure({ caption, children }: { caption: ReactNode; children: ReactNode
   );
 }
 
-/** Construcción del isotipo en su grilla de 48: eje del trazo, abertura, paradero y resguardo. */
+/** Construcción del isotipo en su grilla de 48: eje de la línea con sus vueltas a 45°, paradero y caja de lo dibujado. */
 function IsotipoConstruction() {
-  const { grid, radius, opening, stopRadius } = ISOTIPO_GEOMETRY;
-  const c = grid / 2;
-  const half = (opening / 2) * (Math.PI / 180);
-  const ray = (sign: 1 | -1) => [c + (radius + 9) * Math.cos(sign * half), c + (radius + 9) * Math.sin(sign * half)];
-  const [ux, uy] = ray(-1);
-  const [dx, dy] = ray(1);
+  const { grid, stopRadius } = ISOTIPO_GEOMETRY;
   const b = ISOTIPO_BOUNDS;
+  const axis = ISOTIPO_AXIS.map(([x, y]) => `${x},${y}`).join(' ');
+  const guide = { stroke: BRAND_COLORS.turquesaPapel, strokeWidth: 0.3 };
   return (
     <svg
       viewBox={`0 0 ${grid} ${grid}`}
@@ -171,19 +168,11 @@ function IsotipoConstruction() {
         strokeDasharray="0.8 0.8"
       />
       <path d={ISOTIPO_PATH} fill="currentColor" fillOpacity={0.88} />
-      <circle cx={c} cy={c} r={radius} fill="none" stroke={BRAND_COLORS.turquesaPapel} strokeWidth={0.3} strokeDasharray="1 0.7" />
-      <line x1={c} y1={c} x2={ux} y2={uy} stroke={BRAND_COLORS.turquesaPapel} strokeWidth={0.3} />
-      <line x1={c} y1={c} x2={dx} y2={dy} stroke={BRAND_COLORS.turquesaPapel} strokeWidth={0.3} />
-      <circle cx={c} cy={c} r={0.7} fill={BRAND_COLORS.turquesaPapel} />
-      <circle
-        cx={ISOTIPO_STOP_CENTER[0]}
-        cy={ISOTIPO_STOP_CENTER[1]}
-        r={stopRadius}
-        fill="none"
-        stroke={BRAND_COLORS.turquesaPapel}
-        strokeWidth={0.3}
-      />
-      <circle cx={ISOTIPO_STOP_CENTER[0]} cy={ISOTIPO_STOP_CENTER[1]} r={0.7} fill={BRAND_COLORS.turquesaPapel} />
+      <polyline points={axis} fill="none" {...guide} strokeDasharray="1 0.7" />
+      {ISOTIPO_AXIS.map(([x, y]) => (
+        <circle key={`${x},${y}`} cx={x} cy={y} r={0.55} fill={BRAND_COLORS.turquesaPapel} />
+      ))}
+      <circle cx={ISOTIPO_STOP_CENTER[0]} cy={ISOTIPO_STOP_CENTER[1]} r={stopRadius} fill="none" {...guide} />
     </svg>
   );
 }
@@ -193,7 +182,7 @@ function Misuse({ label, style, className }: { label: string; style?: CSSPropert
   return (
     <figure className="space-y-1.5">
       <div className="grid h-20 place-items-center overflow-hidden rounded-md border bg-card">
-        <Isotipo className={cn('size-12', className)} style={style} />
+        <Isotipo tone="ink" className={cn('size-12', className)} style={style} />
       </div>
       <figcaption className={CAPTION}>
         <span className="font-medium text-destructive">No.</span> {label}
@@ -331,14 +320,16 @@ const DOWNLOADS: Array<{ href: string; label: string; note: string }> = [
     label: 'Manual completo en PDF',
     note: 'Todas las partes de este manual en A4, para imprimir o presentar. Se rehace solo cuando el manual cambia.',
   },
-  { href: '/brand/logotipo-positivo.svg', label: 'Logotipo completo, positivo', note: 'Sobre fondos claros.' },
-  { href: '/brand/logotipo-negativo.svg', label: 'Logotipo completo, negativo', note: 'Sobre fondos oscuros.' },
-  { href: '/brand/logotipo-corto-positivo.svg', label: 'Logotipo corto, positivo', note: 'Solo «conce», para espacios chicos.' },
-  { href: '/brand/logotipo-corto-negativo.svg', label: 'Logotipo corto, negativo', note: 'Solo «conce», sobre oscuro.' },
-  { href: '/brand/isotipo-positivo.svg', label: 'Isotipo, positivo', note: 'Una tinta, en su caja con resguardo.' },
-  { href: '/brand/isotipo-negativo.svg', label: 'Isotipo, negativo', note: 'Papel, para fondos oscuros.' },
-  { href: '/brand/isotipo-color.svg', label: 'Isotipo a color', note: 'Con el paradero en turquesa.' },
-  { href: '/brand/icono-app.svg', label: 'Ícono de la app', note: 'Placa tinta, para perfiles y accesos directos.' },
+  { href: '/brand/logotipo-positivo.svg', label: 'Logotipo completo, fondo claro', note: 'A color, la versión principal.' },
+  { href: '/brand/logotipo-negativo.svg', label: 'Logotipo completo, fondo oscuro', note: 'A color, sobre tinta o noche.' },
+  { href: '/brand/logotipo-corto-positivo.svg', label: 'Logotipo corto, fondo claro', note: 'Solo «conce», para espacios chicos.' },
+  { href: '/brand/logotipo-corto-negativo.svg', label: 'Logotipo corto, fondo oscuro', note: 'Solo «conce», sobre oscuro.' },
+  { href: '/brand/logotipo-una-tinta.svg', label: 'Logotipo a una tinta', note: 'Para imprimir en un solo color.' },
+  { href: '/brand/isotipo-color.svg', label: 'Isotipo a color', note: 'La línea en turquesa, en su caja con resguardo.' },
+  { href: '/brand/isotipo-color-negativo.svg', label: 'Isotipo a color, fondo oscuro', note: 'La línea más clara y el paradero en papel.' },
+  { href: '/brand/isotipo-positivo.svg', label: 'Isotipo a una tinta', note: 'Tinta río, para un solo color.' },
+  { href: '/brand/isotipo-negativo.svg', label: 'Isotipo a una tinta, negativo', note: 'Papel, para fondos oscuros.' },
+  { href: '/brand/icono-app.svg', label: 'Ícono de la app', note: 'Placa de tinta río, para perfiles y accesos directos.' },
   { href: '/pwa-icon-512.png', label: 'Ícono de la app en PNG (512 px)', note: 'También en 192 px y 180 px (iPhone).' },
   { href: '/brand/tarjeta-redes.png', label: 'Tarjeta para redes (1200 × 630)', note: 'La que se ve al compartir un enlace.' },
 ];
@@ -350,13 +341,13 @@ export default function SistemaGrafico() {
     <div className="space-y-5 text-[14px] leading-relaxed">
       <FactStrip
         items={[
-          { label: 'Marca', value: '«C de recorrido»' },
+          { label: 'Marca', value: '«C de plano»' },
           { label: 'Pictogramas', value: `${PICTOGRAM_IDS.length} propios` },
           { label: 'Grilla', value: '24 × 24, trazo 2' },
-          { label: 'Letra', value: 'Inter, JetBrains Mono y Roboto Condensed' },
+          { label: 'Letra', value: 'Archivo, Inter, Roboto Condensed y JetBrains Mono' },
           { label: 'Naturaleza', value: 'Propia, ciudadana' },
         ]}
-        snapshot="5 dic 2026"
+        snapshot="23 dic 2026"
       />
 
       <ArticleSummary
@@ -421,8 +412,8 @@ export default function SistemaGrafico() {
             Estado. Quien la vea no debe pensar que el visor es de la Seremi, de la DTPR ni de un operador.
           </li>
           <li>
-            <strong>Sobrio.</strong> Fondo blanco o casi negro, grises neutros, una sola letra. Sin brillos,
-            degradados, sombras de adorno ni mayúsculas espaciadas.
+            <strong>Sobrio.</strong> Fondo papel o noche, grises pizarra, Archivo en los títulos e Inter en el
+            resto. Sin brillos, degradados, sombras de adorno ni mayúsculas espaciadas.
           </li>
         </ul>
       </Section>
@@ -451,8 +442,9 @@ export default function SistemaGrafico() {
           De Concepción vienen dos cosas. La primera, el turquesa: en 2016 la Seremi de Transportes consultó
           por nuevos colores para las micros (turquesa con blanco, azul con verde o dos tonos de verde),
           escogidos porque, según la consultora a cargo, «identifican a la región», y votaron casi 30 mil
-          personas. Las micros llevaban entonces 14 años de azul y gris. La segunda, el mapa mismo: la marca
-          es un recorrido que termina en un paradero.
+          personas. Las micros llevaban entonces 14 años de azul y gris. La segunda, el plano mismo: la marca
+          es una línea del plano de la red, con sus tramos rectos y sus vueltas a 45°, que termina en un
+          paradero.
         </p>
         <p>Lo que no se toma, a propósito:</p>
         <ul className="ml-5 list-disc space-y-1">
@@ -491,68 +483,74 @@ export default function SistemaGrafico() {
 
       <Section title="Marca">
         <p>
-          El isotipo es la «C» de Conce dibujada como un recorrido del mapa: un trazo que da tres cuartos de
-          vuelta y termina en un paradero, un disco con el centro hueco como las paradas del visor. Se lee como
-          letra a 16 px y como mapa a 512 px.
+          El isotipo es la «C» de Conce dibujada como una línea del plano de la red: tramos rectos y vueltas a
+          45°, como en los planos del visor, una punta redonda arriba y, abajo, un paradero, un disco con el
+          centro hueco como las paradas del mapa. Se lee como letra a 16 px y como plano a 512 px.
         </p>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <Figure caption="Positivo: tinta sobre papel. La versión por defecto.">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Figure caption="A color, la versión principal: la línea en turquesa Biobío y el paradero en tinta río.">
+            <BrandPanel>
+              <img src="/brand/isotipo-color.svg" alt="Isotipo a color" className="size-20" />
+            </BrandPanel>
+          </Figure>
+          <Figure caption="A color sobre oscuro: la línea más clara y el paradero en papel.">
+            <BrandPanel dark>
+              <img src="/brand/isotipo-color-negativo.svg" alt="Isotipo a color sobre fondo oscuro" className="size-20" />
+            </BrandPanel>
+          </Figure>
+          <Figure caption="Una tinta: para imprimir en un solo color.">
             <BrandPanel>
               <img src="/brand/isotipo-positivo.svg" alt="Isotipo en tinta" className="size-20" />
             </BrandPanel>
           </Figure>
-          <Figure caption="Negativo: papel sobre tinta.">
+          <Figure caption="Una tinta, en negativo.">
             <BrandPanel dark>
-              <img src="/brand/isotipo-negativo.svg" alt="Isotipo en blanco sobre negro" className="size-20" />
-            </BrandPanel>
-          </Figure>
-          <Figure caption="A color: el paradero en turquesa Biobío. Solo en la marca.">
-            <BrandPanel>
-              <img src="/brand/isotipo-color.svg" alt="Isotipo con el paradero en turquesa" className="size-20" />
+              <img src="/brand/isotipo-negativo.svg" alt="Isotipo en blanco sobre fondo oscuro" className="size-20" />
             </BrandPanel>
           </Figure>
         </div>
 
         <h3 className="pt-2 text-[14px] font-semibold">Logotipo</h3>
         <p>
-          El logotipo junta el isotipo con la dirección del sitio: «conce» en negrita y «.patagua.dev» en
-          gris, en Inter Display contorneada (no depende de tener la letra instalada). La versión corta, solo
-          «conce», va donde la dirección completa no cabe o ya está escrita al lado.
+          El logotipo junta el isotipo con la dirección del sitio: «conce» en Archivo 700 y «.patagua.dev» en
+          Archivo 500, gris pizarra, contorneadas (no dependen de tener la letra instalada). Archivo es también
+          la letra de los títulos del visor, así la marca y los títulos hablan con la misma voz. La versión
+          corta, solo «conce», va donde la dirección completa no cabe o ya está escrita al lado.
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
-          <Figure caption="Logotipo completo, positivo.">
+          <Figure caption="Logotipo completo, sobre fondo claro.">
             <BrandPanel>
               <img src="/brand/logotipo-positivo.svg" alt="Logotipo conce.patagua.dev" className="h-8 w-auto max-w-full" />
             </BrandPanel>
           </Figure>
-          <Figure caption="Logotipo completo, negativo.">
+          <Figure caption="Logotipo completo, sobre fondo oscuro.">
             <BrandPanel dark>
               <img
                 src="/brand/logotipo-negativo.svg"
-                alt="Logotipo conce.patagua.dev en blanco"
+                alt="Logotipo conce.patagua.dev sobre fondo oscuro"
                 className="h-8 w-auto max-w-full"
               />
             </BrandPanel>
           </Figure>
-          <Figure caption="Logotipo corto, positivo.">
+          <Figure caption="Logotipo corto.">
             <BrandPanel>
               <img src="/brand/logotipo-corto-positivo.svg" alt="Logotipo corto conce" className="h-10 w-auto" />
             </BrandPanel>
           </Figure>
-          <Figure caption="Ícono de la app: placa tinta con el isotipo a color.">
+          <Figure caption="Ícono de la app: placa de tinta río con el isotipo a color.">
             <BrandPanel>
               <img src="/brand/icono-app.svg" alt="Ícono de la app" className="size-20" />
             </BrandPanel>
           </Figure>
         </div>
         <p>
-          En la cabecera del visor y del wiki el isotipo va solo, del color del texto, y al lado el nombre del
-          sitio en la letra de la interfaz: «conce» en negrita, el resto en gris.
+          En la cabecera del visor y del wiki va el isotipo a color y, al lado, el nombre del sitio en Archivo:
+          «conce» en 700 y el resto en 500, gris.
         </p>
 
         <h3 className="pt-2 text-[14px] font-semibold">Construcción</h3>
         <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,280px)_1fr]">
-          <Figure caption="Grilla de 48. En turquesa, el eje del trazo, la abertura y el paradero; punteada, la caja de lo dibujado.">
+          <Figure caption="Grilla de 48. En turquesa, el eje de la línea con sus vueltas y el paradero; punteada, la caja de lo dibujado.">
             <div className="rounded-md border bg-card p-3">
               <IsotipoConstruction />
             </div>
@@ -560,10 +558,13 @@ export default function SistemaGrafico() {
           <KeyValueList
             items={[
               ['Grilla', `${g.grid} × ${g.grid} unidades`],
-              ['Eje del trazo', `Círculo de radio ${g.radius}, centrado en la grilla`],
-              ['Ancho del trazo', `${g.stroke} (punta de arriba redonda)`],
-              ['Abertura', `${g.opening}°, hacia la derecha`],
-              ['Paradero', `Disco de radio ${num(g.stopRadius)} con centro hueco de radio ${num(g.stopHole)}, en la punta de abajo`],
+              [
+                'Eje de la línea',
+                `Tramos rectos: arriba y abajo horizontales (y = ${num(g.top)} y ${num(g.bottom)}), a la izquierda vertical (x = ${g.left})`,
+              ],
+              ['Vueltas', `A 45°, de ${g.chamfer} en el eje; por fuera redondeadas, como un trazo del plano`],
+              ['Ancho de la línea', `${g.stroke}, con la punta de arriba redonda`],
+              ['Paradero', `Disco de radio ${num(g.stopRadius)} con centro hueco de radio ${num(g.stopHole)}, al final del tramo de abajo`],
               ['Resguardo', `x = ${num(g.stopRadius)} (el radio del paradero) por los cuatro lados`],
             ]}
           />
@@ -594,38 +595,55 @@ export default function SistemaGrafico() {
 
       <Section title="Color">
         <p>
-          Hay tres familias de color y no se mezclan: la de la marca, la de la interfaz (grises neutros y los
+          Hay tres familias de color y no se mezclan: la de la marca, la de la interfaz (grises pizarra y los
           estados) y la de las líneas, que sale del GTFS oficial.
         </p>
         <h3 className="text-[14px] font-semibold">Marca</h3>
         <ColorRows
           items={[
-            { name: 'Tinta', hex: BRAND_COLORS.tinta, role: 'Isotipo, logotipo y texto principal.', contrast: '19,9:1 sobre papel' },
-            { name: 'Papel', hex: BRAND_COLORS.papel, role: 'Fondo y versión negativa.' },
-            { name: 'Gris dominio', hex: BRAND_COLORS.dominio, role: '«.patagua.dev» sobre papel.', contrast: '4,8:1' },
             {
-              name: 'Gris dominio negativo',
+              name: 'Tinta río',
+              hex: BRAND_COLORS.tinta,
+              role: 'Un azul casi negro: el texto del tema claro, el paradero del isotipo y la placa del ícono.',
+              contrast: '17,2:1 sobre papel',
+            },
+            { name: 'Papel', hex: BRAND_COLORS.papel, role: 'Fondo del tema claro y versión negativa.' },
+            { name: 'Noche', hex: BRAND_COLORS.noche, role: 'Fondo del tema oscuro: la tinta llevada a la noche, no negro.' },
+            {
+              name: 'Gris pizarra',
+              hex: BRAND_COLORS.dominio,
+              role: '«.patagua.dev» y el texto secundario sobre papel.',
+              contrast: '4,8:1',
+            },
+            {
+              name: 'Gris pizarra claro',
               hex: BRAND_COLORS.dominioNegativo,
-              role: '«.patagua.dev» sobre tinta.',
-              contrast: '7,8:1 sobre tinta',
+              role: '«.patagua.dev» y el texto secundario sobre noche.',
+              contrast: '7,1:1 sobre noche',
             },
             {
               name: 'Turquesa Biobío',
               hex: BRAND_COLORS.turquesa,
-              role: 'El paradero del isotipo sobre tinta (ícono de la app, tarjeta para redes).',
-              contrast: '10,7:1 sobre tinta',
+              role: 'La línea del isotipo sobre tinta o noche (cabecera en oscuro, ícono de la app, tarjeta para redes).',
+              contrast: '9,8:1 sobre noche',
             },
             {
               name: 'Turquesa Biobío sobre papel',
               hex: BRAND_COLORS.turquesaPapel,
-              role: 'El paradero del isotipo a color sobre fondo claro. Solo forma, nunca texto.',
+              role: 'La línea del isotipo sobre fondo claro. Solo forma, nunca texto.',
               contrast: '3,7:1',
             },
           ]}
         />
         <p>
-          El turquesa es solo de la marca. No se usa en el mapa ni para estados: junto al verde de «en vivo»
-          se confunde (1,5:1 entre los dos).
+          La interfaz toma su familia: el texto es tinta río, los grises son pizarra (un gris apenas azul, del
+          mismo tono que la tinta) y el tema oscuro es noche. Así la marca, las fichas y los planos son un
+          mismo color, y un borde o un texto gris nunca parece de otra pieza.
+        </p>
+        <p>
+          El turquesa es solo de la marca (en la interfaz, el token <code className="font-mono">--brand</code>, que
+          usa solo el isotipo). No se usa en el mapa, en botones ni para estados: junto al verde de «en vivo» se
+          confunde (1,5:1 entre los dos). El anillo de foco y la opción elegida van en pizarra.
         </p>
 
         <h3 className="pt-2 text-[14px] font-semibold">Estados y puntos del mapa</h3>
@@ -713,10 +731,18 @@ export default function SistemaGrafico() {
         <KeyValueList
           items={[
             [
+              'Títulos',
+              <>
+                <span className="font-display font-semibold">Archivo</span> en 600: el título de una ficha, de un
+                diálogo y de cada sección, y el nombre del sitio en la cabecera. En oración, sin mayúsculas
+                sostenidas.
+              </>,
+            ],
+            [
               'Interfaz',
               <>
-                <span className="font-sans">Inter</span>, en 400, 500, 600 y 700. Títulos en oración, sin mayúsculas
-                sostenidas.
+                <span className="font-sans">Inter</span> en 400, 500 y 600: todo lo demás (filas, datos, botones,
+                rótulos).
               </>,
             ],
             [
@@ -741,12 +767,15 @@ export default function SistemaGrafico() {
                 Nada más.
               </>,
             ],
-            ['Logotipo', 'Inter Display en 700 y 400, contorneada en los archivos de marca.'],
+            ['Logotipo', 'Archivo en 700 («conce») y 500 («.patagua.dev»), contorneada en los archivos de marca.'],
             [
               'Tamaños',
-              'Cinco tamaños de Inter con nombre, más la letra de la insignia (abajo). Cada texto dice su papel, no un número: dos cosas del mismo rango se ven iguales en todas las pantallas. Ningún texto bajo 11 px, salvo los créditos del mapa.',
+              'Cinco tamaños con nombre, los mismos en Archivo y en Inter, más la letra de la insignia (abajo). Cada texto dice su papel, no un número: dos cosas del mismo rango se ven iguales en todas las pantallas. Ningún texto bajo 11 px, salvo los créditos del mapa.',
             ],
-            ['Grosores', '400 el texto, 500 filas y botones, 600 títulos y horas. El 700 solo en la letra de la insignia.'],
+            [
+              'Grosores',
+              '400 el texto, 500 filas y botones, 600 títulos y horas. El 700 solo en la letra de la insignia y en «conce» del nombre del sitio.',
+            ],
             [
               'Lectura (wiki)',
               'El texto de un artículo va a 16 px en el teléfono y 15 px en pantallas anchas, con interlínea amplia y renglones de hasta 760 px; títulos de sección a 20 px con filete. La ficha, las tablas y las notas siguen en 12 a 14 px.',
@@ -757,7 +786,7 @@ export default function SistemaGrafico() {
         />
         <TypeScaleTable />
         <div className="space-y-1 rounded-md border bg-card px-3 py-3">
-          <div className="text-destacado font-semibold">Próximas pasadas</div>
+          <div className="font-display text-destacado font-semibold">Próximas pasadas</div>
           <div className="text-cuerpo">
             <RouteBadge code="10A" color="#b10086" size="sm" /> <ToDestination destination="Centinela" /> ·{' '}
             <span className="tabular-nums">4 min</span>
@@ -1148,7 +1177,19 @@ export default function SistemaGrafico() {
           <li>
             Después de un cambio, <code className="font-mono">npm run brand:build</code> vuelve a escribir los
             SVG y PNG de <code className="font-mono">public/</code>. Una prueba falla si los archivos quedaron
-            desactualizados.
+            desactualizados. Los planos llevan el logotipo: después, <code className="font-mono">npm run diagram:build</code>{' '}
+            y <code className="font-mono">npm run map:build</code>.
+          </li>
+          <li>
+            La palabra contorneada sale de Archivo con{' '}
+            <code className="font-mono">python3 scripts/outline-wordmark.py</code> (fontTools y uharfbuzz), que
+            escribe <code className="font-mono">wordmark.ts</code>: para cambiar el grosor o el espaciado del
+            logotipo, se cambia ahí y se vuelve a correr.
+          </li>
+          <li>
+            Los colores de la interfaz son los tokens de <code className="font-mono">src/index.css</code>; el mapa
+            los repite en <code className="font-mono">src/lib/map-theme.ts</code> y{' '}
+            <code className="font-mono">basemap-style.ts</code> (las pruebas avisan si dejan de calzar).
           </li>
           <li>
             Un pictograma nuevo entra a <code className="font-mono">pictograms.ts</code> con su uso y su
@@ -1165,8 +1206,8 @@ export default function SistemaGrafico() {
       <CollapsibleSection title="Referencias y licencias">
         <ul className="ml-5 list-disc space-y-1.5">
           <li>
-            Inter, JetBrains Mono y Roboto Condensed: SIL Open Font License 1.1. La palabra del logotipo está contorneada desde
-            Inter Display.
+            Archivo, Inter, JetBrains Mono y Roboto Condensed: SIL Open Font License 1.1. La palabra del logotipo está
+            contorneada desde Archivo.
           </li>
           <li>Íconos de acción: Lucide, licencia ISC.</li>
           <li>
@@ -1180,6 +1221,7 @@ export default function SistemaGrafico() {
           <li>Los manuales del DTPM y de la DTPR se citaron como referencia; no se usa ningún archivo suyo.</li>
         </ul>
         <Sources>
+          <SourceLink href="https://github.com/Omnibus-Type/Archivo">Archivo · Omnibus-Type</SourceLink>
           <SourceLink href="https://rsms.me/inter/">Inter · Rasmus Andersson</SourceLink>
           <SourceLink href="https://www.jetbrains.com/lp/mono/">JetBrains Mono</SourceLink>
           <SourceLink href="https://github.com/googlefonts/RobotoCondensed">Roboto Condensed</SourceLink>

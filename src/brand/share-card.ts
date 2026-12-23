@@ -243,8 +243,8 @@ const INK = BRAND_COLORS.tinta;
 const PAPER = BRAND_COLORS.papel;
 const MUTED = BRAND_COLORS.dominio;
 /** zinc 100 y 200: fondo de la insignia «+N» y la raya sobre la fuente. */
-const PANEL = '#f4f4f5';
-const RULE = '#e4e4e7';
+const PANEL = '#f1f5f9';
+const RULE = '#e2e8f0';
 
 /**
  * Colores del mapa base claro (BASEMAP_PALETTE.light de src/lib/basemap-style.ts,
@@ -272,9 +272,9 @@ const MAP = SHARE_MAP_COLORS;
  */
 export const SHARE_DETOUR_COLORS = {
   street: '#b45309',
-  skipped: '#71717a',
+  skipped: '#64748b',
   casing: '#ffffff',
-  route: '#52525b',
+  route: '#475569',
 } as const;
 const DETOUR = SHARE_DETOUR_COLORS;
 

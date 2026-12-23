@@ -22,7 +22,7 @@ function installEnv({ stored = null, systemDark = false, storageThrows = false }
   const storage = new Map<string, string>();
   if (stored != null) storage.set('conce.theme', stored);
   const classes = new Set<string>();
-  const metas = [{ content: '#ffffff' }, { content: '#09090b' }];
+  const metas = [{ content: '#ffffff' }, { content: '#0b1620' }];
   vi.stubGlobal('window', {
     localStorage: {
       getItem: (key: string) => {
@@ -72,7 +72,7 @@ describe('store del tema', () => {
     expect(useTheme()[0]).toBe('dark');
     expect(useCurrentTheme()).toBe('dark');
     expect(env.classes.has('dark')).toBe(true);
-    expect(env.metas.map((m) => m.content)).toEqual(['#09090b', '#09090b']);
+    expect(env.metas.map((m) => m.content)).toEqual(['#0b1620', '#0b1620']);
   });
 
   it('sin elección guardada usa la del sistema y no la guarda', async () => {
@@ -95,7 +95,7 @@ describe('store del tema', () => {
     expect(useCurrentTheme()).toBe('dark');
     expect(env.classes.has('dark')).toBe(true);
     expect(env.storage.get('conce.theme')).toBe('dark');
-    expect(env.metas[0].content).toBe('#09090b');
+    expect(env.metas[0].content).toBe('#0b1620');
 
     unsubscribe();
     useTheme()[1]();

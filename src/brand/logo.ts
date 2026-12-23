@@ -10,16 +10,18 @@ const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
 export type BrandTone = 'positivo' | 'negativo' | 'color';
 
-/** Partes del isotipo con su color (`dark`: sobre tinta, cambia la versión a color). Las usan el SVG y el lienzo de las piezas para compartir. */
+/**
+ * Partes del isotipo con su color (`dark`: sobre tinta o noche, cambia la
+ * versión a color). A color, la línea en turquesa y el paradero del color del
+ * texto; el centro del paradero queda hueco, del color del fondo. Las usan el
+ * SVG y el lienzo de las piezas para compartir.
+ */
 export function isotipoParts(tone: BrandTone, dark = false): Array<{ fill: string; d: string }> {
   const fg = tone === 'positivo' ? BRAND_COLORS.tinta : BRAND_COLORS.papel;
   if (tone !== 'color') return [{ fill: fg, d: ISOTIPO_PATH }];
-  const ring = dark ? BRAND_COLORS.turquesa : BRAND_COLORS.turquesaPapel;
-  const ink = dark ? BRAND_COLORS.papel : BRAND_COLORS.tinta;
   return [
-    { fill: ink, d: ISOTIPO_COLOR_PARTS.band },
-    { fill: ring, d: ISOTIPO_COLOR_PARTS.ring },
-    { fill: ink, d: ISOTIPO_COLOR_PARTS.center },
+    { fill: dark ? BRAND_COLORS.turquesa : BRAND_COLORS.turquesaPapel, d: ISOTIPO_COLOR_PARTS.band },
+    { fill: dark ? BRAND_COLORS.papel : BRAND_COLORS.tinta, d: ISOTIPO_COLOR_PARTS.ring },
   ];
 }
 
@@ -38,7 +40,7 @@ export function isotipoSvg(tone: BrandTone, size = 48, dark = false): string {
 }
 
 /**
- * Ícono de la app: placa tinta con el isotipo a color, reducido a `scale`
+ * Ícono de la app: placa de tinta río con el isotipo a color, reducido a `scale`
  * (0,8 deja todo dentro de la zona segura de los íconos «maskable»). `radius`
  * es la fracción del lado para las esquinas; 0 para iOS, que recorta solo.
  */

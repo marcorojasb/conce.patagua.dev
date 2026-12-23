@@ -17,6 +17,20 @@
   src: url('inter-ui/variable-latin/InterVariable-subset.woff2') format('woff2');
 }
 
+/*
+ * Archivo variable (Omnibus-Type, @fontsource-variable, eje wght, latino):
+ * títulos (font-display) y el nombre del sitio en la cabecera, la misma letra
+ * del logotipo. El texto, las horas y las cifras siguen en Inter. Licencia SIL
+ * Open Font License 1.1.
+ */
+@font-face {
+  font-family: Archivo;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2') format('woff2');
+}
+
 @font-face {
   font-family: 'JetBrains Mono';
   font-style: normal;

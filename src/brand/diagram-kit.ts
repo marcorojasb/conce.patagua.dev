@@ -64,7 +64,7 @@ export const DIAGRAM_PALETTES: Record<DiagramTheme, DiagramPalette> = {
     paper: BRAND_COLORS.tinta,
     muted: '#a1a1aa',
     rule: '#27272a',
-    water: '#35383d',
+    water: '#2e3844',
     waterLabel: '#9fb2bf',
     pipeFill: '#52525b',
     pipeEdge: '#a1a1aa',
