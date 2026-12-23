@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { AlertTriangle, ArrowDownWideNarrow, ArrowRight, ChevronDown, ChevronRight, Clock, Hourglass, MapPin, Moon, Navigation2, Repeat, Route as RouteIcon, Ticket, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { LINE_SUBGRID, List } from '@/components/ui/list';
+import { LINE_ITEM, LINE_SUBGRID, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { SelectChip, type SelectChipOption } from '@/components/ui/select-chip';
@@ -676,7 +676,7 @@ function Chevron({ open, className }: { open: boolean; className?: string }) {
 }
 
 const ROW_BUTTON =
-  '-mx-2 min-h-11 rounded-md px-2 py-2.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none';
+  '-mx-2 rounded-md px-2 py-2.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none';
 
 /**
  * Una forma de ir, en dos pisos. Arriba, con una sola micro, la fila de línea
@@ -765,14 +765,14 @@ function JourneyRow({
         data-planner-match={route.id}
         data-planner-direction={trip.directionKey}
         data-planner-journey={journey.key}
-        className="col-span-full grid grid-cols-subgrid"
+        className={cn(LINE_ITEM, pass ? 'row-span-3' : 'row-span-2')}
       >
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={open ? passId : undefined}
-          className={cn(LINE_SUBGRID, ROW_BUTTON, 'md:min-h-0')}
+          className={cn(LINE_SUBGRID, ROW_BUTTON, 'row-span-2')}
         >
           <LineRowContent
             code={directionCode(route, trip.directionId)}

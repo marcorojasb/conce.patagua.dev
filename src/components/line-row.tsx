@@ -353,7 +353,7 @@ export function LineRow({ onClick, className, ...props }: LineRowProps) {
   const inLineList = useInLineList();
   const timed = arrival != null || time != null;
   return (
-    <ListRow onClick={onClick} className={cn(timed && !inLineList && TIMED_ROW, className)} {...data}>
+    <ListRow onClick={onClick} className={cn(timed && !inLineList && TIMED_ROW, className)} floors={timed && detail != null ? 2 : 1} {...data}>
       <LineRowContent
         code={code}
         color={color}

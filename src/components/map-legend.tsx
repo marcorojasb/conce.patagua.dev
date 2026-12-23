@@ -618,7 +618,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
       </button>
       {open && (
         <BareSwatches>
-        <ul className="thin-scroll max-h-[40vh] overflow-y-auto rounded-b-lg border-t px-3 py-1.5">
+        <ul className="thin-scroll max-h-[40vh] overflow-y-auto overflow-x-hidden rounded-b-lg border-t px-3 py-1.5">
           {/* Las tres juntas: el mapa dibuja las con GPS y, donde no hay, estimadas. */}
           {micros === 'on' && (
             <>

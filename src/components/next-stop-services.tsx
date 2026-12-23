@@ -65,8 +65,8 @@ interface Props {
   query?: string;
 }
 
-/** Una lista (o grupo) que toma las columnas de la sección en vez de las suyas. */
-const SHARED_COLUMNS = 'col-span-full grid grid-cols-subgrid';
+/** Una lista (o grupo) sin grilla propia: sus filas van en la de la sección. */
+const SHARED_GRID = 'contents';
 
 /** "ahora", "en 12 min", "en 1 h 05 min". */
 function formatWait(minutesUntil: number): string {
@@ -173,10 +173,10 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
   } else if (windows.error) {
     content = <Notice tone="danger">No se pudo cargar el horario: {windows.error}</Notice>;
   } else if (list) {
-    // Las listas de la sección (lo próximo, las que no pasan y lo plegado) comparten columnas (subgrid): las
+    // Las filas de las listas de la sección (lo próximo, las que no pasan y lo plegado) van en una sola grilla: las
     // insignias miden lo que la más ancha de todas y el destino empieza a la misma altura en todas las filas.
     content = (
-      <div className={LINE_COLUMNS}>
+      <div className={cn(LINE_COLUMNS, list.soon.length > 0 && '-mt-1')}>
         {services.length === 0 && !later && (
           <Notice className="col-span-full mb-2">Sin próximas pasadas en el horario.</Notice>
         )}
@@ -188,17 +188,17 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
           </p>
         )}
         {list.soon.length > 0 && (
-          <List lines className={cn(SHARED_COLUMNS, '-mt-1')}>
+          <List lines className={SHARED_GRID}>
             {list.soon.map(row)}
           </List>
         )}
         {list.detoured.length > 0 && (
-          <div data-detoured-lines className={SHARED_COLUMNS}>
+          <div data-detoured-lines className={SHARED_GRID}>
             <p className={cn('col-span-full flex items-start gap-1.5 text-detalle leading-snug text-muted-foreground', list.soon.length > 0 && 'mt-2')}>
               <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0 text-stale" />
               {detouredHeading(list.detoured)}
             </p>
-            <List lines className={SHARED_COLUMNS}>
+            <List lines className={SHARED_GRID}>
               {list.detoured.map(row)}
             </List>
           </div>
@@ -206,19 +206,21 @@ export function NextStopServicesBlock({ stopId, routes, windows, now, onSelectRo
         {list.later.length > 0 && (
           <>
             {!filtering && (
-              <button
-                type="button"
-                onClick={() => setLaterOpen(!showLater)}
-                aria-expanded={showLater}
-                className="col-span-full mt-1 inline-flex min-h-10 items-center gap-1 justify-self-start rounded-sm text-detalle font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:py-1"
-                data-later-lines
-              >
-                <ChevronRight aria-hidden className={cn('size-3.5 transition-transform', showLater && 'rotate-90')} />
-                {laterLabel(list.later, later)}
-              </button>
+              <div className="col-span-full mt-1">
+                <button
+                  type="button"
+                  onClick={() => setLaterOpen(!showLater)}
+                  aria-expanded={showLater}
+                  className="flex min-h-10 items-center gap-1 rounded-sm text-detalle font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0 md:py-1"
+                  data-later-lines
+                >
+                  <ChevronRight aria-hidden className={cn('size-3.5 transition-transform', showLater && 'rotate-90')} />
+                  {laterLabel(list.later, later)}
+                </button>
+              </div>
             )}
             {showLater && (
-              <List lines className={SHARED_COLUMNS}>
+              <List lines className={SHARED_GRID}>
                 {list.later.map(row)}
               </List>
             )}

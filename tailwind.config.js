@@ -118,7 +118,8 @@ export default {
   },
   plugins: [
     require('tailwindcss-animate'),
-    // coarse: pantallas que se tocan con el dedo (teléfono, tableta).
+    // coarse: pantallas que se tocan con el dedo (teléfono, tableta). En la hoja va antes que los
+    // anchos: para ganarle a un md:… se escribe md:coarse:….
     ({ addVariant }) => addVariant('coarse', '@media (pointer: coarse)'),
   ],
 };

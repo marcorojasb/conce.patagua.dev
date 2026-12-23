@@ -242,7 +242,7 @@ export function LineGroupItem({ group, expanded, visibleCount, onToggleExpanded,
   const state: CheckboxState = visibleCount === 0 ? false : visibleCount === total ? true : 'mixed';
   const symbols = useLineSymbols(group.routes);
   return (
-    <li className={ROW_ITEM}>
+    <li className={cn(ROW_ITEM, expanded && 'row-span-2')}>
       <div className={ROW_ITEM}>
         <button
           type="button"
