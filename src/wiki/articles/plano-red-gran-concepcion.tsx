@@ -183,11 +183,10 @@ export default function PlanoRedGranConcepcion() {
 
       <Section title="Sobre la ciudad">
         <p>
-          Otra versión, con la forma real de la ciudad: las micros urbanas van por las calles que recorren, más anchas
-          mientras más recorridos la hacen en un mismo sentido (va toda calle con micros, fina si son pocas), sobre las
-          autopistas y avenidas principales, con el Biotrén, los interurbanos y los cinco puentes del Biobío. El centro
-          de Concepción va ampliado: la escala es la real en el centro y se achica hacia afuera, y el damero del
-          centro va aparte en un recuadro a su escala. Es un afiche A1 para imprimir.
+          Otra versión, con la forma real de la ciudad: las micros urbanas van por sus calles, sobre las autopistas y
+          avenidas principales, junto al Biotrén, los interurbanos y los cinco puentes del Biobío. Va toda calle con
+          micros, más ancha mientras más recorridos la hacen en un mismo sentido. El centro va ampliado (la escala se
+          achica hacia afuera) y su damero va aparte en un recuadro. Es un afiche A1 para imprimir.
         </p>
         <CityMap />
       </Section>
@@ -239,11 +238,10 @@ export default function PlanoRedGranConcepcion() {
           </li>
           <li>
             <strong>Lugares clave</strong>: donde se juntan los corredores y donde terminan las micros, con el
-            nombre del destino que llevan sus letreros (Santa Sabina, Candelaria, Boca Sur, Los Fresnos, Km 10,
-            Cerro Verde…). El Mall Plaza Trébol, al norte del centro por Paicaví, y el aeropuerto Carriel Sur llevan
-            los tramos que llegan a cada uno. El 201 a Santa Juana va por la Ruta de la Madera, por la orilla del
-            Biobío, y para en Patagual. En gris y cursiva van otras referencias para ubicarse, como el terminal de
-            buses de Collao o la Universidad de Concepción.
+            destino de sus letreros (Santa Sabina, Candelaria, Boca Sur, Los Fresnos, Km 10, Cerro Verde…), más el
+            Mall Plaza Trébol, el aeropuerto Carriel Sur y Patagual. El 201 a Santa Juana va por la Ruta de la
+            Madera, por la orilla del Biobío. En gris y cursiva van otras referencias, como el terminal de buses de
+            Collao o la Universidad de Concepción.
           </li>
           <li>
             <strong>Centro de Concepción</strong>: no es un punto. Va agrandado, como el damero entre Los Carrera,
@@ -365,11 +363,10 @@ export default function PlanoRedGranConcepcion() {
             rótulo tape a otro ni a una línea y que el plano esté al día con el GTFS.
           </li>
           <li>
-            El plano sobre la ciudad junta los trazados del GTFS que van por la misma calle, cuenta en cada tramo de
-            calle cuántos recorridos urbanos la hacen en cada sentido y dibuja toda calle con micros, enderezadas
-            levemente para que se lean como un plano. Todo pasa por una lupa centrada en la plaza de la
-            Independencia, que agranda el centro sin cortar la ciudad. Las calles de fondo, la costa y el río salen
-            de OpenStreetMap. Su código: <code className="font-mono">src/lib/network-map-flow.ts</code> (calles y
+            El plano sobre la ciudad junta los trazados del GTFS que van por la misma calle, cuenta cuántos
+            recorridos urbanos hacen cada tramo en cada sentido y dibuja toda calle con micros, levemente
+            enderezada. Una lupa centrada en la plaza de la Independencia agranda el centro sin cortar la ciudad; las
+            calles de fondo, la costa y el río salen de OpenStreetMap. Su código: <code className="font-mono">src/lib/network-map-flow.ts</code> (calles y
             conteos), <code className="font-mono">src/data/network-map-layout.ts</code> (lupa y recuadro) y{' '}
             <code className="font-mono">src/brand/network-map.ts</code> (dibujo), con{' '}
             <code className="font-mono">npm run map:build</code>.
