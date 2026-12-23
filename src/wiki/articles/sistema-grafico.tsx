@@ -476,9 +476,8 @@ export default function SistemaGrafico() {
           De Concepción vienen dos cosas. La primera, el turquesa: en 2016 la Seremi de Transportes consultó
           por nuevos colores para las micros (turquesa con blanco, azul con verde o dos tonos de verde),
           escogidos porque, según la consultora a cargo, «identifican a la región», y votaron casi 30 mil
-          personas. Las micros llevaban entonces 14 años de azul y gris. La segunda, el letrero de las micros:
-          el código grande y, al lado, el nombre del recorrido en dos renglones. El visor nombra así cada línea, y
-          la marca es una insignia más de esa familia.
+          personas. Las micros llevaban entonces 14 años de azul y gris. La segunda, el letrero de las micros,
+          con el código grande y el nombre al lado: la marca es una insignia más de esa familia.
         </p>
         <p>Lo que no se toma, a propósito:</p>
         <ul className="ml-5 list-disc space-y-1">
