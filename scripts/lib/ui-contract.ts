@@ -23,6 +23,7 @@ export const UI = {
   legendRegion: 'Leyenda del mapa',
   legendToggle: 'Leyenda',
   myLocation: 'Mostrar mi ubicación',
+  mapCredits: 'Créditos del mapa',
   welcome: 'Cómo empezar',
   layerStops: 'Paraderos',
   layerFuture: 'Tramos futuros',

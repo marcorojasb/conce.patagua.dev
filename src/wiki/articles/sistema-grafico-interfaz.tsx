@@ -37,6 +37,7 @@ import { FactLine } from '@/components/ui/fact-line';
 import { FigureRow } from '@/components/ui/figure-row';
 import { FilterField } from '@/components/ui/filter-field';
 import { LayerSwatch } from '@/components/map/layer-swatches';
+import { CreditsText } from '@/components/map/map-credits';
 import { BareSwatches } from '@/components/map/map-swatches';
 import { StartPoints } from '@/components/start-points';
 import type { StartActions } from '@/types/ui-contracts';
@@ -1512,6 +1513,27 @@ export default function SistemaGraficoInterfaz() {
           menú «Más herramientas», en el teléfono y en el computador. Una herramienta abierta deja su botón (o
           «Más herramientas») encendido.
         </p>
+        <h3 className="pt-2 text-[14px] font-semibold">Créditos del mapa</h3>
+        <p>
+          De quién son el mapa y los datos va plegado en un (i) en la esquina de abajo a la derecha. Al abrir el visor se
+          ven en una fila gris y se pliegan a los 5 s o al primer gesto sobre el mapa, como permite la guía de OpenStreetMap;
+          el (i) los vuelve a desplegar. Con el mapa de respaldo de Esri no se pliegan solos.
+        </p>
+        <div inert className="flex flex-col items-end gap-2 rounded-md bg-[hsl(var(--map-land))] p-3">
+          <div className="leaflet-control-attribution map-credits">
+            <span className="map-credits-toggle">
+              <Info />
+            </span>
+          </div>
+          <div className="leaflet-control-attribution map-credits" data-open="">
+            <span className="map-credits-text">
+              <CreditsText kind="vector" traffic={false} />
+            </span>
+            <span className="map-credits-toggle">
+              <Info />
+            </span>
+          </div>
+        </div>
         <h3 className="pt-2 text-[14px] font-semibold">Anchos de pantalla</h3>
         <ul className="list-disc space-y-1 pl-5">
           <li>
