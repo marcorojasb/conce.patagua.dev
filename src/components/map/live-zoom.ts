@@ -244,6 +244,12 @@ interface PathInternals extends L.Path {
   _radius?: number;
   /** Solo L.Circle: su radio va en metros y crece con el zoom. */
   _mRadius?: number;
+  /**
+   * Un punto (L.CircleMarker) con otra forma que el círculo, como el cuadrado
+   * de un comercio de recarga: arma su camino centrado en `point`.
+   */
+  _traceShape?(ctx: CanvasRenderingContext2D, point: L.Point, radius: number): void;
+  _empty(): boolean;
 }
 
 interface LiveCanvasInternals {
@@ -258,6 +264,8 @@ interface LiveCanvasInternals {
   _redrawBounds: L.Bounds | null;
   _redrawRequest: number | null;
   _postponeUpdatePaths?: boolean;
+  _drawing: boolean;
+  _fillStroke(ctx: CanvasRenderingContext2D, layer: L.Path): void;
   _clear(): void;
   _draw(): void;
   _pace: FramePace;
@@ -287,6 +295,19 @@ const proto = L.Canvas.prototype as unknown as Record<
 const tooFar = (map: L.Map, layer: L.Path) => layer.options.minZoom != null && map.getZoom() < layer.options.minZoom;
 
 const sameView = (a: View | null, b: View) => a != null && a.zoom === b.zoom && a.origin.equals(b.origin);
+
+/** Un punto con su forma: el círculo de Leaflet o la de `_traceShape`. */
+function drawPoint(renderer: LiveCanvasInternals, layer: PathInternals): void {
+  if (!layer._traceShape) {
+    proto._updateCircle.call(renderer, layer);
+    return;
+  }
+  if (!renderer._drawing || layer._empty() || !layer._point) return;
+  const ctx = renderer._ctx;
+  ctx.beginPath();
+  layer._traceShape(ctx, layer._point, layer._radius ?? 0);
+  renderer._fillStroke(ctx, layer);
+}
 
 /** L.Canvas que se redibuja mientras dura el zoom. */
 export const LiveCanvas = L.Canvas.extend({
@@ -452,13 +473,13 @@ export const LiveCanvas = L.Canvas.extend({
     const live = this._live;
     const point = layer._point;
     if (!live || !point) {
-      proto._updateCircle.call(this, layer);
+      drawPoint(this, layer);
       return;
     }
     const radius = layer._radius;
     layer._point = L.point(point.x * live.scale + live.x, point.y * live.scale + live.y);
     if (layer._mRadius != null && radius != null) layer._radius = radius * live.scale;
-    proto._updateCircle.call(this, layer);
+    drawPoint(this, layer);
     layer._point = point;
     layer._radius = radius;
   },

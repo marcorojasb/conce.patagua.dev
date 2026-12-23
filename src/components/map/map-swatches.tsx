@@ -13,8 +13,10 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import {
   paintCircleMarker,
   paintLineSample,
+  paintRechargePoint,
   paintStopSymbol,
   paintTrail,
+  rechargePointStyle,
 } from '@/components/map/map-paint';
 import { paintVehicleSymbol, vehicleEdgeColor, vehicleRouteColor } from '@/components/map/vehicle-symbol';
 import { useCurrentTheme } from '@/hooks/use-theme';
@@ -255,6 +257,23 @@ export function CircleMarkerSwatch({
   const theme = useCurrentTheme();
   const key = `${style.radius}|${style.weight}|${style.color}|${style.fillColor}|${style.fillOpacity}`;
   const src = useSwatchImage(size, size, theme, key, (ctx) => paintCircleMarker(ctx, size / 2, size / 2, style));
+  return (
+    <img
+      src={src}
+      alt=""
+      draggable={false}
+      aria-hidden
+      className={cn('block shrink-0 rounded-sm', className)}
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
+/** Comercio de Recarga BusApp, con el mismo dibujo y tamaño que en el mapa a zoom 15. */
+export function RechargePointSwatch({ sellsCard, size = 14, className }: { sellsCard: boolean; size?: number; className?: string }) {
+  const theme = useCurrentTheme();
+  const style = rechargePointStyle(sellsCard, theme, 15);
+  const src = useSwatchImage(size, size, theme, `recharge|${sellsCard}`, (ctx) => paintRechargePoint(ctx, size / 2, size / 2, style));
   return (
     <img
       src={src}

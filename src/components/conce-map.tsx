@@ -467,6 +467,7 @@ function MapContent(props: ConceMapProps) {
       />
       <RechargeLayer
         enabled={layers.recharge}
+        theme={theme}
         retryKey={layerRetryKeys.recharge}
         loadStatus={layerLoad.recharge}
         actions={actions}
