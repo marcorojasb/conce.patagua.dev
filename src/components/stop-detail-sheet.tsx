@@ -31,6 +31,7 @@ import { LiveArrivalsBlock, useLiveDirections } from '@/components/live-arrivals
 import { PlanHereButtons } from '@/components/plan-here-buttons';
 import { SheetActions } from '@/components/sheet-actions';
 import { NextStopServicesBlock } from '@/components/next-stop-services';
+import { NextArrivals } from '@/components/next-arrivals';
 import { StopDetourNotice, useStopDetouredDirections } from '@/components/service-notice';
 import { StopAnomalyNotice } from '@/components/anomaly-notice';
 import { stopShareCard } from '@/components/stop-share-card';
@@ -155,6 +156,8 @@ export function StopDetailSheet({
     <FloatingInfoPanel
       chrome={chrome}
       title={stop.name}
+      // Asomada en el teléfono: la próxima micro, como en «Cerca de ti».
+      summary={liveTracked && hasRoutes ? <NextArrivals live={live} stopId={stop.id} lines={1} /> : undefined}
       eyebrow={
         <>
           <Pictogram kind={isBiotrenStation ? 'biotren' : stop.id === AIRPORT.stopId ? 'aeropuerto' : 'paradero'} />
