@@ -12,12 +12,12 @@
 // TNE/AM y fecha de vencimiento del contrato.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   IssueNotice,
   KeyValueList,
+  Lead,
   NewsPulse,
   PendingBanner,
   Section,
@@ -46,38 +46,29 @@ export default function PerimetroExclusionTome() {
         <a href="/wiki/concepcion-tome" className={LINK}>Concepción ↔ Tomé</a>.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Operación desde', value: '10-mar-2022' },
-          { label: 'Operador', value: 'Soc. de Transportes Tomé SpA' },
-          { label: 'Servicios', value: '401 · 401Y · 411 · 421' },
-          { label: 'Tarifa', value: '$780 Tomé · $830 Dichato' },
-          { label: 'Vigencia', value: '60 meses' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Segundo perímetro del Biobío (art. 3° de la Ley 18.696).
-            Creado por la <strong>Res. Ex. 1929/2016</strong> del MTT,
-            con operación desde el <strong>10-mar-2022</strong>.
-          </>,
-          <>
-            <strong>Operador único</strong>: Sociedad de Transportes Tomé
-            SpA, con los servicios 401, 401Y, 411 y 421.
-          </>,
-          <>
-            Tarifa desde el 23-feb-2025: <strong>$780</strong>{' '}
-            Concepción ↔ Tomé y <strong>$830</strong> Concepción ↔ Dichato.
-          </>,
-          <>
-            Tomé está en el pago electrónico, financiado por el MTT. Ver{' '}
-            <a href="/wiki/buspay" className={LINK}>BusPay</a>.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            items={[
+              { label: 'Operación desde', value: '10-mar-2022' },
+              { label: 'Operador', value: 'Soc. de Transportes Tomé SpA' },
+              { label: 'Servicios', value: '401 · 401Y · 411 · 421' },
+              { label: 'Tarifa', value: '$780 Tomé · $830 Dichato' },
+              { label: 'Vigencia', value: '60 meses' },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>Perímetro de Exclusión de Tomé</strong> es el segundo del Biobío (art. 3° de la Ley 18.696). Lo
+          creó la <strong>Res. Ex. 1929/2016</strong> del MTT y opera desde el <strong>10-mar-2022</strong> con un
+          operador único, Sociedad de Transportes Tomé SpA, que corre los servicios 401, 401Y, 411 y 421
+          del <a href="/wiki/concepcion-tome">corredor norte</a>. La tarifa desde el 23-feb-2025 es
+          de <strong>$780</strong> Concepción ↔ Tomé y <strong>$830</strong> Concepción ↔ Dichato. Tomé está en el
+          pago electrónico, financiado por el MTT: ver <a href="/wiki/buspay">BusPay</a>.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[

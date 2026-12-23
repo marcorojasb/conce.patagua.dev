@@ -9,11 +9,11 @@
 // ejecuta en la región.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   IssueNotice,
+  Lead,
   NewsPulse,
   PendingBanner,
   Section,
@@ -36,41 +36,34 @@ export default function SubsidioLey20378() {
         pasajero. Lo no verificado queda en "Datos pendientes".
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Publicada', value: '5-sep-2009' },
-          { label: 'Biobío 2026', value: '> $93 mil millones*' },
-          { label: 'Ejecuta', value: 'DTPR Biobío' },
-          { label: 'Prórroga', value: 'pendiente BCN' },
-        ]}
-      />
-      <p className="-mt-3 text-[11px] text-muted-foreground">
-        * Presupuesto regional que incluye la Ley 20.378 y otros subtítulos. No es el monto de la ley sola.
-      </p>
-
-      <ArticleSummary
-        bullets={[
-          <>
-            La Ley 20.378 financia la operación del transporte público mayor
-            fuera de Santiago, la renovación de flota y el reembolso de tarifas
-            rebajadas (TNE, adulto mayor).
-          </>,
-          <>
-            En el Gran Concepción paga el PE 2024, el PE de Tomé, la licitación
-            de la Ruta 201 Santa Juana y siete buses rurales licitados, dos de
-            ellos en Florida.
-          </>,
-          <>
-            No es la Ley 21.659 (Seguridad Privada). BusPay es un contrato de
-            recaudación; con qué recursos se paga queda por confirmar.
-          </>,
-          <>
-            Vigencia: el régimen depende de prórrogas. La última no está
-            cotejada en BCN.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            note="* Presupuesto regional que incluye la Ley 20.378 y otros subtítulos. No es el monto de la ley sola."
+            items={[
+              { label: 'Publicada', value: '5-sep-2009' },
+              { label: 'Biobío 2026', value: '> $93 mil millones*' },
+              { label: 'Ejecuta', value: 'DTPR Biobío' },
+              { label: 'Prórroga', value: 'pendiente BCN' },
+            ]}
+          />
+        }
+      >
+        <p>
+          La <strong>Ley 20.378</strong> financia la operación del transporte público mayor fuera de Santiago, la
+          renovación de flota y el reembolso de tarifas rebajadas (TNE, adulto mayor). En el Gran Concepción paga
+          el <a href="/wiki/perimetro-exclusion-gran-concepcion-2024">PE 2024</a>,
+          el <a href="/wiki/perimetro-exclusion-tome">PE de Tomé</a>, la licitación de
+          la <a href="/wiki/ruta-201-santa-juana">Ruta 201 Santa Juana</a> y
+          siete <a href="/wiki/servicios-rurales-subsidiados">buses rurales licitados</a>, dos de ellos en Florida.
+        </p>
+        <p>
+          No es la Ley 21.659 (Seguridad Privada). <a href="/wiki/buspay">BusPay</a> es un contrato de recaudación y
+          con qué recursos se paga queda por confirmar. El régimen depende de prórrogas, y la última no está cotejada
+          en BCN.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[

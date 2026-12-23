@@ -5,11 +5,11 @@
 // tiene contrato de obras.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   KeyValueList,
+  Lead,
   NewsPulse,
   PendingBanner,
   Section,
@@ -34,44 +34,38 @@ export default function BiotrenExtensionesProyectos() {
         proyección de EFE, no compromiso.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-12-14"
-        items={[
-          { label: 'Penco-Lirquén', value: 'estudios · servicio 2034 (proy.)' },
-          { label: 'Lota', value: 'ingeniería adjudicada 2025 · diseño a 2028' },
-          { label: 'Tomé', value: 'sin proyecto' },
-          { label: 'Carriel Sur', value: 'sin proyecto' },
-          { label: 'Mapa', value: <MapLink project="biotren-extension-coronel-lota">Tramo a Lota (proyecto)</MapLink> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            <strong>Penco-Lirquén (L1)</strong>: pasa a estudios de
-            factibilidad, ingeniería y evaluación ambiental. EFE Sur
-            estima US$ 210 M en total y US$ 16 M para esta etapa; obras
-            desde 2032 y operación en 2034.
-          </>,
-          <>
-            <strong>Lota (L2)</strong>: 9 km, 5 estaciones y US$ 155 M
-            (EFE, jun-2025); la ingeniería ya está adjudicada y termina
-            en 2028. Sin fecha de obras.
-          </>,
-          <>
-            <strong>Tomé y Carriel Sur</strong>: ideas sin estudio ni
-            recomendación satisfactoria (RS) del Ministerio de Desarrollo
-            Social y Familia (MDSF).
-          </>,
-          <>
-            En ago-2026 los alcaldes de Lota y Penco temieron que la
-            congelación de los corredores de bus afectara a estas
-            extensiones; no se ha confirmado ningún atraso. La carta Gantt
-            que citó Penco (obras 2029, entrega 2031) difiere de la de EFE
-            en octubre (2032 y 2034).
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-12-14"
+            items={[
+              { label: 'Penco-Lirquén', value: 'estudios · servicio 2034 (proy.)' },
+              { label: 'Lota', value: 'ingeniería adjudicada 2025 · diseño a 2028' },
+              { label: 'Tomé', value: 'sin proyecto' },
+              { label: 'Carriel Sur', value: 'sin proyecto' },
+              { label: 'Mapa', value: <MapLink project="biotren-extension-coronel-lota">Tramo a Lota (proyecto)</MapLink> },
+            ]}
+          />
+        }
+      >
+        <p>
+          Las <strong>extensiones del Biotrén</strong> son los proyectos para llevar el tren más allá de sus puntas de
+          hoy. La de <strong>Penco-Lirquén</strong>, en la L1, pasa a estudios de factibilidad, ingeniería y
+          evaluación ambiental: EFE Sur estima US$ 210 M en total y US$ 16 M para esta etapa, con obras desde 2032 y
+          operación en 2034.
+        </p>
+        <p>
+          La de <strong>Lota</strong>, en la L2, suma 9 km y 5 estaciones por US$ 155 M (EFE, jun-2025); su ingeniería
+          ya está adjudicada y termina en 2028, sin fecha de obras. Tomé y Carriel Sur son ideas sin estudio ni
+          recomendación satisfactoria (RS) del Ministerio de Desarrollo Social y Familia (MDSF).
+        </p>
+        <p>
+          En ago-2026 los alcaldes de Lota y Penco temieron que la congelación de
+          los <a href="/wiki/corredores-transporte-publico-mop-biobio">corredores de bus</a> afectara a estas
+          extensiones; no se ha confirmado ningún atraso. La carta Gantt que citó Penco (obras 2029, entrega 2031)
+          difiere de la que mostró EFE en octubre (2032 y 2034).
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[
