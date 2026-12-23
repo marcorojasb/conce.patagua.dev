@@ -576,19 +576,75 @@ step('S3 paradero que solo toca el regreso de un recorrido', () =>
   }),
 );
 
-step('S4 "Operando ahora" por fila según el horario oficial', () =>
+step('S4 "Operando ahora" por fila según el horario oficial: solo la excepción lleva punto', () =>
   withSession({ url: '/' }, async ({ page }) => {
     // A las 08:30 de un lunes la 11C (solo 17:00–19:49) está fuera de horario y la 10AN no.
     const sidebar = page.getByRole('complementary', { name: UI.sidebar });
     const search = sidebar.getByLabel('Buscar recorrido por número, empresa o destino');
-    for (const [code, expected] of [['11C', 'Fuera de horario ahora'], ['10A/N', 'Operando ahora']] as const) {
+    for (const [code, operating] of [['11C', false], ['10A/N', true]] as const) {
       await search.fill(code.replace('/', ''));
-      const row = sidebar.locator('li, [role="listitem"], button').filter({ hasText: code }).first();
-      await visible(row.locator(`[title="${expected}"]`), `sidebar row ${code} says "${expected}"`);
+      const row = sidebar.locator(DATA.routeOperating).filter({ hasText: code }).first();
+      await visible(row, `sidebar row ${code}`);
+      if ((await row.getAttribute('data-operating')) !== String(operating)) fail(`Sidebar row ${code}: data-operating should be ${operating}.`);
+      const dot = row.locator('[title="Fuera de horario ahora"]');
+      if (operating && (await dot.count()) > 0) fail(`Sidebar row ${code} operates but carries the «Fuera de horario» dot.`);
+      if (!operating) await visible(dot, `sidebar row ${code} says «Fuera de horario ahora»`);
+      if ((await row.locator('[title="Operando ahora"]').count()) > 0) fail(`Sidebar row ${code} still has the green «Operando ahora» dot.`);
     }
     await search.fill('');
   }),
 );
+
+step('S4b barra: buscar paraderos (hasta 5 y «+N paraderos» en ⌘K) y, en el teléfono, un diálogo que deja el mapa fuera del teclado', async () => {
+  await withSession({ url: '/' }, async ({ page }) => {
+    const sidebar = page.getByRole('complementary', { name: UI.sidebar });
+    const search = sidebar.getByLabel('Buscar recorrido por número, empresa o destino');
+    await search.fill('Nonguen');
+    const stops = sidebar.locator(DATA.sidebarStops);
+    await visible(stops, 'stops that match «Nonguen» in the sidebar');
+    const rows = stops.locator('li');
+    if ((await rows.count()) < 1 || (await rows.count()) > 5) fail(`Expected 1 to 5 stop rows for «Nonguen», got ${await rows.count()}.`);
+    // «Concepción» calza con muchos más: el resto va al buscador del visor con lo escrito.
+    await search.fill('Concepción');
+    const more = sidebar.locator(DATA.sidebarMoreStops);
+    await visible(more, '«+N paraderos» for «Concepción»');
+    if (!/^\+\d+ paraderos?$/.test((await more.innerText()).trim())) fail(`«+N paraderos» reads «${await more.innerText()}».`);
+    await more.click();
+    const input = page.getByPlaceholder(UI.searchPlaceholder);
+    await visible(input, 'palette opened from «+N paraderos»');
+    if ((await input.inputValue()) !== 'Concepción') fail(`The palette opened with «${await input.inputValue()}» instead of «Concepción».`);
+    await page.keyboard.press('Escape');
+    // Elegir un paradero de la barra abre su ficha.
+    await search.fill('Nonguen');
+    const first = rows.first();
+    const name = (await first.locator('button').first().innerText()).split('\n')[0].trim();
+    await first.locator('button').first().click();
+    await surfaceWith(page, new RegExp(literal(name)), 'stop sheet opened from the sidebar');
+  });
+  await withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    const toggle = page.locator(DATA.sidebarToggle);
+    await toggle.tap();
+    const dialog = page.getByRole('dialog', { name: UI.sidebar });
+    await visible(dialog, 'the phone sidebar is a dialog');
+    if ((await dialog.getAttribute('aria-modal')) !== 'true') fail('The phone sidebar dialog is not aria-modal.');
+    for (const selector of ['main#mapa', 'header']) {
+      if (!(await page.locator(selector).first().evaluate((el) => (el as HTMLElement).inert))) fail(`${selector} is not inert behind the phone sidebar.`);
+    }
+    // Con Tab no se sale de la barra: ni la cabecera ni el mapa reciben el foco.
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab');
+      const outside = await page.evaluate(() => !!document.activeElement?.closest('main, header'));
+      if (outside) fail(`Tab ${i + 1} reached the map or the header with the phone sidebar open.`);
+    }
+    // Escape la cierra y el foco vuelve al botón de la barra.
+    await page.keyboard.press('Escape');
+    await page.locator(`aside[aria-label="${UI.sidebar}"][data-state="closed"]`).waitFor({ state: 'attached', timeout: 5_000 });
+    await page
+      .waitForFunction((sel) => document.activeElement?.matches(sel) ?? false, DATA.sidebarToggle, { timeout: 3_000 })
+      .catch(() => fail('Closing the phone sidebar did not return the focus to its toggle.'));
+    if (await page.locator('main#mapa').evaluate((el) => (el as HTMLElement).inert)) fail('The map stays inert after closing the sidebar.');
+  });
+});
 
 step('S5b Condiciones de uso: la fuente no oficial y las distancias en línea recta, dichas una vez', () =>
   withSession({ url: '/?panel=fuentes' }, async ({ page }) => {
