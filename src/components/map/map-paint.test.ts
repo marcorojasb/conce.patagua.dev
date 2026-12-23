@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { paintLineSample, paintStopSymbol, paintTrail, paraderoMarkerStyle, stopMarkerStyle, trailDotDiameter } from '@/components/map/map-paint';
+import {
+  paintLineSample,
+  paintRechargePoint,
+  paintStopSymbol,
+  paintTrail,
+  paraderoMarkerStyle,
+  rechargePointHalf,
+  rechargePointStyle,
+  stopMarkerStyle,
+  trailDotDiameter,
+} from '@/components/map/map-paint';
 import { asCtx, RecordingContext } from '@/components/map/recording-context.fixtures';
 import { stopStyleForZoom } from '@/components/map/route-network-diff';
-import { MAP_THEME } from '@/lib/map-theme';
+import { MAP_THEME, RECHARGE_COLOR } from '@/lib/map-theme';
 import type { Theme } from '@/types/transport';
 
 const THEMES: Theme[] = ['light', 'dark'];
@@ -100,5 +110,41 @@ describe('estela', () => {
     expect(r.ops[0].dash).toEqual(r.ops[1].dash);
     expect(trailDotDiameter(28)).toBeGreaterThan(trailDotDiameter(22));
     expect(trailDotDiameter(10)).toBe(2.5);
+  });
+});
+
+describe('comercio de Recarga BusApp', () => {
+  it('un cuadrado con el mismo borde neutro: verde lleno si vende la tarjeta, verde claro si solo la recarga', () => {
+    for (const theme of THEMES) {
+      const sells = rechargePointStyle(true, theme, 16);
+      const only = rechargePointStyle(false, theme, 16);
+      expect(sells.fillColor).toBe(RECHARGE_COLOR);
+      expect(only.fillColor).not.toBe(RECHARGE_COLOR);
+      expect(only.fillColor).not.toBe(MAP_THEME[theme].stopFill);
+      // La diferencia está en el relleno, no en el tamaño ni el borde (que no es el aro de color de una parada).
+      expect(sells.color).toBe(MAP_THEME[theme].sample);
+      expect(only.color).toBe(sells.color);
+      expect(only.radius).toBe(sells.radius);
+    }
+  });
+
+  it('crece con el zoom sin saltos y a nivel de calle el toque con el dedo alcanza 24 px o más', () => {
+    const zooms = [10, 12, 12.5, 13, 14, 15, 15.75, 16, 18];
+    const halves = zooms.map(rechargePointHalf);
+    expect(halves).toEqual([...halves].sort((a, b) => a - b));
+    expect(rechargePointHalf(10)).toBe(rechargePointHalf(12));
+    // Un cuarto de zoom (un cuadro de pellizco) cambia el tamaño a lo más medio píxel.
+    for (let z = 11; z < 17; z += 0.25) expect(rechargePointHalf(z + 0.25) - rechargePointHalf(z)).toBeLessThanOrEqual(0.5);
+    const style = rechargePointStyle(true, 'light', 16);
+    // canvas-hit.ts: medio ancho del borde más 8 px de tolerancia con el dedo.
+    expect(2 * (style.radius + style.weight / 2 + 8)).toBeGreaterThanOrEqual(24);
+    expect(2 * rechargePointHalf(18)).toBeLessThanOrEqual(14);
+  });
+
+  it('se pinta como un cuadrado de esquinas redondeadas, no como un círculo', () => {
+    const r = new RecordingContext();
+    paintRechargePoint(asCtx(r), 10, 10, rechargePointStyle(true, 'light', 16));
+    expect(r.ops.map((o) => o.op)).toEqual(['fill', 'stroke']);
+    expect(r.ops[0].shapes.map((s) => s.kind)).toEqual(['line', 'arcTo', 'arcTo', 'arcTo', 'arcTo']);
   });
 });
