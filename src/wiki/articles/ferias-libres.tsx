@@ -22,9 +22,8 @@ import {
 } from '@/lib/ferias';
 import { OFFICIAL_BEFORE_MIN, OFFICIAL_NEAR_M } from '@/lib/official-notices';
 import { cn } from '@/lib/utils';
-import { ArticleSummary, DataTable, FactStrip, PendingBanner, Section, SourceLink, Sources } from './_components';
+import { DataTable, FactStrip, Lead, PendingBanner, Section, SourceLink, Sources } from './_components';
 
-const LINK = 'underline underline-offset-2';
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const DAY_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
@@ -282,41 +281,33 @@ export default function FeriasLibres() {
         propia del 9 al 14 de diciembre de 2026.
       </PendingBanner>
 
-      <FactStrip
-        snapshot="2026-12-14"
-        items={[
-          { label: 'Ferias', value: `${FERIAS.length} en ${COMMUNES} comunas` },
-          { label: 'En la calle', value: `${ON_STREET}, ${PLACED} con su tramo ubicado` },
-          { label: 'Día con más', value: `${BUSIEST.label} (${BUSIEST.ferias.length})` },
-          { label: 'Lista', value: `ODEPA, ${FERIAS_SOURCE.updated}` },
-          { label: 'Visto por el GPS', value: '16 desvíos, 9 al 14 de diciembre de 2026' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Una feria libre ocupa una o varias cuadras un día fijo de la semana. Las micros que pasan por esa calle se desvían, y
-            las de las calles de al lado van más lentas.
-          </>,
-          <>
-            El GPS de las micros lo ve: del 9 al 14 de diciembre de 2026, 16 tramos de desvío estuvieron junto a una feria de ese
-            día, desde unas tres horas antes de abrir hasta casi cuatro horas después de cerrar.
-          </>,
-          <>
-            En el visor, un desvío junto a una feria de hoy lleva la etiqueta de la feria, con su calle y su horario, no cuenta como
-            desvío nuevo y se dibuja con la feria. La{' '}
-            <a href="/?ferias=1" className={LINK}>
-              capa Ferias libres
-            </a>{' '}
-            muestra las de hoy y las de los demás días.
-          </>,
-          <>
-            Otros eventos que se repiten cada semana, aunque no estén en ninguna lista, el visor los reconoce como «lo de siempre» a
-            esa hora.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-12-14"
+            items={[
+              { label: 'Ferias', value: `${FERIAS.length} en ${COMMUNES} comunas` },
+              { label: 'En la calle', value: `${ON_STREET}, ${PLACED} con su tramo ubicado` },
+              { label: 'Día con más', value: `${BUSIEST.label} (${BUSIEST.ferias.length})` },
+              { label: 'Lista', value: `ODEPA, ${FERIAS_SOURCE.updated}` },
+              { label: 'Visto por el GPS', value: '16 desvíos, 9 al 14 de diciembre de 2026' },
+            ]}
+          />
+        }
+      >
+        <p>
+          Una <strong>feria libre</strong> ocupa una o varias cuadras un día fijo de la semana. Las <a href="/wiki/micros-urbanas-gran-concepcion">micros</a> que pasan
+          por esa calle se desvían y las de las calles de al lado van más lentas. El GPS de las micros lo ve: del 9 al
+          14 de diciembre de 2026, 16 tramos de desvío estuvieron junto a una feria de ese día, desde unas tres horas
+          antes de abrir hasta casi cuatro horas después de cerrar.
+        </p>
+        <p>
+          En el visor, un desvío junto a una feria de hoy lleva la etiqueta de la feria, con su calle y su horario, no
+          cuenta como desvío nuevo y se dibuja con la feria. La <a href="/?ferias=1">capa Ferias libres</a> muestra
+          las de hoy y las de los demás días. Otros eventos que se repiten cada semana, aunque no estén en ninguna
+          lista, el visor los reconoce como «lo de siempre» a esa hora.
+        </p>
+      </Lead>
 
       <Section title="Qué hace una feria con las micros">
         <p>
@@ -345,42 +336,6 @@ export default function FeriasLibres() {
         </p>
       </Section>
 
-      <Section title="Cómo lo muestra el visor">
-        <ul className="ml-5 list-disc space-y-1.5">
-          <li>
-            En la ficha de avisos y en la de cada línea o paradero, un desvío junto a una feria de hoy lleva la etiqueta de la feria,
-            con sus calles y su horario. No suma al número de avisos del mapa ni sale en las redes como desvío nuevo.
-          </li>
-          <li>
-            En la ficha, el tramo del desvío va dibujado como en el mapa: en ámbar los paraderos donde las micros dejan y retoman el
-            recorrido y, entre ellos, en gris, por donde no pasan.
-          </li>
-          <li>Al ver ese desvío en el mapa, la feria va dibujada en verde: el tramo de calle que ocupa o, si no se sabe, su punto.</li>
-          <li>
-            Un taco fuera de lo común junto a una feria de hoy también lleva su etiqueta. Para los tacos cuentan además las ferias en
-            estacionamientos y plazas.
-          </li>
-          <li>
-            Un desvío o un taco junto a un corte que avisó la autoridad en Transporte Informa Biobío lleva la etiqueta «Aviso
-            oficial», con su calle, su horario y el enlace al aviso, y el mapa lo dibuja en índigo. Ese sí cuenta como desvío nuevo.
-          </li>
-          <li>
-            Los cortes avisados para hoy salen aunque el GPS no vea un desvío: en la ficha de avisos, con las líneas que pasan por la
-            calle cortada; en la de cada una de esas líneas y de los paraderos a {OFFICIAL_NEAR_M} m o menos, y en el mapa. Desde{' '}
-            {hours(OFFICIAL_BEFORE_MIN)} antes del corte cuentan en el número de avisos del mapa.
-          </li>
-          <li>
-            La{' '}
-            <a href="/?ferias=1" className={LINK}>
-              capa Ferias libres
-            </a>
-            , en el grupo «Ahora en la calle», marca las de hoy con su pin y su calle, y las de los demás días con un punto gris. Al
-            tocar una dice cuándo se pone y dónde.
-          </li>
-        </ul>
-        <FeriaExample />
-      </Section>
-
       <Section title="Cómo se decide que un desvío es por una feria">
         <p>Un tramo de desvío es por una feria cuando se cumple todo esto, igual para todas las ferias:</p>
         <ul className="ml-5 list-disc space-y-1.5">
@@ -401,7 +356,7 @@ export default function FeriasLibres() {
           de los otros 21 tramos cumple con eso junto a una feria de ese día.
         </p>
         <p>
-          El tramo de cada feria sale de las calles de OpenStreetMap: la calle principal que da ODEPA, de la esquina con su calle de
+          El tramo de cada feria sale de las calles de <a href="/wiki/openstreetmap-fuente-visor">OpenStreetMap</a>: la calle principal que da ODEPA, de la esquina con su calle de
           inicio a la esquina con la de término. De {ON_STREET} ferias en la calle, {PLACED} tienen su tramo; las demás van como un
           punto, porque ODEPA nombra varias calles o una esquina que no se encontró.
         </p>
@@ -411,7 +366,7 @@ export default function FeriasLibres() {
         <p>
           Según ODEPA, por comuna. Cada punto es un día en que se pone la feria; arriba, cuántas hay ese día. Un punto hueco es una
           feria de una sola semana del mes. En el mapa, con la{' '}
-          <a href="/?ferias=1" className={LINK}>
+          <a href="/?ferias=1">
             capa Ferias libres
           </a>
           .
@@ -443,6 +398,42 @@ export default function FeriasLibres() {
         </SourceLink>
         <SourceLink href="https://www.openstreetmap.org/copyright">OpenStreetMap · calles (ODbL)</SourceLink>
       </Sources>
+
+      <Section title="En el visor">
+        <ul className="ml-5 list-disc space-y-1.5">
+          <li>
+            En la ficha de avisos y en la de cada línea o paradero, un desvío junto a una feria de hoy lleva la etiqueta de la feria,
+            con sus calles y su horario. No suma al número de avisos del mapa ni sale en las redes como desvío nuevo.
+          </li>
+          <li>
+            En la ficha, el tramo del desvío va dibujado como en el mapa: en ámbar los paraderos donde las micros dejan y retoman el
+            recorrido y, entre ellos, en gris, por donde no pasan.
+          </li>
+          <li>Al ver ese desvío en el mapa, la feria va dibujada en verde: el tramo de calle que ocupa o, si no se sabe, su punto.</li>
+          <li>
+            Un taco fuera de lo común junto a una feria de hoy también lleva su etiqueta. Para los tacos cuentan además las ferias en
+            estacionamientos y plazas.
+          </li>
+          <li>
+            Un desvío o un taco junto a un corte que avisó la autoridad en Transporte Informa Biobío lleva la etiqueta «Aviso
+            oficial», con su calle, su horario y el enlace al aviso, y el mapa lo dibuja en índigo. Ese sí cuenta como desvío nuevo.
+          </li>
+          <li>
+            Los cortes avisados para hoy salen aunque el GPS no vea un desvío: en la ficha de avisos, con las líneas que pasan por la
+            calle cortada; en la de cada una de esas líneas y de los paraderos a {OFFICIAL_NEAR_M} m o menos, y en el mapa. Desde{' '}
+            {hours(OFFICIAL_BEFORE_MIN)} antes del corte cuentan en el número de avisos del mapa.
+          </li>
+          <li>
+            La{' '}
+            <a href="/?ferias=1">
+              capa Ferias libres
+            </a>
+            , en el grupo «Ahora en la calle», marca las de hoy con su pin y su calle, y las de los demás días con un punto gris. Al
+            tocar una dice cuándo se pone y dónde.
+          </li>
+        </ul>
+        <FeriaExample />
+      </Section>
     </div>
   );
 }

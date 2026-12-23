@@ -88,10 +88,9 @@ import { SPEED_BREAKS, SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds'
 import { categorize } from '@/hooks/use-air-quality';
 import type { PoiCategory, Theme } from '@/types/transport';
 import { cn } from '@/lib/utils';
-import { ArticleSummary, CollapsibleSection, FactStrip, KeyValueList, Section } from './_components';
+import { CollapsibleSection, FactStrip, KeyValueList, Lead, Section } from './_components';
 import { RowsSection } from './_rows-manual';
 
-const LINK = 'underline underline-offset-2';
 const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
 
 /** Muestra viva con su nombre y la regla de uso. */
@@ -580,45 +579,35 @@ export default function SistemaGraficoInterfaz() {
   const future = FUTURE_PROJECT_COLOR[theme];
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
-      <FactStrip
-        items={[
-          { label: 'Radio base', value: '8 px' },
-          { label: 'Toque mínimo', value: '44 × 44 px con el dedo' },
-          { label: 'Superficies', value: '3, opacas' },
-          { label: 'Texto mínimo', value: '11 px' },
-          { label: 'Movimiento', value: '150 a 220 ms' },
-        ]}
-        snapshot="8 dic 2026"
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Segunda parte del manual de normas gráficas. La primera,{' '}
-            <a href="/wiki/sistema-grafico" className={LINK}>
-              Sistema gráfico del visor
-            </a>
-            , trae la marca, el color, la letra y los pictogramas.
-          </>,
-          <>Aquí van los fundamentos de la interfaz: espaciado, radios, superficies, foco, toque, movimiento y temas.</>,
-          <>
-            Cada componente aparece como en el visor, con la regla de cuándo usarlo. Las muestras son los mismos
-            componentes de <code className="font-mono">src/components/ui</code>.
-          </>,
-          <>
-            Al final, la paleta del mapa base y de las capas temáticas, en el tema que tengas puesto, y la escala única para los datos que van de bien a mal, probada con daltonismo. Las piezas para
-            redes están en la tercera parte,{' '}
-            <a href="/wiki/sistema-grafico-piezas" className={LINK}>
-              Sistema gráfico · piezas para compartir
-            </a>
-            , y «Ir», la guía paso a paso del planificador, en la cuarta,{' '}
-            <a href="/wiki/sistema-grafico-ir" className={LINK}>
-              Sistema gráfico · Ir paso a paso
-            </a>
-            .
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            items={[
+              { label: 'Radio base', value: '8 px' },
+              { label: 'Toque mínimo', value: '44 × 44 px con el dedo' },
+              { label: 'Superficies', value: '3, opacas' },
+              { label: 'Texto mínimo', value: '11 px' },
+              { label: 'Movimiento', value: '150 a 220 ms' },
+            ]}
+            snapshot="8 dic 2026"
+          />
+        }
+      >
+        <p>
+          <strong>Sistema gráfico · interfaz</strong> es la segunda parte del manual de normas gráficas; la
+          primera, <a href="/wiki/sistema-grafico">Sistema gráfico del visor</a>, trae la marca, el color, la letra y
+          los pictogramas. Aquí van los fundamentos de la interfaz (espaciado, radios, superficies, foco, toque,
+          movimiento y temas) y cada componente como aparece en el visor, con la regla de cuándo usarlo. Las muestras
+          son los mismos componentes de <code className="font-mono">src/components/ui</code>.
+        </p>
+        <p>
+          Al final van la paleta del mapa base y de las capas temáticas, en el tema que tengas puesto, y la escala
+          única para los datos que van de bien a mal, probada con daltonismo. Las piezas para redes están en la
+          tercera parte, <a href="/wiki/sistema-grafico-piezas">Sistema gráfico · piezas para compartir</a>, y «Ir»,
+          la guía paso a paso del planificador, en la cuarta, <a href="/wiki/sistema-grafico-ir">Sistema gráfico · Ir
+          paso a paso</a>.
+        </p>
+      </Lead>
 
       <Section title="Fundamentos">
         <h3 className="text-[14px] font-semibold">Espaciado</h3>
@@ -878,11 +867,8 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Punto de estado"
-            rule="Sí o no de un vistazo en una fila de lista (por ejemplo, si una línea opera ahora). Lleva su texto en aria-label y title. No va junto a un texto que ya dice el estado."
+            rule="Marca la excepción en una fila de lista (una línea fuera de horario ahora): lo normal va sin punto. Lleva su texto en aria-label y title. No va junto a un texto que ya dice el estado."
           >
-            <span className="flex items-center gap-1.5 text-[13px]">
-              <StatusDot on label="Operando ahora" /> Operando ahora
-            </span>
             <span className="flex items-center gap-1.5 text-[13px]">
               <StatusDot on={false} label="Fuera de horario ahora" /> Fuera de horario
             </span>
@@ -1408,6 +1394,17 @@ export default function SistemaGraficoInterfaz() {
           En el teléfono, al bajar por la ficha la cabecera se encoge al sobretítulo y el título; la descripción y las
           acciones vuelven al subir hasta arriba. Así el contenido gana el alto que ocupaban.
         </p>
+        <p>
+          Asomada, con la hoja abajo y solo la cabecera a la vista, la ficha suma bajo el título un renglón con el dato
+          de ahora: en una línea, lo mismo que «Ahora» en Info («En servicio · próxima salida 08:35»); en un paradero, la
+          próxima micro en vivo. Sin dato de ahora no se agrega nada.
+        </p>
+        <p>
+          En el teléfono, «Cerca de ti» también es una hoja de abajo: recogida muestra el paradero más cercano y su
+          próxima micro, sin tapar el punto azul; subida, los demás paraderos, la estación, la recarga y «Salir desde
+          aquí». La leyenda, el zoom y «Mi ubicación» se apoyan sobre cualquier hoja de abajo; si no caben entre la hoja y
+          los botones de la derecha, se esconden. Nunca quedan a medias debajo.
+        </p>
 
         <h3 className="pt-2 text-[14px] font-semibold">Anatomía de la barra de recorridos</h3>
         <p>
@@ -1416,9 +1413,10 @@ export default function SistemaGraficoInterfaz() {
         </p>
         <ol className="ml-5 list-decimal space-y-1">
           <li>
-            El buscador de la lista («Línea o destino»: número, empresa o destino) y, a su lado, el botón «Ahora», que
-            queda apretado para mostrar solo lo que opera ahora (en la lista y en el mapa). Debajo, el selector de
-            medio con sus pictogramas.
+            El buscador de la lista («Línea o paradero»: número, empresa, destino o paradero) y, a su lado, el botón
+            «Ahora», que queda apretado para mostrar solo lo que opera ahora (en la lista y en el mapa). Debajo, el
+            selector de medio con sus pictogramas. Al buscar, después de los recorridos van hasta 5 paraderos como
+            filas de paradero, y «+12 paraderos» abre el buscador del visor con lo escrito.
           </li>
           <li>
             «Favoritos», solo si hay: las líneas que la persona marcó con la estrella de su ficha, como filas del
@@ -1438,8 +1436,8 @@ export default function SistemaGraficoInterfaz() {
           </li>
           <li>
             El catálogo, por medio: Biotrén, interurbanos y micros por línea. Cada recorrido es una fila de línea:
-            la insignia «como en la micro», su nombre corto o «a destino» en hasta tres renglones (sin «…»), el punto de «Operando ahora» y la
-            casilla del mapa. Un interurbano dice debajo su operador solo si la insignia no lo dice. Las insignias de una lista miden lo que la más
+            la insignia «como en la micro», su nombre corto o «a destino» en hasta tres renglones (sin «…»), el punto
+            gris de «Fuera de horario ahora» (lo normal, que opere, va sin punto) y la casilla del mapa. Un interurbano dice debajo su operador solo si la insignia no lo dice. Las insignias de una lista miden lo que la más
             ancha, así el texto de todas las filas empieza en la misma columna.
           </li>
           <li>
@@ -1454,6 +1452,11 @@ export default function SistemaGraficoInterfaz() {
             cabecera, ni en el visor ni en el wiki).
           </li>
         </ol>
+        <p>
+          En el teléfono la barra es un diálogo sobre el mapa: lo de atrás queda oscurecido y no se alcanza con el
+          teclado ni el lector de pantalla. Se cierra tocando fuera, con Atrás o Escape, y el foco vuelve al botón de
+          la barra.
+        </p>
 
         <h3 className="pt-2 text-[14px] font-semibold">Anatomía del índice del wiki</h3>
         <p>
@@ -1597,7 +1600,7 @@ export default function SistemaGraficoInterfaz() {
           <li>El dibujo no se toca (los recorridos y paraderos de debajo siguen respondiendo) y se va al cerrar la opción.</li>
           <li>
             Con «Ir», el viaje sigue dibujado con el planificador cerrado y, en el teléfono, el mapa te sigue: ver{' '}
-            <a href="/wiki/sistema-grafico-ir" className="underline underline-offset-2">
+            <a href="/wiki/sistema-grafico-ir">
               Ir paso a paso
             </a>
             .

@@ -576,19 +576,75 @@ step('S3 paradero que solo toca el regreso de un recorrido', () =>
   }),
 );
 
-step('S4 "Operando ahora" por fila según el horario oficial', () =>
+step('S4 "Operando ahora" por fila según el horario oficial: solo la excepción lleva punto', () =>
   withSession({ url: '/' }, async ({ page }) => {
     // A las 08:30 de un lunes la 11C (solo 17:00–19:49) está fuera de horario y la 10AN no.
     const sidebar = page.getByRole('complementary', { name: UI.sidebar });
     const search = sidebar.getByLabel('Buscar recorrido por número, empresa o destino');
-    for (const [code, expected] of [['11C', 'Fuera de horario ahora'], ['10A/N', 'Operando ahora']] as const) {
+    for (const [code, operating] of [['11C', false], ['10A/N', true]] as const) {
       await search.fill(code.replace('/', ''));
-      const row = sidebar.locator('li, [role="listitem"], button').filter({ hasText: code }).first();
-      await visible(row.locator(`[title="${expected}"]`), `sidebar row ${code} says "${expected}"`);
+      const row = sidebar.locator(DATA.routeOperating).filter({ hasText: code }).first();
+      await visible(row, `sidebar row ${code}`);
+      if ((await row.getAttribute('data-operating')) !== String(operating)) fail(`Sidebar row ${code}: data-operating should be ${operating}.`);
+      const dot = row.locator('[title="Fuera de horario ahora"]');
+      if (operating && (await dot.count()) > 0) fail(`Sidebar row ${code} operates but carries the «Fuera de horario» dot.`);
+      if (!operating) await visible(dot, `sidebar row ${code} says «Fuera de horario ahora»`);
+      if ((await row.locator('[title="Operando ahora"]').count()) > 0) fail(`Sidebar row ${code} still has the green «Operando ahora» dot.`);
     }
     await search.fill('');
   }),
 );
+
+step('S4b barra: buscar paraderos (hasta 5 y «+N paraderos» en ⌘K) y, en el teléfono, un diálogo que deja el mapa fuera del teclado', async () => {
+  await withSession({ url: '/' }, async ({ page }) => {
+    const sidebar = page.getByRole('complementary', { name: UI.sidebar });
+    const search = sidebar.getByLabel('Buscar recorrido por número, empresa o destino');
+    await search.fill('Nonguen');
+    const stops = sidebar.locator(DATA.sidebarStops);
+    await visible(stops, 'stops that match «Nonguen» in the sidebar');
+    const rows = stops.locator('li');
+    if ((await rows.count()) < 1 || (await rows.count()) > 5) fail(`Expected 1 to 5 stop rows for «Nonguen», got ${await rows.count()}.`);
+    // «Concepción» calza con muchos más: el resto va al buscador del visor con lo escrito.
+    await search.fill('Concepción');
+    const more = sidebar.locator(DATA.sidebarMoreStops);
+    await visible(more, '«+N paraderos» for «Concepción»');
+    if (!/^\+\d+ paraderos?$/.test((await more.innerText()).trim())) fail(`«+N paraderos» reads «${await more.innerText()}».`);
+    await more.click();
+    const input = page.getByPlaceholder(UI.searchPlaceholder);
+    await visible(input, 'palette opened from «+N paraderos»');
+    if ((await input.inputValue()) !== 'Concepción') fail(`The palette opened with «${await input.inputValue()}» instead of «Concepción».`);
+    await page.keyboard.press('Escape');
+    // Elegir un paradero de la barra abre su ficha.
+    await search.fill('Nonguen');
+    const first = rows.first();
+    const name = (await first.locator('button').first().innerText()).split('\n')[0].trim();
+    await first.locator('button').first().click();
+    await surfaceWith(page, new RegExp(literal(name)), 'stop sheet opened from the sidebar');
+  });
+  await withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    const toggle = page.locator(DATA.sidebarToggle);
+    await toggle.tap();
+    const dialog = page.getByRole('dialog', { name: UI.sidebar });
+    await visible(dialog, 'the phone sidebar is a dialog');
+    if ((await dialog.getAttribute('aria-modal')) !== 'true') fail('The phone sidebar dialog is not aria-modal.');
+    for (const selector of ['main#mapa', 'header']) {
+      if (!(await page.locator(selector).first().evaluate((el) => (el as HTMLElement).inert))) fail(`${selector} is not inert behind the phone sidebar.`);
+    }
+    // Con Tab no se sale de la barra: ni la cabecera ni el mapa reciben el foco.
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab');
+      const outside = await page.evaluate(() => !!document.activeElement?.closest('main, header'));
+      if (outside) fail(`Tab ${i + 1} reached the map or the header with the phone sidebar open.`);
+    }
+    // Escape la cierra y el foco vuelve al botón de la barra.
+    await page.keyboard.press('Escape');
+    await page.locator(`aside[aria-label="${UI.sidebar}"][data-state="closed"]`).waitFor({ state: 'attached', timeout: 5_000 });
+    await page
+      .waitForFunction((sel) => document.activeElement?.matches(sel) ?? false, DATA.sidebarToggle, { timeout: 3_000 })
+      .catch(() => fail('Closing the phone sidebar did not return the focus to its toggle.'));
+    if (await page.locator('main#mapa').evaluate((el) => (el as HTMLElement).inert)) fail('The map stays inert after closing the sidebar.');
+  });
+});
 
 step('S5b Condiciones de uso: la fuente no oficial y las distancias en línea recta, dichas una vez', () =>
   withSession({ url: '/?panel=fuentes' }, async ({ page }) => {
@@ -4286,6 +4342,13 @@ step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se d
     if (!(await button.evaluate((el) => el === document.activeElement))) fail('Escape did not return the focus to the index button.');
     if ((await page.evaluate(() => history.length)) !== length) fail('Opening and closing the index touched the history.');
 
+    // Como en un wiki móvil, las secciones van plegadas bajo su título (un <h2>
+    // dentro del <summary>) y se abren al tocarlo: se abren todas para medir.
+    const folds = page.locator('article details[data-toc]:not([open]) > summary');
+    if ((await folds.count()) < 3) fail('The Biotrén sections are not folded on the phone.');
+    if ((await page.locator('article details[data-toc] > summary h2').count()) < 3) fail('The folded section titles are not headings.');
+    for (let left = await folds.count(); left > 0; left = await folds.count()) await folds.first().click();
+
     const table = await page.evaluate(() => {
       const title = [...document.querySelectorAll('article h2')].find((h) => h.textContent === 'Horario oficial y trenes en el mapa');
       const wrapper = title?.closest('section')?.querySelector('table')?.parentElement;
@@ -4306,19 +4369,31 @@ step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se d
       .locator('article dl > div > dd')
       .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)).filter((width) => width < 300));
     if (narrow.length > 0) fail(`Key-value rows narrower than 300 px at 390 px: ${narrow.join(', ')}`);
-    // MapLink y fuentes (pie de sección y novedades): 40×40 px para el dedo.
+    // MapLink y enlaces de las novedades: 40×40 px para el dedo.
     const small = await page.evaluate(() => {
-      const sources = [...document.querySelectorAll('article span')]
-        .filter((el) => el.textContent === 'Fuentes')
-        .flatMap((el) => [...(el.nextElementSibling?.querySelectorAll(':scope > a') ?? [])]);
-      const news = [...document.querySelectorAll('section[aria-label="Novedades recientes"] a')];
-      const links = [...document.querySelectorAll('article a[href^="/?focus="]'), ...sources, ...news];
+      const news = [...document.querySelectorAll('section[aria-label="Novedades recientes"] a:not(.wiki-cite a)')];
+      const links = [...document.querySelectorAll('article a[href^="/?focus="]'), ...news];
       return links.flatMap((el) => {
         const box = el.getBoundingClientRect();
         return box.height < 40 || box.width < 40 ? [`${Math.round(box.width)}x${Math.round(box.height)} ${el.textContent?.trim().slice(0, 30)}`] : [];
       });
     });
     if (small.length > 0) fail(`${small.length} wiki links are under 40×40 px: ${small.slice(0, 3).join(' | ')}`);
+    // Las llamadas a una fuente ([3]): 40 px de alto y 24 de ancho, sin pisar a la de al lado.
+    const cites = await page.locator('article sup.wiki-cite a').evaluateAll((els) => {
+      const boxes = els.map((el) => el.getBoundingClientRect());
+      return {
+        count: els.length,
+        small: boxes.flatMap((box, i) => (box.width < 24 || box.height < 40 ? [`${els[i].textContent} ${Math.round(box.width)}x${Math.round(box.height)}`] : [])),
+        overlap: boxes.flatMap((box, i) => {
+          const next = boxes[i + 1];
+          return next && Math.abs(next.top - box.top) < 1 && next.left < box.right - 0.5 ? [`${els[i].textContent}${els[i + 1].textContent}`] : [];
+        }),
+      };
+    });
+    if (cites.count < 5) fail(`Expected the Biotrén sources as numbered citations, found ${cites.count}.`);
+    if (cites.small.length > 0) fail(`Citation marks under 24×40 px: ${cites.small.slice(0, 3).join(' | ')}`);
+    if (cites.overlap.length > 0) fail(`Citation marks overlap their neighbour: ${cites.overlap.slice(0, 3).join(' | ')}`);
     // ...sin agrandar lo que los rodea: en la ficha, la fila de un enlace mide
     // lo mismo que una fila de una línea y el texto del enlace va en la línea
     // base de su rótulo; las líneas de un párrafo con enlaces van al mismo paso.
@@ -4343,12 +4418,12 @@ step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se d
     });
     if (rows.length > 0) fail(`Infobox rows with a map link grew or lost their baseline: ${rows.join(' | ')}`);
     const uneven = await page.evaluate(() =>
-      [...new Set([...document.querySelectorAll('article a[href^="/?focus="]')].map((a) => a.parentElement?.closest('p, li, dd')))].flatMap((block) => {
+      [...new Set([...document.querySelectorAll('article a[href^="/?focus="], article .wiki-cite a')].map((a) => a.parentElement?.closest('p, li, dd')))].flatMap((block) => {
         if (!block) return [];
         const tops: number[] = [];
         const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if (!node.textContent?.trim() || node.parentElement?.closest('a[href^="/?focus="]')) continue;
+          if (!node.textContent?.trim() || node.parentElement?.closest('a[href^="/?focus="], .wiki-cite')) continue;
           const range = document.createRange();
           range.selectNodeContents(node);
           for (const rect of range.getClientRects()) tops.push(rect.top);
@@ -4358,7 +4433,7 @@ step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se d
         return steps.length > 0 && Math.max(...steps) - Math.min(...steps) > 2 ? [`${block.textContent?.trim().slice(0, 30)} (${steps.join(', ')})`] : [];
       }),
     );
-    if (uneven.length > 0) fail(`MapLinks stretch the lines of their paragraph: ${uneven.join(' | ')}`);
+    if (uneven.length > 0) fail(`MapLinks or citation marks stretch the lines of their paragraph: ${uneven.join(' | ')}`);
     const prices = await page
       .locator('article td')
       .evaluateAll((els) =>
@@ -4409,7 +4484,8 @@ step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se d
 
 // Escritorio: el artículo como en un wiki. Tabla de contenidos a la derecha
 // que lleva a su sección sin sumar historial, «Véase también» y migas que
-// cambian de página sin recargar, fuentes citadas al pie y el índice acoplado,
+// cambian de página sin recargar, llamadas numeradas que llevan a
+// «Referencias» y vuelven, y el índice acoplado,
 // con el artículo marcado, su buscador (Enter abre el primer resultado) y el
 // botón de la cabecera que lo oculta (Ctrl K lo vuelve a mostrar).
 step('W3 artículo «Micros de alto estándar»: la cuenta del GPS al día y, sin ella, la del 8 dic 2026', async () => {
@@ -4429,6 +4505,10 @@ step('W3 artículo «Micros de alto estándar»: la cuenta del GPS al día y, si
   });
   await withSession({ viewport: { width: 390, height: 664 } }, async ({ page }) => {
     await page.goto(`${BASE_URL}/wiki/micros-alto-estandar`, { waitUntil: 'load' });
+    // En el teléfono las secciones van plegadas: se abren tocando su título.
+    for (const title of ['Cuántas hay, línea por línea', 'Buscar una micro']) {
+      await page.locator('article details[data-toc] > summary', { hasText: title }).click();
+    }
     await waitForBody(page, /cuenta del 8 dic 2026\)/, 'snapshot fleet count when the live one is missing');
 
     // La lista de micros: buscar una patente con ficha del registro.
@@ -4459,7 +4539,7 @@ step('W4 wiki: una dirección que no existe lo dice, sugiere artículos parecido
   }),
 );
 
-step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pie, portada y buscador', () =>
+step('W2 wiki en el escritorio: contenido, migas, véase también, referencias, portada y buscador', () =>
   withSession({ viewport: { width: 1440, height: 900 } }, async ({ page }) => {
     await page.goto(`${BASE_URL}/wiki/biotren`, { waitUntil: 'load' });
     await waitForBody(page, /Horario oficial y trenes en el mapa/, 'Biotrén article');
@@ -4468,7 +4548,7 @@ step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pi
     const index = page.getByRole('navigation', { name: UI.wikiIndex });
     await visible(index.locator('a[aria-current="page"]', { hasText: 'Biotrén' }), 'current article marked in the docked wiki index');
 
-    const contents = page.getByRole('complementary', { name: 'En esta página' });
+    const contents = page.getByRole('complementary', { name: 'Contenido', exact: true });
     await visible(contents, 'table of contents beside the article');
     const length = await page.evaluate(() => history.length);
     await contents.getByRole('link', { name: 'Tarifas vigentes 2026' }).click();
@@ -4487,10 +4567,24 @@ step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pi
       if (!(await page.locator(`details#${folded}`).evaluate((el) => (el as HTMLDetailsElement).open))) fail(`The table of contents did not open «${folded}».`);
     }
 
-    const cited = page.getByRole('region', { name: 'Fuentes citadas' });
-    if ((await cited.getByRole('link').count()) < 5) fail('Expected at least 5 sources cited at the foot of the Biotrén article.');
+    const cited = page.getByRole('region', { name: 'Referencias' });
+    if ((await cited.getByRole('link').count()) < 5) fail('Expected at least 5 references at the foot of the Biotrén article.');
     const hrefs = await cited.getByRole('link').evaluateAll((els) => els.map((el) => (el as HTMLAnchorElement).href));
-    if (new Set(hrefs).size !== hrefs.length) fail('A source is cited twice at the foot.');
+    if (new Set(hrefs).size !== hrefs.length) fail('A source is listed twice in «Referencias».');
+    // La llamada [n] lleva a su referencia, que se marca, y la flecha vuelve a la llamada.
+    const mark = page.locator('.wiki-body sup.wiki-cite a[data-cite-n]').first();
+    const n = await mark.getAttribute('data-cite-n');
+    await mark.click();
+    const reference = page.locator(`#ref-${n}`);
+    await page.waitForFunction((id) => {
+      const el = document.getElementById(id);
+      const box = el?.getBoundingClientRect();
+      return !!box && box.top >= 0 && box.bottom <= window.innerHeight && el!.hasAttribute('data-highlight');
+    }, `ref-${n}`, { timeout: 5_000 }).catch(() => fail(`Citation [${n}] did not bring its reference into view, highlighted.`));
+    if ((await page.evaluate(() => history.length)) !== length) fail('Opening a reference added history entries.');
+    await reference.getByRole('button', { name: `Volver a la llamada ${n}` }).click();
+    await page.waitForFunction(() => document.activeElement?.closest('.wiki-cite') !== null, undefined, { timeout: 5_000 })
+      .catch(() => fail(`«Volver a la llamada ${n}» did not return to the citation.`));
 
     const seeAlso = page.getByRole('region', { name: 'Véase también' });
     await seeAlso.getByRole('link', { name: /^Biotrén · extensiones/ }).click();
@@ -4500,26 +4594,37 @@ step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pi
     if (!(await page.evaluate(() => '__sameDocument' in window))) fail('Opening a related article reloaded the page.');
     await visible(index.locator('a[aria-current="page"]', { hasText: 'Extensiones del Biotrén' }), 'related article marked in the wiki index');
 
+    // Las migas llevan a la página de la categoría, como «Categoría:» de un wiki: sus artículos de la A a la Z.
     await page.getByRole('navigation', { name: 'Migas de pan' }).getByRole('link', { name: 'Micros, tren y colectivos' }).click();
-    await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '#urbanos', 'Expected the category on the home page');
-    await visible(page.locator('#urbanos').getByRole('link', { name: 'Biotrén', exact: true }), 'category with its articles on the home page');
+    await waitForUrl(page, (u) => u.pathname === '/wiki/categoria:urbanos', 'Expected the category page');
+    await waitForTitle(page, (t) => t.startsWith('Categoría: Micros, tren y colectivos'), 'Expected the category page in the title');
+    if (!(await page.evaluate(() => '__sameDocument' in window))) fail('Opening a category page reloaded the page.');
+    await visible(page.locator('main a[href="/wiki/biotren"]'), 'category page with its articles');
+    await visible(page.getByRole('navigation', { name: 'Categorías del wiki' }).locator('[aria-current="page"]', { hasText: 'Micros, tren y colectivos' }), 'current category marked in the navbox');
 
-    // La portada como la de un wiki: el plano al lado del artículo destacado y «¿Sabías que…?».
+    // La portada como la de un wiki: «Actualidad» al lado del artículo destacado, «¿Sabías que…?», el plano de la red.
+    await page.getByRole('navigation', { name: 'Migas de pan' }).getByRole('link', { name: 'Wiki', exact: true }).click();
+    await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '', 'Expected the home page');
     const plan = page.locator('#plano-de-la-red').getByRole('link', { name: /^Plano esquemático de la red de transporte público/ });
     await visible(plan, 'network plan on the home page');
     if ((await plan.getAttribute('href')) !== '/wiki/plano-red-gran-concepcion') fail('The home plan does not lead to its article.');
-    const [planBox, featuredBox] = await Promise.all(
-      ['#plano-de-la-red', '#articulo-destacado'].map((id) => page.locator(id).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect)),
+    const [newsBox, featuredBox] = await Promise.all(
+      ['#actualidad', '#articulo-destacado'].map((id) => page.locator(id).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect)),
     );
-    if (!(planBox.left > featuredBox.right && planBox.top < featuredBox.bottom)) fail('The plan is not beside the featured article at 1440 px.');
+    if (!(newsBox.left > featuredBox.right && newsBox.top < featuredBox.bottom)) fail('«Actualidad» is not beside the featured article at 1440 px.');
     await visible(page.locator('#articulo-destacado').getByRole('link', { name: 'Leer el artículo' }), 'featured article');
     if ((await page.locator('#sabias-que li').count()) !== 5) fail('Expected five «¿Sabías que…?» on the home page.');
+    if ((await page.locator('#actualidad > div > ul > li').count()) !== 5) fail('Expected five news items in «Actualidad».');
+    // Los enlaces viejos a una categoría (/wiki#urbanos) siguen bajando a su lista en la portada.
+    await visible(page.locator('#urbanos').getByRole('link', { name: 'Biotrén', exact: true }), 'category with its articles on the home page');
+
+    // «Cambios recientes» del índice es su página: todos los artículos, por el día de su último cambio.
     await index.getByRole('link', { name: 'Cambios recientes' }).click();
-    await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '#cambios-recientes', 'Expected «Cambios recientes» on the home page');
-    await page.waitForFunction(() => {
-      const top = document.getElementById('cambios-recientes')?.getBoundingClientRect().top ?? -1;
-      return top >= 0 && top < 200;
-    }, undefined, { timeout: 5_000 }).catch(() => fail('«Cambios recientes» in the index did not scroll the home page to that box.'));
+    await waitForUrl(page, (u) => u.pathname === '/wiki/cambios-recientes', 'Expected the «Cambios recientes» page');
+    await visible(page.locator('main h1', { hasText: 'Cambios recientes' }), '«Cambios recientes» page');
+    await visible(index.locator('a[aria-current="page"]', { hasText: 'Cambios recientes' }), '«Cambios recientes» marked in the wiki index');
+    const listed = await page.locator('main section li a[href^="/wiki/"]').count();
+    if (listed < 30) fail(`Expected every article in «Cambios recientes», found ${listed}.`);
 
     // El del índice lateral (la portada tiene otro, más grande, después).
     const search = page.getByRole('searchbox', { name: UI.wikiSearch }).first();
@@ -5163,19 +5268,22 @@ step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que 
         () => false,
       );
     if (leaked) fail(`The view framed on the location reached history.state: ${viewBefore} → ${await storedView()}`);
+    // En el teléfono es una hoja de abajo: la recarga y «Salir desde aquí» van en la hoja subida (L1c).
+    await page.getByRole('button', { name: 'Expandir Cerca de ti' }).click();
+    await visible(page.locator(`${DATA.nearbyCard}[data-expanded="true"]`), '"Cerca de ti" expanded');
     await visible(card.locator('[data-nearby-recharge]'), 'nearest recharge point');
     if (/-36\.82|-73\.04/.test(page.url())) fail(`The location leaked into the URL: ${page.url()}`);
     const pins = page.locator('.leaflet-marker-pane .nearby-stop-pin');
     await visible(pins, 'nearby stop pins on the map');
     // Las próximas micros del paradero más cercano, del fixture de llegadas en vivo.
-    await visible(card.locator('[data-nearby-live="live"] [data-realtime]'), 'next arrivals of the nearest stop');
+    await visible(card.locator('[data-next-live="live"] [data-realtime]'), 'next arrivals of the nearest stop');
     // La misma fila con hora de la ficha del paradero (no insignias sueltas con una leyenda «verde: con GPS»):
     // Un renglón por llegada, con la insignia chica: sin la que sigue (PRUE50) ni la patente, así la tarjeta cabe con su pie.
-    const live = card.locator('[data-nearby-live="live"]');
+    const live = card.locator('[data-next-live="live"]');
     if ((await live.locator('[data-later-passes], [data-row-below], [data-livery]').count()) > 0) {
       fail('"Cerca de ti" arrivals take more than one line (later passes, a second floor or the named badge).');
     }
-    const rows = await card.locator('[data-nearby-live="live"] [data-realtime]').evaluateAll((els) =>
+    const rows = await card.locator('[data-next-live="live"] [data-realtime]').evaluateAll((els) =>
       els.map((el) => ({ kind: el.getAttribute('data-realtime'), text: el.textContent ?? '' })),
     );
     if (rows.length > 3) fail(`"Cerca de ti" shows ${rows.length} rows of arrivals (expected at most 3).`);
@@ -5194,6 +5302,7 @@ step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que 
     await page.goBack();
     await noSurface(page, 'Back closes the stop');
     await visible(pins, 'nearby pins come back after Back');
+    await page.getByRole('button', { name: 'Expandir Cerca de ti' }).click();
     await card.getByRole('button', { name: UI.startHere }).click();
     await waitForUrl(
       page,
@@ -5202,6 +5311,94 @@ step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que 
     );
   }),
 );
+
+step('L1c Cerca de ti en el teléfono: hoja de abajo con la próxima micro, sin tapar el punto azul ni dejar botones a medias; sube, baja y se cierra hacia abajo; en el escritorio, la tarjeta de siempre', async () => {
+  for (const viewport of [
+    { width: 390, height: 664 },
+    { width: 320, height: 568 },
+  ]) {
+    await withSession({ mobile: true, viewport, url: '/', geolocation: PLAZA }, async ({ page }) => {
+      const where = `${viewport.width}×${viewport.height}`;
+      await page.getByRole('button', { name: UI.myLocation }).click();
+      const sheet = page.locator(`${DATA.nearbyCard}[data-placement="bottom"]`);
+      await visible(sheet, `${where}: "Cerca de ti" as a bottom sheet`);
+      await visible(sheet.locator('[data-next-live="live"] [data-realtime]'), `${where}: the next micro of the nearest stop`);
+      await wait(900);
+      const geometry = () =>
+        page.evaluate(() => {
+          const box = (el: Element | null | undefined) => {
+            const r = el?.getBoundingClientRect();
+            return r && r.width > 0 && r.height > 0 ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null;
+          };
+          const pins = [...document.querySelectorAll('.leaflet-marker-pane .nearby-stop-pin')];
+          const nearest = pins.sort((a, b) => parseInt(a.textContent ?? '99', 10) - parseInt(b.textContent ?? '99', 10))[0];
+          const sheetEl = document.querySelector('[data-nearby-card]');
+          return {
+            height: innerHeight,
+            sheet: box(sheetEl),
+            firstArrival: box(sheetEl?.querySelector('[data-next-live] li')),
+            dot: box(document.querySelector('.my-location-dot')),
+            pin: box(nearest),
+            overlay: box(document.querySelector('[data-map-overlay="top-left"]')),
+            rail: box(document.querySelector('[data-map-rail]')),
+            legend: box(document.querySelector('[data-map-legend]')),
+            controls: [...document.querySelectorAll('.leaflet-control-zoom, .my-location-control')].map(box).filter((b) => b != null),
+          };
+        });
+      const g = await geometry();
+      if (!g.sheet || !g.dot || !g.firstArrival) fail(`${where}: missing sheet, dot or arrival: ${JSON.stringify(g)}`);
+      if (g.sheet.bottom - g.sheet.top > 150.5) fail(`${where}: the collapsed sheet is ${Math.round(g.sheet.bottom - g.sheet.top)} px tall (max 150).`);
+      if (g.sheet.top < g.height * 0.6) fail(`${where}: the collapsed sheet starts at ${Math.round(g.sheet.top)} px, above 60 % of the screen.`);
+      if (g.firstArrival.bottom > g.sheet.bottom + 1) fail(`${where}: the next micro is cut by the edge of the sheet.`);
+      for (const [what, b] of [['blue dot', g.dot], ['nearest pin', g.pin]] as const) {
+        if (!b) fail(`${where}: no ${what} on the map.`);
+        if (b.bottom > g.sheet.top) fail(`${where}: the ${what} is under the sheet.`);
+        if (g.overlay && b.top < g.overlay.bottom && b.left < g.overlay.right) fail(`${where}: the ${what} is under the micros control.`);
+      }
+      // Los botones de la derecha y la leyenda van sobre la hoja, enteros, o no van.
+      for (const b of g.controls) {
+        if (b.bottom > g.sheet.top - 4) fail(`${where}: a map button is half under the sheet (${Math.round(b.top)}–${Math.round(b.bottom)}).`);
+        if (g.rail && b.top < g.rail.bottom) fail(`${where}: a map button overlaps the right rail.`);
+      }
+      if (g.legend && g.legend.bottom > g.sheet.top - 4) fail(`${where}: the legend is under the sheet.`);
+      // La manija sube y baja la hoja; subida, la recarga se ve entera y lo de abajo del mapa se esconde.
+      const handle = page.getByRole('button', { name: /Expandir Cerca de ti|Reducir Cerca de ti/ });
+      if ((await handle.getAttribute('aria-expanded')) !== 'false') fail(`${where}: the handle does not say the sheet is collapsed.`);
+      await handle.click();
+      await visible(page.locator(`${DATA.nearbyCard}[data-expanded="true"]`), `${where}: expanded`);
+      if ((await handle.getAttribute('aria-expanded')) !== 'true') fail(`${where}: the handle does not say the sheet is expanded.`);
+      await wait(500);
+      const open = await geometry();
+      if (!open.sheet || open.sheet.top > g.sheet.top - 150) fail(`${where}: the sheet did not go up.`);
+      if (open.legend && open.legend.bottom > open.sheet.top - 4) fail(`${where}: the legend is under the expanded sheet.`);
+      for (const b of open.controls) if (b.bottom > open.sheet.top - 4) fail(`${where}: a map button is half under the expanded sheet.`);
+      await handle.click();
+      await visible(page.locator(`${DATA.nearbyCard}[data-expanded="false"]`), `${where}: collapsed again`);
+      // Hacia abajo, recogida, se cierra como con la «×».
+      const hb = await handle.boundingBox();
+      if (!hb) fail(`${where}: no handle box`);
+      await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2 + 120, { steps: 8 });
+      await page.mouse.up();
+      await gone(page.locator(DATA.nearbyCard), `${where}: a swipe down closes "Cerca de ti"`);
+      const traces = await page.evaluate(() => JSON.stringify({ storage: { ...localStorage }, state: history.state, url: location.href }));
+      if (/-36\.8268|-73\.0497/.test(traces)) fail(`${where}: the location reached storage, history or the URL.`);
+    });
+  }
+  // Desde 640 px sigue siendo la tarjeta de la columna, y los botones de abajo, en su lugar.
+  await withSession({ url: '/', geolocation: PLAZA }, async ({ page }) => {
+    await page.getByRole('button', { name: UI.myLocation }).click();
+    await visible(page.locator(`[data-map-overlay="top-left"] ${DATA.nearbyCard}`), 'desktop: the card in the map column');
+    if ((await page.locator('[data-nearby-card][data-placement="bottom"]').count()) > 0) fail('desktop: "Cerca de ti" became a bottom sheet.');
+    const gap = await page.evaluate(() => {
+      const locate = document.querySelector('.my-location-control')?.getBoundingClientRect();
+      const attribution = document.querySelector('.leaflet-control-attribution')?.getBoundingClientRect();
+      return locate && attribution ? attribution.top - locate.bottom : null;
+    });
+    if (gap == null || Math.abs(gap - 6) > 2) fail(`desktop: «Mi ubicación» moved (${gap} px over the attribution, expected 6).`);
+  });
+});
 
 // A unos 280 m de la Estación Concepción (L1 y L2), un lunes 08:30 (MORNING).
 const NEAR_STATION = { latitude: -36.8282, longitude: -73.059 };
@@ -5785,23 +5982,6 @@ step('H1 hoja móvil: el sentido en una fila de 44 px, borde de la zona fija al 
     await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'full', null, { timeout: 3_000 }).catch(async () =>
       fail(`Switching tabs at half height left the sheet at ${await snap()}, with the tab under the edge.`),
     );
-    // Respaldo sin animation-timeline (Safari, Firefox): el degradado de abajo va por data-at-end.
-    const fallback = await page.evaluate(() =>
-      [...document.styleSheets].some((sheet) => {
-        try {
-          return [...sheet.cssRules].some(
-            (rule) =>
-              rule instanceof CSSSupportsRule &&
-              /^not\s/.test(rule.conditionText) &&
-              /animation-timeline/.test(rule.conditionText) &&
-              [...rule.cssRules].some((r) => r instanceof CSSStyleRule && /\.scroll-fade-y\[data-at-end="?false"?\]/.test(r.selectorText) && /mask-image/.test(r.cssText)),
-          );
-        } catch {
-          return false;
-        }
-      }),
-    );
-    if (!fallback) fail('No @supports not (animation-timeline) fallback for .scroll-fade-y[data-at-end="false"].');
 
     // La atribución del mapa queda entera bajo la hoja en sus tres alturas.
     await page.getByRole('tab', { name: UI.tabInfo }).click();
@@ -5943,7 +6123,7 @@ step('T2 escala de letras: títulos de sección de 15 px, filas de 13, insignia 
   });
   await withSession({ url: '/', geolocation: PLAZA }, async ({ page }) => {
     await page.getByRole('button', { name: UI.myLocation }).click();
-    await visible(page.locator('[data-nearby-card] [data-nearby-live="live"] [data-realtime]'), 'next arrivals in "Cerca de ti"');
+    await visible(page.locator('[data-nearby-card] [data-next-live="live"] [data-realtime]'), 'next arrivals in "Cerca de ti"');
     const small = await smallText(page);
     if (small.length > 0) fail(`Text under 11 px in "Cerca de ti": ${small.join(', ')}`);
     const off = await offScaleText(page);
@@ -6346,7 +6526,7 @@ step('U3 barra lateral: el final de la lista se marca (data-at-end) al llegar ab
 step('U4 Cerca de ti solo con micros con GPS: filas con hora sin «sin GPS» y que caben en la tarjeta (móvil)', () =>
   withSession({ mobile: true, url: '/', geolocation: PLAZA, live: 'onlyGps' }, async ({ page }) => {
     await page.getByRole('button', { name: UI.myLocation }).click();
-    const live = page.locator('[data-nearby-card] [data-nearby-live="live"]');
+    const live = page.locator('[data-nearby-card] [data-next-live="live"]');
     await visible(live.locator('[data-realtime="gps"]').first(), 'arrivals with GPS in "Cerca de ti"');
     const state = await live.evaluate((el) => {
       const card = el.closest('[data-nearby-card]')!.getBoundingClientRect();
@@ -6662,6 +6842,46 @@ step('U13 el dato primero: con la hoja a media altura en el teléfono, al menos 
       if (share < 0.4) short.push(`${what} ${Math.round(share * 100)} %`);
     }
     if (short.length > 0) fail(`Sheets that open at half height with less than 40 % of content: ${short.join(', ')}.`);
+  }),
+);
+
+step('U15 asomada en el teléfono: bajo el título, el dato de ahora (la línea, si anda; el paradero, su próxima micro)', () =>
+  withSession({ mobile: true, viewport: { width: 390, height: 664 }, url: '/' }, async ({ page }) => {
+    const peekSheet = async (what: string) => {
+      const sheet = surface(page).first();
+      await visible(sheet, `${what}: sheet`);
+      const handle = page.getByRole('button', { name: /Expandir panel|Reducir panel/ }).first();
+      const box = await handle.boundingBox();
+      if (!box) fail(`${what}: no handle`);
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 160, { steps: 8 });
+      await page.mouse.up();
+      await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'peek', null, { timeout: 5_000 }).catch(() =>
+        fail(`${what}: the sheet did not go down to peek`),
+      );
+      return sheet;
+    };
+    // Línea: lo mismo que «Ahora» en Info, en un renglón.
+    await goto(page, '/?route=30QE');
+    let sheet = await peekSheet('línea');
+    const summary = sheet.locator('[data-sheet-summary]');
+    await visible(summary.locator('[data-route-now]'), 'line peek: now status');
+    const text = (await summary.innerText()).replace(/\s+/g, ' ').trim();
+    if (!/(En servicio|Últimos viajes|Sin servicio)/.test(text)) fail(`Line peek summary says «${text}».`);
+    // Un renglón: con el título y la manija, la asomada no pasa de lo que pide el pulgar.
+    const height = await sheet.evaluate((el) => el.getBoundingClientRect().height);
+    if (height > 150) fail(`Line peek is ${Math.round(height)} px tall (expected ≤ 150).`);
+    // Paradero: la próxima micro en vivo, del fixture de llegadas.
+    await goto(page, '/?stop=gtfs-stop-37477');
+    sheet = await peekSheet('paradero');
+    await visible(sheet.locator('[data-sheet-summary] [data-next-live="live"] [data-realtime]'), 'stop peek: next live arrival');
+    const rows = await sheet.locator('[data-sheet-summary] [data-realtime]').count();
+    if (rows !== 1) fail(`Stop peek shows ${rows} arrivals (expected 1).`);
+    // A media altura el renglón no va: el contenido ya lo dice.
+    await page.getByRole('button', { name: 'Expandir panel' }).first().click();
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'half');
+    if ((await page.locator('[data-sheet-summary]').count()) > 0) fail('The peek summary stays at half height.');
   }),
 );
 

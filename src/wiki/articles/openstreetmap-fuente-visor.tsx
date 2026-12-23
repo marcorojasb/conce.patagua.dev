@@ -11,12 +11,11 @@
 // existen. Migrar el pipeline a esas relations es trabajo futuro.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   KeyValueList,
-  PendingBanner,
+  Lead,
   Section,
   SourceLink,
   Sources,
@@ -35,36 +34,30 @@ export default function OpenstreetmapFuenteVisor() {
         confirmaron en Overpass el 16-may-2026 y no se han vuelto a cotejar.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25 (relations L1 y L2)"
-        items={[
-          { label: 'Licencia', value: 'ODbL 1.0' },
-          { label: 'Biotrén', value: 'L1 y L2 · estaciones y vía' },
-          { label: 'Relations', value: '6857223 · 6857222' },
-          { label: 'Interurbanos', value: 'Desde el GTFS, no OSM' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            OSM aporta la geografía que el GTFS no trae: estaciones y vía del
-            Biotrén, terminales, los caminos de Florida y Yumbel, capas y el basemap.
-          </>,
-          <>
-            Los trazados de 201, 401, 411 y 421 ya no salen de OSM: vienen del{' '}
-            <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">
-              GTFS oficial DTPR
-            </a>{' '}
-            desde el 24-nov-2026.
-          </>,
-          <>
-            El visor no consulta OSM en vivo. Los datos se generan al sincronizar,
-            y cada cambio queda como diff revisable.
-          </>,
-          <>Para corregir un dato, edita OSM: se verá en la siguiente sincronización.</>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25 (relations L1 y L2)"
+            items={[
+              { label: 'Licencia', value: 'ODbL 1.0' },
+              { label: 'Biotrén', value: 'L1 y L2 · estaciones y vía' },
+              { label: 'Relations', value: '6857223 · 6857222' },
+              { label: 'Interurbanos', value: 'Desde el GTFS, no OSM' },
+            ]}
+          />
+        }
+      >
+        <p>
+          <strong>OpenStreetMap</strong> (OSM) aporta la geografía que el GTFS no trae: las estaciones y la vía
+          del <a href="/wiki/biotren">Biotrén</a>, los terminales, los caminos de Florida y Yumbel, capas y el mapa
+          base. Los trazados de la 201, 401, 411 y 421 ya no salen de OSM: vienen
+          del <a href="/wiki/gtfs-gran-concepcion">GTFS oficial DTPR</a> desde el 24-nov-2026.
+        </p>
+        <p>
+          El visor no consulta OSM en vivo: los datos se generan al sincronizar y cada cambio queda como diff
+          revisable. Para corregir un dato, edita OSM; se verá en la siguiente sincronización.
+        </p>
+      </Lead>
 
       <Section title="Qué datos del visor vienen de OSM">
         <DataTable columns={['Dataset', 'Filtro y referencia OSM', 'Script · salida']}>
@@ -134,42 +127,6 @@ export default function OpenstreetmapFuenteVisor() {
         </p>
       </Section>
 
-      <CollapsibleSection title="Pipeline de generación">
-        <p>
-          Cada <code className="font-mono">fetch-*.ts</code> consulta Overpass al <em>build</em>, normaliza la respuesta y
-          escribe su <code className="font-mono">*.generated.ts</code>. El visor no depende de Overpass en runtime.{' '}
-          <code className="font-mono">sync:osm</code> corre en el workflow diario (06:30 UTC) y abre un pull request si hay cambios.
-        </p>
-        <ol className="ml-5 list-decimal space-y-1 text-[13px]">
-          <li>
-            <strong>Consulta.</strong> Overpass QL con <code className="font-mono">[out:json]</code>, con failover entre tres
-            mirrors (<code className="font-mono">scripts/lib/overpass.ts</code>), vía curl.
-          </li>
-          <li>
-            <strong>Geometría.</strong> Dijkstra por el grafo de la vía, entre nodos OSM reales. Simplificación
-            Ramer-Douglas-Peucker con tolerancia <code className="font-mono">5e-5</code>° (~5 m).
-          </li>
-          <li>
-            <strong>Citas.</strong> Cada estación y vértice conserva su tipo e ID de OSM. Ese stamp separa el dato
-            verificable de lo inventado.
-          </li>
-          <li>
-            <strong>Archivo y render.</strong> Banner <code className="font-mono">// AUTO-GENERATED</code> con fecha ISO.
-            Las capas pesadas entran con import dinámico. Leaflet dibuja en <code className="font-mono">conce-map.tsx</code>,
-            sobre el mapa base vectorial (MapLibre), con atribución «OpenFreeMap © OpenMapTiles © OSM».
-          </li>
-        </ol>
-        <p className="text-[12px] text-muted-foreground">
-          <code className="font-mono">npm run sync:osm</code> corre biotren, terminals, biotren-track, pois, wikidata,
-          cycleways, greenspace y schools. <code className="font-mono">sync:all</code> suma el GTFS.
-        </p>
-        <Sources>
-          <SourceLink href="https://wiki.openstreetmap.org/wiki/Overpass_API/Language_Guide">OSM Wiki · Overpass QL</SourceLink>
-          <SourceLink href="https://overpass-turbo.eu/">Overpass Turbo · sandbox</SourceLink>
-          <SourceLink href="https://en.wikipedia.org/wiki/Ramer%E2%80%93Douglas%E2%80%93Peucker_algorithm">Wikipedia · RDP</SourceLink>
-        </Sources>
-      </CollapsibleSection>
-
       <Section title="Modelo y licencia">
         <p>
           OSM no tiene «rutas» como el GTFS. Tiene <strong>nodos</strong>, <strong>vías</strong> y{' '}
@@ -222,7 +179,7 @@ export default function OpenstreetmapFuenteVisor() {
         </DataTable>
         <p className="text-[12px] text-muted-foreground">
           Complementarias: OSM aporta geografía; el GTFS aporta el servicio y su horario. Detalle en{' '}
-          <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">GTFS Gran Concepción</a>.
+          <a href="/wiki/gtfs-gran-concepcion">GTFS Gran Concepción</a>.
         </p>
       </Section>
 
@@ -260,7 +217,7 @@ export default function OpenstreetmapFuenteVisor() {
         />
         <p className="text-[12px] text-muted-foreground">
           Dato de OSM (paradero, estación, ref MOP): edita OSM. Dato del GTFS (paraderos, horarios): contacta a la DTPR,
-          según <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">GTFS Gran Concepción</a>.
+          según <a href="/wiki/gtfs-gran-concepcion">GTFS Gran Concepción</a>.
         </p>
       </CollapsibleSection>
 
@@ -351,20 +308,6 @@ export default function OpenstreetmapFuenteVisor() {
         />
       </CollapsibleSection>
 
-      <CollapsibleSection title="Vínculos con otros artículos">
-        <ul className="ml-5 list-disc space-y-1">
-          <li><a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">GTFS Gran Concepción</a>: la otra fuente estructural.</li>
-          <li><a href="/wiki/biotren-extensiones-proyectos" className="underline underline-offset-2">Biotrén y sus extensiones</a>: estaciones y trazado desde las relations 6857222 y 6857223.</li>
-          <li><a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">Ruta 201 Santa Juana</a>: trazado del GTFS desde nov-2026 (antes, waypoints OSM sobre la Ruta 156).</li>
-          <li><a href="/wiki/concepcion-tome" className="underline underline-offset-2">Concepción ↔ Tomé</a>: 401, 411 y 421 desde el GTFS.</li>
-          <li><a href="/wiki/concepcion-yumbel" className="underline underline-offset-2">Concepción ↔ Yumbel</a>: trazado aproximado por la Ruta 146 (relation 6582801) y la Q-630.</li>
-          <li><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>: trazado aproximado por la Ruta del Itata y por la 148, sobre calles de OSM.</li>
-          <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores de Transporte Público MOP del Biobío</a>: refs MOP de las Rutas 160 y 150 vía OSM.</li>
-          <li><a href="/wiki/seremitt-dtpr-biobio" className="underline underline-offset-2">SEREMITT Biobío y la DTPR</a>: publica el GTFS.</li>
-          <li><a href="/wiki/sobre-este-wiki" className="underline underline-offset-2">Sobre este wiki</a>: sin fuente abierta no entra al visor.</li>
-        </ul>
-      </CollapsibleSection>
-
       <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Cobertura de paraderos OSM (<code>highway=bus_stop</code>) frente a los 2.208 paraderos del GTFS que usa el visor.</li>
@@ -372,12 +315,13 @@ export default function OpenstreetmapFuenteVisor() {
           <li>Migración del pipeline Biotrén a route_master 6857222 / 6857223.</li>
           <li>Q-ids de Wikidata para estaciones, terminales y POIs que faltan.</li>
         </ul>
-        <PendingBanner>
-          Cierre: ronda de validación con OSMose sobre el bbox y barrido de Overpass de relations route=bus y route=train.
-        </PendingBanner>
+        <p>
+          Dónde buscarlos: una ronda de validación con OSMose sobre el área del visor y un barrido de Overpass de las
+          relations route=bus y route=train.
+        </p>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Fuentes">
+      <CollapsibleSection title="Bibliografía">
         <ul className="ml-5 list-disc space-y-1 text-[12px]">
           <li>
             <SourceLink href="https://www.openstreetmap.org/about">openstreetmap.org · acerca</SourceLink>
@@ -444,6 +388,42 @@ export default function OpenstreetmapFuenteVisor() {
             .
           </li>
         </ul>
+      </CollapsibleSection>
+
+      <CollapsibleSection title="Para programadores" printable={false}>
+        <p>
+          Cada <code className="font-mono">fetch-*.ts</code> consulta Overpass al <em>build</em>, normaliza la respuesta y
+          escribe su <code className="font-mono">*.generated.ts</code>. El visor no depende de Overpass en runtime.{' '}
+          <code className="font-mono">sync:osm</code> corre en el workflow diario (06:30 UTC) y abre un pull request si hay cambios.
+        </p>
+        <ol className="ml-5 list-decimal space-y-1 text-[13px]">
+          <li>
+            <strong>Consulta.</strong> Overpass QL con <code className="font-mono">[out:json]</code>, con failover entre tres
+            mirrors (<code className="font-mono">scripts/lib/overpass.ts</code>), vía curl.
+          </li>
+          <li>
+            <strong>Geometría.</strong> Dijkstra por el grafo de la vía, entre nodos OSM reales. Simplificación
+            Ramer-Douglas-Peucker con tolerancia <code className="font-mono">5e-5</code>° (~5 m).
+          </li>
+          <li>
+            <strong>Citas.</strong> Cada estación y vértice conserva su tipo e ID de OSM. Ese stamp separa el dato
+            verificable de lo inventado.
+          </li>
+          <li>
+            <strong>Archivo y render.</strong> Banner <code className="font-mono">// AUTO-GENERATED</code> con fecha ISO.
+            Las capas pesadas entran con import dinámico. Leaflet dibuja en <code className="font-mono">conce-map.tsx</code>,
+            sobre el mapa base vectorial (MapLibre), con atribución «OpenFreeMap © OpenMapTiles © OSM».
+          </li>
+        </ol>
+        <p className="text-[12px] text-muted-foreground">
+          <code className="font-mono">npm run sync:osm</code> corre biotren, terminals, biotren-track, pois, wikidata,
+          cycleways, greenspace y schools. <code className="font-mono">sync:all</code> suma el GTFS.
+        </p>
+        <Sources>
+          <SourceLink href="https://wiki.openstreetmap.org/wiki/Overpass_API/Language_Guide">OSM Wiki · Overpass QL</SourceLink>
+          <SourceLink href="https://overpass-turbo.eu/">Overpass Turbo · sandbox</SourceLink>
+          <SourceLink href="https://en.wikipedia.org/wiki/Ramer%E2%80%93Douglas%E2%80%93Peucker_algorithm">Wikipedia · RDP</SourceLink>
+        </Sources>
       </CollapsibleSection>
     </div>
   );

@@ -16,7 +16,15 @@
 // - `pause`: sin micros con GPS, pero a esta hora lo normal es verlas y nadie
 //   confirma una falla: todas en la cabecera, entre viajes. No se inventa nada.
 // - `off`: el GPS lo ve otras horas, pero a esta hora lo normal es que no
-//   ande ninguna (fuera de su servicio medido). Nada.
+//   ande ninguna (fuera de su servicio medido). Nada. También, antes que
+//   cualquier otro estado sin micros con GPS (con la fuente caída o una falla
+//   incluidas), fuera de su horario medido hoy: de la primera a la última
+//   micro de los días de este tipo (measuredDirectionWindow), con
+//   SERVICE_WINDOW_MARGIN_MIN de holgura, salvo que a esa hora la app lo dé
+//   sin GPS (`a` ≥ NO_GPS_HOUR_PCT: corre sin GPS). Sin esto, la hora del
+//   final del servicio, con una sola micro a medias, quedaba «sin GPS» y se
+//   estimaba como si siguiera el día (hábiles del 14 al 18 dic 2026: 15
+//   estimadas por momento fuera del servicio medido a las 22 y 12 a las 23).
 // - `pending`: aún no llega la primera respuesta del GPS de ese sentido.
 //
 // Por qué no la «Alerta GPS» de la app sola: entre las 7 y las 20 h, el 58 %
@@ -30,11 +38,20 @@
 // del día. Sin ninguna medición, un sentido sin micros queda en pausa: nunca se
 // inventan micros a ciegas.
 
+import type { MeasuredDirectionWindow } from '@/lib/measured-edges';
 import type { Anomalies } from '@/realtime/anomalies';
 import { NO_GPS_HOUR_PCT, type MeasuredDirection, type MeasuredFrequency } from '@/realtime/frequency';
 import { GPS_MAX_AGE_MS, vehicleAge, type GpsSelection, type RouteVehiclesState } from '@/realtime/route-vehicles';
 
 export type DirectionCoverage = 'gps' | 'no-gps' | 'pause' | 'off' | 'pending';
+
+/**
+ * Holgura del horario medido de un sentido, en minutos. Su primera y su
+ * última micro son la mediana de los días: en los hábiles del 14 al 18 dic
+ * 2026, la última de un día pasó más de 15 min después de esa mediana en el
+ * 5 % de los sentidos-día y la primera, más de 15 min antes, en el 2 %.
+ */
+export const SERVICE_WINDOW_MARGIN_MIN = 15;
 
 export interface GpsCoverageInput {
   /** Pares consultados → su sentido (gpsServicesFor). */
@@ -50,6 +67,10 @@ export interface GpsCoverageInput {
   fallback: MeasuredFrequency | null;
   /** Hora de reloj de Chile (serviceMoment). */
   hour: number;
+  /** Minuto del día de servicio de Chile (de madrugada pasa de 1440); sin él, no se mira el horario medido. */
+  minute?: number;
+  /** Cuándo corre un sentido según el GPS en los días del tipo de hoy («30QE#0»); null si no se sabe. */
+  windowOf?: (measuredKey: string) => MeasuredDirectionWindow | null;
   /** Lo que dicen ahora los detectores (currentAnomalies). */
   anomalies: Pick<Anomalies, 'outage' | 'lines'>;
 }
@@ -103,6 +124,16 @@ function usualState(key: string, hour: number, frequency: MeasuredFrequency | nu
   return 'pause';
 }
 
+/** Fuera del horario que el GPS mide para el sentido, y la app no dice que a esta hora corra sin GPS. */
+function outsideMeasuredService(key: string, input: GpsCoverageInput): boolean {
+  const { minute, windowOf, frequency, hour } = input;
+  if (minute == null || !windowOf) return false;
+  const window = windowOf(key);
+  if (!window) return false;
+  if (minute >= window.firstSeen - SERVICE_WINDOW_MARGIN_MIN && minute <= window.lastSeen + SERVICE_WINDOW_MARGIN_MIN) return false;
+  return (frequency?.directions.get(key)?.a?.[hour] ?? 0) < NO_GPS_HOUR_PCT;
+}
+
 export function gpsCoverage(input: GpsCoverageInput): GpsCoverage {
   const { routeByPair, codeOf, state, now, frequency, fallback, hour, anomalies } = input;
   const tallies = new Map<string, PairTally>();
@@ -131,6 +162,7 @@ export function gpsCoverage(input: GpsCoverageInput): GpsCoverage {
     const code = codeOf(tally.routeId);
     const measuredKey = code ? `${code}#${tally.directionId}` : null;
     if (tally.vehicles > 0) coverage = 'gps';
+    else if (measuredKey && outsideMeasuredService(measuredKey, input)) coverage = 'off';
     else if (sourceDown) coverage = 'no-gps';
     else if (tally.ok === 0 && tally.failed > 0) coverage = 'no-gps';
     else if (tally.ok === 0) coverage = 'pending';

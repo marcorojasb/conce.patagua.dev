@@ -444,6 +444,9 @@ async function runScenario(
       if (pathname === '/api/bypassed-stops') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"days":[],"lines":[]}' });
       }
+      if (pathname === '/api/official-notices') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"fetchedAt":null,"notices":[]}' });
+      }
       if (pathname === '/api/app-error') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"days":[],"bands":[],"hours":[],"bias":[],"typical":[],"p90":[],"n":[],"lines":[],"stops":{}}' });
       }

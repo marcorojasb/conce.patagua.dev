@@ -13,14 +13,16 @@ import { MAP_SIZE as CITY_SIZE } from '@/data/network-map-layout';
 import type { PosterTheme } from '@/brand/network-diagram-files';
 import { DIAGRAM_NODES, DIAGRAM_SIZE, EXTRA_EDGES, MIN_CORRIDOR_ROUTES, STREET_LABELS } from '@/data/network-diagram-layout';
 import { NETWORK_DIAGRAM } from '@/data/network-diagram.generated';
+import { biobioBridge } from '@/data/biobio-bridges';
+import { bridgeCrossingText } from '@/lib/bridge-crossings';
 import { MODE_POSTERS } from '@/brand/network-diagram-files';
 import { useCurrentTheme } from '@/hooks/use-theme';
 import { DiagramCard, DiagramDownloads, PosterDownloads } from '@/wiki/diagram-card';
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
+  Lead,
   Section,
   ServiceCode,
   SourceLink,
@@ -120,78 +122,56 @@ function CityMap() {
 export default function PlanoRedGranConcepcion() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
-      <FactStrip
-        snapshot="2026-12-07"
-        items={[
-          { label: 'Biotrén', value: `L1 · L2 · ${stations} estaciones` },
-          { label: 'Tramos de micros', value: `${drawn.length} con ${MIN_CORRIDOR_ROUTES} recorridos o más` },
-          { label: 'Interurbanos', value: NETWORK_DIAGRAM.interurban.map((n) => n.codes.join('/')).join(' · ') },
-          { label: 'Fuente', value: `GTFS de Transapp del ${feedDate}` },
-          {
-            label: 'Descargar',
-            value: (
-              <>
-                <a href={NETWORK_DIAGRAM_FILES.pdf} download className={LINK}>PDF</a>
-                {' · '}
-                <a href={NETWORK_DIAGRAM_FILES.png} download className={LINK}>PNG</a>
-                {' · '}
-                <a href={NETWORK_DIAGRAM_FILES.svg} download className={LINK}>SVG</a>
-              </>
-            ),
-          },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Un plano de la red entera en una hoja: las dos líneas del Biotrén, los corredores por donde pasan más
-            micros urbanas y los interurbanos a Santa Juana, Lota y Tomé.
-          </>,
-          <>
-            Es esquemático: las líneas van solo en horizontal, vertical o a 45 grados y las distancias no están a
-            escala. La costa y el río Biobío están como referencia, con sus cinco puentes numerados en el agua
-            y, en una clave, quiénes cruzan cada uno: el Juan Pablo II los interurbanos a Santa Juana y Lota, el
-            ferroviario la L2 y el Llacolén las micros urbanas a San Pedro.
-          </>,
-          <>
-            El Mall Plaza Trébol, al norte del centro por Paicaví, y el aeropuerto Carriel Sur son lugares clave,
-            con los tramos que llegan a cada uno; el 201 a Santa Juana va por la Ruta de la Madera, por la orilla del
-            Biobío, y para en Patagual.
-            En gris y cursiva van otras referencias para ubicarse, como el terminal de buses de Collao o la
-            Universidad de Concepción.
-          </>,
-          <>
-            Un tramo gris junta todas las micros urbanas que van de un lugar clave al siguiente; mientras más
-            ancho, más recorridos lo hacen. El detalle de cada línea está en el visor.
-          </>,
-          <>
-            El centro de Concepción no es un punto: va agrandado, como el damero entre Los Carrera, Prat, Chacabuco
-            y Paicaví, junto a la estación del Biotrén, y cada corredor entra por donde entra de verdad: 21 de Mayo,
-            que viene de Lorenzo Arenas entre la línea del tren y el río, por el poniente; Paicaví, Collao y el
-            camino a Penco por Los Carrera con Paicaví; y Llacolén y Pedro de Valdivia por el sur.
-          </>,
-          <>
-            Qué tramos se dibujan y cuántos recorridos lleva cada uno sale del GTFS de la app Transapp; la
-            ubicación de cada lugar en el plano es un diseño propio.
-          </>,
-          <>
-            Se puede descargar en PDF para imprimir en A2, en PNG y en SVG, y también en una versión oscura, sobre
-            fondo negro, que es la que se ve acá con el tema oscuro.
-          </>,
-          <>
-            Hay además un plano sobre la ciudad, en A1: las micros urbanas por las calles que de verdad recorren,
-            con el centro de Concepción ampliado.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-12-07"
+            items={[
+              { label: 'Biotrén', value: `L1 · L2 · ${stations} estaciones` },
+              { label: 'Tramos de micros', value: `${drawn.length} con ${MIN_CORRIDOR_ROUTES} recorridos o más` },
+              { label: 'Interurbanos', value: NETWORK_DIAGRAM.interurban.map((n) => n.codes.join('/')).join(' · ') },
+              { label: 'Fuente', value: `GTFS de Transapp del ${feedDate}` },
+              {
+                label: 'Descargar',
+                value: (
+                  <>
+                    <a href={NETWORK_DIAGRAM_FILES.pdf} download>PDF</a>
+                    {' · '}
+                    <a href={NETWORK_DIAGRAM_FILES.png} download>PNG</a>
+                    {' · '}
+                    <a href={NETWORK_DIAGRAM_FILES.svg} download>SVG</a>
+                  </>
+                ),
+              },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>plano esquemático de la red</strong> muestra el transporte público del Gran Concepción en una
+          hoja: las dos líneas del <a href="/wiki/biotren">Biotrén</a>, los corredores por donde pasan más{' '}
+          <a href="/wiki/micros-urbanas-gran-concepcion">micros urbanas</a> y los{' '}
+          <a href="/wiki/recorridos-interurbanos">interurbanos</a> a Santa Juana, Lota y Tomé. Es esquemático: las líneas van solo en horizontal,
+          vertical o a 45 grados y las distancias no están a escala.
+        </p>
+        <p>
+          Un tramo gris junta todas las micros urbanas que van de un lugar clave al siguiente; mientras más ancho, más
+          recorridos lo hacen, y el detalle de cada línea está en el visor. Qué tramos se dibujan y cuántos recorridos
+          lleva cada uno sale del GTFS de la app Transapp; la ubicación de cada lugar en el plano es un diseño propio.
+        </p>
+        <p>
+          Se puede descargar en PDF para imprimir en A2, en PNG y en SVG, y también en una versión oscura, sobre fondo
+          negro, que es la que se ve acá con el tema oscuro. Hay además un plano sobre la ciudad, en A1: las micros
+          urbanas por las calles que de verdad recorren, con el centro de Concepción ampliado.
+        </p>
+      </Lead>
 
       <figure className="space-y-2 md:-mx-8">
         <PosterFrame />
         <figcaption className="text-[12px] text-muted-foreground">
           Sin escala. Tramos con {MIN_CORRIDOR_ROUTES} recorridos urbanos o más según el GTFS de la app Transapp (copia del {feedDate}).
           Para imprimir, descarga el{' '}
-          <a href={NETWORK_DIAGRAM_FILES.pdf} download className={LINK}>
+          <a href={NETWORK_DIAGRAM_FILES.pdf} download>
             PDF
           </a>
           .
@@ -212,7 +192,7 @@ export default function PlanoRedGranConcepcion() {
       <Section title="Por medio de transporte">
         <p>
           El mismo plano, con un solo medio a la vez: el Biotrén con todas sus estaciones, los corredores de micros
-          urbanas y los interurbanos. Los buses rurales subsidiados van en un plano aparte, de toda la provincia
+          urbanas y los interurbanos. Los <a href="/wiki/servicios-rurales-subsidiados">buses rurales subsidiados</a> van en un plano aparte, de toda la provincia
           (de Caleta Chome a Florida y Espigado), con las localidades que une cada servicio según sus bases de
           licitación. Cada uno se descarga aparte, en los mismos tamaños que el de la red.
         </p>
@@ -240,8 +220,33 @@ export default function PlanoRedGranConcepcion() {
             comparten con las micros urbanas, y llevan sus códigos donde terminan.
           </li>
           <li>
+            <strong>Río y puentes</strong>: la costa y el río Biobío van como referencia, con sus cinco puentes
+            numerados en el agua de la desembocadura hacia arriba y, en una clave, quiénes cruzan cada uno según los
+            trazados del GTFS:
+            <ol className="mt-1 ml-5 list-decimal space-y-0.5">
+              {NETWORK_DIAGRAM.bridges.map((b) => (
+                <li key={b.id}>
+                  {biobioBridge(b.id).name}: {bridgeCrossingText(b.codes, biobioBridge(b.id).otherwise)}.
+                </li>
+              ))}
+            </ol>
+          </li>
+          <li>
+            <strong>Lugares clave</strong>: el Mall Plaza Trébol, al norte del centro por Paicaví, y el aeropuerto
+            Carriel Sur llevan los tramos que llegan a cada uno. El 201 a Santa Juana va por la Ruta de la Madera, por
+            la orilla del Biobío, y para en Patagual. En gris y cursiva van otras referencias para ubicarse, como el
+            terminal de buses de Collao o la Universidad de Concepción.
+          </li>
+          <li>
+            <strong>Centro de Concepción</strong>: no es un punto. Va agrandado, como el damero entre Los Carrera,
+            Prat, Chacabuco y Paicaví, junto a la estación del Biotrén, y cada corredor entra por donde entra de
+            verdad: 21 de Mayo, que viene de Lorenzo Arenas entre la línea del tren y el río, por el poniente;
+            Paicaví, Collao y el camino a Penco por Los Carrera con Paicaví; y Llacolén y Pedro de Valdivia por el
+            sur.
+          </li>
+          <li>
             Los colores y la letra son los del{' '}
-            <a href="/wiki/sistema-grafico" className={LINK}>
+            <a href="/wiki/sistema-grafico">
               sistema gráfico del visor
             </a>
             ; no son los de los planos de EFE, Red o la DTPR.
@@ -367,11 +372,11 @@ export default function PlanoRedGranConcepcion() {
           </li>
           <li>
             Las salidas: el GTFS de Transapp trae la red de 2026 pero no cada cuánto pasa cada línea (ver{' '}
-            <a href="/wiki/gtfs-gran-concepcion" className={LINK}>GTFS Gran Concepción</a>).
+            <a href="/wiki/gtfs-gran-concepcion">GTFS Gran Concepción</a>).
           </li>
           <li>
             Los interurbanos a Florida y Yumbel, que no están en el GTFS, y las extensiones del Biotrén en estudio
-            (ver <a href="/wiki/biotren-extensiones-proyectos" className={LINK}>proyectos</a>).
+            (ver <a href="/wiki/biotren-extensiones-proyectos">proyectos</a>).
           </li>
         </ul>
       </CollapsibleSection>

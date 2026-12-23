@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import { CONTACT_EMAIL, contactMailto } from '@/lib/contact';
 import { REPO_BASE } from '../article-page';
-import { ArticleSummary, DataTable, FactStrip, Section, SourceLink, Sources } from './_components';
+import { DataTable, FactStrip, Lead, Section, SourceLink, Sources } from './_components';
 
 function Rows({ rows }: { rows: [string, ReactNode][] }) {
   return rows.map(([what, where]) => (
@@ -21,30 +21,31 @@ const MAIL_LINK = 'underline underline-offset-2';
 export default function Contacto() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
-      <FactStrip
-        items={[
-          { label: 'Correo', value: CONTACT_EMAIL },
-          { label: 'Código', value: 'MIT' },
-          { label: 'Textos del wiki', value: 'CC BY 4.0' },
-          { label: 'Datos de terceros', value: 'Los términos de cada fuente' },
-          { label: 'Marca', value: 'Fuera de las licencias' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Para avisar de un error, proponer algo o preguntar por tus datos:{' '}
-            <a className={MAIL_LINK} href={contactMailto()}>
-              {CONTACT_EMAIL}
-            </a>
-            . No hace falta cuenta.
-          </>,
-          <>Un paradero o un recorrido mal en la red oficial se corrige en la DTPR; lugares y calles, en OpenStreetMap.</>,
-          <>El código es libre bajo la licencia MIT y los textos del wiki bajo CC BY 4.0: se pueden copiar y adaptar citando la fuente.</>,
-          <>Los datos de terceros siguen con los términos de su fuente, y el nombre y el logotipo del sitio no entran en esas licencias.</>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            items={[
+              { label: 'Correo', value: CONTACT_EMAIL },
+              { label: 'Código', value: 'MIT' },
+              { label: 'Textos del wiki', value: 'CC BY 4.0' },
+              { label: 'Datos de terceros', value: 'Los términos de cada fuente' },
+              { label: 'Marca', value: 'Fuera de las licencias' },
+            ]}
+          />
+        }
+      >
+        <p>
+          Para avisar de un error, proponer algo o preguntar por tus datos,
+          el <strong>contacto</strong> es <a className={MAIL_LINK} href={contactMailto()}>{CONTACT_EMAIL}</a>; no hace
+          falta cuenta. Un paradero o un recorrido mal en la red oficial se corrige en la DTPR, y los lugares y las
+          calles, en <a href="/wiki/openstreetmap-fuente-visor">OpenStreetMap</a>.
+        </p>
+        <p>
+          El código es libre bajo la licencia MIT y los textos del wiki bajo CC BY 4.0: se pueden copiar y adaptar
+          citando la fuente. Los datos de terceros siguen con los términos de su fuente, y el nombre y el logotipo del
+          sitio no entran en esas licencias.
+        </p>
+      </Lead>
 
       <Section title="Escribir">
         <p>

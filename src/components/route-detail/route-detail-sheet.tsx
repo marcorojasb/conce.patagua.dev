@@ -12,9 +12,9 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { StatusChip } from '@/components/ui/status-chip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DirectionGroup } from '@/components/route-detail/direction-group';
-import { InfoTab } from '@/components/route-detail/info-tab';
+import { InfoTab, useRouteNowStatus } from '@/components/route-detail/info-tab';
 import { ScheduleTab } from '@/components/route-detail/schedule-tab';
-import { pathKilometers, routeDirections } from '@/components/route-detail/schedule-data';
+import { pathKilometers, routeDirections, type NowStatus } from '@/components/route-detail/schedule-data';
 import { routeShareCard } from '@/components/route-detail/route-share-card';
 import { StopsTab } from '@/components/route-detail/stops-tab';
 import { useRouteSchedule } from '@/components/route-detail/use-route-schedule';
@@ -35,6 +35,7 @@ import {
 } from '@/lib/route-labels';
 import { routeReportMailto } from '@/lib/contact';
 import { cn } from '@/lib/utils';
+import type { Route } from '@/types/transport';
 import type { RouteDetailSheetProps, RouteTab } from '@/types/ui-contracts';
 
 // El diálogo y el dibujo de la pieza se cargan solo al abrirlo.
@@ -106,6 +107,7 @@ export function RouteDetailSheet({
   const modeLabel = lineName && fold(lineName) === fold(ROUTE_MODE_LABEL[mode]) ? null : ROUTE_MODE_LABEL[mode];
   const [shareCard, setShareCard] = useState<LineShareCard | null>(null);
   const symbols = useRouteSymbols(route);
+  const nowStatus = useRouteNowStatus(route, directions, schedule, now);
 
   return (
     <FloatingInfoPanel
@@ -121,6 +123,7 @@ export function RouteDetailSheet({
         ) : undefined
       }
       scroll={false}
+      summary={nowStatus ? <RouteNowSummary route={route} status={nowStatus} /> : undefined}
       eyebrowLine="badge"
       eyebrow={
         // Una sola línea, la de la insignia (30 px), a la altura de los íconos de
@@ -223,6 +226,20 @@ export function RouteDetailSheet({
         </Suspense>
       )}
     </FloatingInfoPanel>
+  );
+}
+
+/**
+ * Con la hoja asomada en el teléfono: la insignia (el eyebrow no se ve) y lo
+ * que dice «Ahora» en Info, en un renglón.
+ */
+function RouteNowSummary({ route, status }: { route: Route; status: NowStatus }) {
+  return (
+    <span className="flex flex-wrap items-center gap-x-1.5" data-route-now>
+      <RouteBadge code={routePillCode(route)} color={route.color} size="sm" />
+      <span className="font-medium">{status.value}</span>
+      <span className="whitespace-nowrap text-muted-foreground">· {status.detail}</span>
+    </span>
   );
 }
 

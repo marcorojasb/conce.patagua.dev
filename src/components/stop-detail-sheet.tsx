@@ -24,12 +24,14 @@ import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusChip } from '@/components/ui/status-chip';
+import { StatusDot } from '@/components/ui/status-dot';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { FavoriteButton } from '@/components/favorite-button';
 import { LiveArrivalsBlock, useLiveDirections } from '@/components/live-arrivals-block';
 import { PlanHereButtons } from '@/components/plan-here-buttons';
 import { SheetActions } from '@/components/sheet-actions';
 import { NextStopServicesBlock } from '@/components/next-stop-services';
+import { NextArrivals } from '@/components/next-arrivals';
 import { StopDetourNotice, useStopDetouredDirections } from '@/components/service-notice';
 import { StopAnomalyNotice } from '@/components/anomaly-notice';
 import { stopShareCard } from '@/components/stop-share-card';
@@ -154,6 +156,8 @@ export function StopDetailSheet({
     <FloatingInfoPanel
       chrome={chrome}
       title={stop.name}
+      // Asomada en el teléfono: la próxima micro, como en «Cerca de ti».
+      summary={liveTracked && hasRoutes ? <NextArrivals live={live} stopId={stop.id} lines={1} /> : undefined}
       eyebrow={
         <>
           <Pictogram kind={isBiotrenStation ? 'biotren' : stop.id === AIRPORT.stopId ? 'aeropuerto' : 'paradero'} />
@@ -419,7 +423,8 @@ function RoutesSection({
   routes: Route[];
   onSelectRoute: (id: string, directionId?: DirectionId) => void;
 }) {
-  const activeCount = routes.reduce((acc, r) => acc + (isRouteOperatingNow(r) ? 1 : 0), 0);
+  // Como en la barra lateral, solo se marca la excepción: las que están fuera de horario.
+  const offCount = routes.reduce((acc, r) => acc + (isRouteOperatingNow(r) ? 0 : 1), 0);
   const rows = routes.flatMap((route): Array<{ route: Route; direction: RouteDirection | null }> => {
     const here = directionsServing(route, stopId);
     if (here.length === 0) return [{ route, direction: null }];
@@ -429,10 +434,12 @@ function RoutesSection({
     <section aria-label="Recorridos que pasan">
       <SectionLabel
         aside={
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-live" aria-hidden />
-            {activeCount} de {routes.length} operando ahora
-          </span>
+          offCount > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-muted-foreground/40" aria-hidden />
+              {offCount} fuera de horario
+            </span>
+          )
         }
       >
         Recorridos que pasan
@@ -507,7 +514,6 @@ function RouteRow({
   const mode = routeMode(route);
   const active = isRouteOperatingNow(route);
   const ends = direction ? endsAt(direction.stops, stopId) : false;
-  const status = active ? 'Operando ahora' : 'Fuera de horario o sin datos';
   // Lo que la insignia no dice: la empresa si no es su nombre y, de un
   // interurbano, que lo es. «Micro» en cada fila no distinguía nada.
   const operator = routeOperatorNote(route);
@@ -531,14 +537,14 @@ function RouteRow({
               aria-hidden={operator ? undefined : true}
               aria-label={operator ? ROUTE_MODE_LABEL[mode] : undefined}
             />
-            <span className="truncate">{note}</span>
+            <span className="min-w-0 break-words">{note}</span>
           </>
         ) : undefined
       }
       trailing={
         <>
-          <span className={cn('size-2 shrink-0 rounded-full', active ? 'bg-live' : 'bg-muted-foreground/40')} title={status} aria-hidden />
-          <span className="sr-only">{status}</span>
+          {/* Lo normal es que opere: solo la que no, con su punto. */}
+          {!active && <StatusDot on={false} label="Fuera de horario o sin datos" />}
           <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
         </>
       }

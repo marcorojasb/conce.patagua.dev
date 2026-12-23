@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import L from 'leaflet';
-import { centerAlong, FramePace, installLiveZoom } from '@/components/map/live-zoom';
+import { centerAlong, FramePace, installLiveZoom, LiveCanvas } from '@/components/map/live-zoom';
+import { asCtx, RecordingContext } from '@/components/map/recording-context.fixtures';
 
 /** Dónde cae en la pantalla un punto fijo del suelo (px del zoom 0), con el centro del mapa en (0, 0). */
 const onScreen = (ground: L.Point, center: L.Point, zoomScale: number) => ground.subtract(center).multiplyBy(zoomScale);
@@ -149,5 +150,40 @@ describe('installLiveZoom', () => {
     expect(asked).toContain(15);
     remove();
     map.remove();
+  });
+});
+
+describe('LiveCanvas: un punto con su forma', () => {
+  const updateCircle = (LiveCanvas.prototype as unknown as { _updateCircle(this: unknown, layer: unknown): void })._updateCircle;
+
+  it('a mitad del gesto lo traza donde va en ese cuadro y de su tamaño, con la forma de `_traceShape`', () => {
+    const traced: Array<{ x: number; y: number; radius: number }> = [];
+    const fillStroke = vi.fn();
+    const point = L.point(100, 50);
+    const layer = {
+      options: {},
+      _point: point,
+      _radius: 4,
+      _empty: () => false,
+      _traceShape: (_ctx: CanvasRenderingContext2D, p: L.Point, radius: number) => traced.push({ x: p.x, y: p.y, radius }),
+    };
+    const renderer = {
+      _map: { getZoom: () => 15.5 },
+      _live: { scale: 2, x: 10, y: 5 },
+      _drawing: true,
+      _ctx: asCtx(new RecordingContext()),
+      _fillStroke: fillStroke,
+    };
+    updateCircle.call(renderer, layer);
+    expect(traced).toEqual([{ x: 210, y: 105, radius: 4 }]);
+    expect(fillStroke).toHaveBeenCalledOnce();
+    // Lo proyectado queda como estaba para el próximo cuadro.
+    expect(layer._point).toBe(point);
+    expect(layer._radius).toBe(4);
+
+    // Fuera de un gesto, donde se proyectó.
+    renderer._live = null as unknown as typeof renderer._live;
+    updateCircle.call(renderer, layer);
+    expect(traced[1]).toEqual({ x: 100, y: 50, radius: 4 });
   });
 });

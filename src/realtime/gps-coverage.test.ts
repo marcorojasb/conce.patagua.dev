@@ -147,6 +147,39 @@ describe('gpsCoverage', () => {
     const s = states(input({ frequency: frequency({ '30QE#0': measured(), '30QE#1': solo, '201#0': measured() }) }));
     expect(s['r-30#1']).toBe('no-gps');
   });
+
+  it('fuera de su horario medido de hoy (con 15 min de holgura) no se estima nada, ni con la fuente caída', () => {
+    // La 30E corre de 06:10 a 22:05; la 421 (que el GPS nunca midió por hora) pasa por sus paraderos de 07:00 a 20:00.
+    const windows: Record<string, { firstSeen: number; lastSeen: number }> = {
+      '30QE#1': { firstSeen: 6 * 60 + 10, lastSeen: 22 * 60 + 5 },
+      '421#0': { firstSeen: 7 * 60, lastSeen: 20 * 60 },
+    };
+    const windowOf = (key: string) => (windows[key] ? { firstDeparture: null, lastDeparture: null, ...windows[key] } : null);
+    const at = (minute: number, overrides: Partial<GpsCoverageInput> = {}) =>
+      states(input({ hour: Math.floor(minute / 60) % 24, minute, windowOf, ...overrides }));
+    // Con la fuente caída se estima todo lo que corre, hasta 15 min después de su última micro.
+    const caida = { state: { byService: {}, lastFailure: 'unavailable' as const } };
+    expect(at(22 * 60 + 15, caida)['r-30#1']).toBe('no-gps');
+    expect(at(22 * 60 + 25, caida)['r-30#1']).toBe('off');
+    expect(at(5 * 60 + 50, caida)['r-30#1']).toBe('off');
+    expect(at(6 * 60, caida)['r-30#1']).toBe('no-gps');
+    // La que el GPS nunca midió por hora, igual: solo dentro de lo que vio en sus paraderos.
+    expect(at(19 * 60 + 50)['r-421#0']).toBe('no-gps');
+    expect(at(20 * 60 + 30)['r-421#0']).toBe('off');
+    // Sin horario medido, como antes.
+    expect(at(20 * 60 + 30)['r-421#1']).toBe('no-gps');
+    // Una micro con GPS manda siempre.
+    expect(at(23 * 60)['r-30#0']).toBe('gps');
+  });
+
+  it('fuera de su horario medido pero con la app diciendo que corre sin GPS a esa hora, sin GPS', () => {
+    const late = measured({ a: hourly({ 23: 80 }) });
+    const windowOf = () => ({ firstDeparture: null, lastDeparture: null, firstSeen: 6 * 60, lastSeen: 22 * 60 });
+    const s = states(
+      input({ hour: 23, minute: 23 * 60 + 10, windowOf, frequency: frequency({ '30QE#0': measured(), '30QE#1': late, '201#0': measured() }) }),
+    );
+    expect(s['r-30#1']).toBe('no-gps');
+  });
 });
 
 describe('estimatesDirection', () => {

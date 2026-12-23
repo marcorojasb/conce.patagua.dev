@@ -5,11 +5,12 @@
 // tiene contrato de obras.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
+  Hatnote,
   KeyValueList,
+  Lead,
   NewsPulse,
   PendingBanner,
   Section,
@@ -25,6 +26,9 @@ import { TraceFigure } from '@/wiki/trace-figure';
 export default function BiotrenExtensionesProyectos() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
+      <Hatnote>
+        Este artículo trata de las extensiones en proyecto. El servicio de hoy va en <a href="/wiki/biotren">Biotrén</a>.
+      </Hatnote>
       <VerifiedBanner>
         <strong>Proyectos en estudio, no obras adjudicadas.</strong>{' '}
         Las extensiones a Penco-Lirquén y a Lota tienen estudios o
@@ -34,44 +38,38 @@ export default function BiotrenExtensionesProyectos() {
         proyección de EFE, no compromiso.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-12-14"
-        items={[
-          { label: 'Penco-Lirquén', value: 'estudios · servicio 2034 (proy.)' },
-          { label: 'Lota', value: 'ingeniería adjudicada 2025 · diseño a 2028' },
-          { label: 'Tomé', value: 'sin proyecto' },
-          { label: 'Carriel Sur', value: 'sin proyecto' },
-          { label: 'Mapa', value: <MapLink project="biotren-extension-coronel-lota">Tramo a Lota (proyecto)</MapLink> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            <strong>Penco-Lirquén (L1)</strong>: pasa a estudios de
-            factibilidad, ingeniería y evaluación ambiental. EFE Sur
-            estima US$ 210 M en total y US$ 16 M para esta etapa; obras
-            desde 2032 y operación en 2034.
-          </>,
-          <>
-            <strong>Lota (L2)</strong>: 9 km, 5 estaciones y US$ 155 M
-            (EFE, jun-2025); la ingeniería ya está adjudicada y termina
-            en 2028. Sin fecha de obras.
-          </>,
-          <>
-            <strong>Tomé y Carriel Sur</strong>: ideas sin estudio ni
-            recomendación satisfactoria (RS) del Ministerio de Desarrollo
-            Social y Familia (MDSF).
-          </>,
-          <>
-            En ago-2026 los alcaldes de Lota y Penco temieron que la
-            congelación de los corredores de bus afectara a estas
-            extensiones; no se ha confirmado ningún atraso. La carta Gantt
-            que citó Penco (obras 2029, entrega 2031) difiere de la de EFE
-            en octubre (2032 y 2034).
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-12-14"
+            items={[
+              { label: 'Penco-Lirquén', value: 'estudios · servicio 2034 (proy.)' },
+              { label: 'Lota', value: 'ingeniería adjudicada 2025 · diseño a 2028' },
+              { label: 'Tomé', value: 'sin proyecto' },
+              { label: 'Carriel Sur', value: 'sin proyecto' },
+              { label: 'Mapa', value: <MapLink project="biotren-extension-coronel-lota">Tramo a Lota (proyecto)</MapLink> },
+            ]}
+          />
+        }
+      >
+        <p>
+          Las <strong>extensiones del Biotrén</strong> son los proyectos para llevar el tren más allá de sus puntas de
+          hoy. La de <strong>Penco-Lirquén</strong>, en la L1, pasa a estudios de factibilidad, ingeniería y
+          evaluación ambiental: EFE Sur estima US$ 210 M en total y US$ 16 M para esta etapa, con obras desde 2032 y
+          operación en 2034.
+        </p>
+        <p>
+          La de <strong>Lota</strong>, en la L2, suma 9 km y 5 estaciones por US$ 155 M (EFE, jun-2025); su ingeniería
+          ya está adjudicada y termina en 2028, sin fecha de obras. Tomé y Carriel Sur son ideas sin estudio ni
+          recomendación satisfactoria (RS) del Ministerio de Desarrollo Social y Familia (MDSF).
+        </p>
+        <p>
+          En ago-2026 los alcaldes de Lota y Penco temieron que la congelación de
+          los <a href="/wiki/corredores-transporte-publico-mop-biobio">corredores de bus</a> afectara a estas
+          extensiones; no se ha confirmado ningún atraso. La carta Gantt que citó Penco (obras 2029, entrega 2031)
+          difiere de la que mostró EFE en octubre (2032 y 2034).
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[
@@ -157,16 +155,16 @@ export default function BiotrenExtensionesProyectos() {
         <p>
           Penco tiene hoy servicio de bus urbano (17MC, 30MB, 30NC, 30QE,
           31DF, 50YP, 62HM del{' '}
-          <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">
+          <a href="/wiki/gtfs-gran-concepcion">
             GTFS Gran Concepción
           </a>
           ) e interurbano de Transportes Tomé (401/411/421). Para el eje
           norte completo ver{' '}
-          <a href="/wiki/concepcion-tome" className="underline underline-offset-2">
+          <a href="/wiki/concepcion-tome">
             Concepción ↔ Tomé
           </a>
           ; para Lota,{' '}
-          <a href="/wiki/concepcion-coronel-lota" className="underline underline-offset-2">
+          <a href="/wiki/concepcion-coronel-lota">
             Concepción ↔ Coronel ↔ Lota
           </a>
           .
@@ -220,14 +218,14 @@ export default function BiotrenExtensionesProyectos() {
         />
         <p>
           No hay licitación de obras, y la extensión Penco-Lirquén avanza en estudios. El detalle del corredor está en{' '}
-          <a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">
+          <a href="/wiki/corredores-transporte-publico-mop-biobio">
             Corredores de Transporte Público MOP
           </a>
           .
         </p>
       </Section>
 
-      <Section title="Cobertura del visor">
+      <Section title="En el visor">
         <KeyValueList
           items={[
             [
@@ -251,7 +249,7 @@ export default function BiotrenExtensionesProyectos() {
               'En servicio',
               <>
                 L1 y L2 (ver{' '}
-                <a href="/wiki/biotren" className="underline underline-offset-2">
+                <a href="/wiki/biotren">
                   Biotrén
                 </a>
                 ).
@@ -262,7 +260,7 @@ export default function BiotrenExtensionesProyectos() {
         <TraceFigure project="biotren-extension-coronel-lota" ends={['Estación Coronel', 'Antigua estación Lota']} />
       </Section>
 
-      <CollapsibleSection title="Línea temporal">
+      <CollapsibleSection title="Cronología">
         <Timeline
           items={[
             {
@@ -322,29 +320,15 @@ export default function BiotrenExtensionesProyectos() {
         </p>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Vínculos, datos pendientes y contribución">
-        <ul className="ml-5 list-disc space-y-1 text-[13px]">
-          <li>
-            <a href="/wiki/biotren" className="underline underline-offset-2">Biotrén</a>
-            : servicio operativo, tarifas y horarios.
-          </li>
-          <li>
-            <a href="/wiki/perimetro-exclusion-tome" className="underline underline-offset-2">Perímetro de Exclusión de Tomé</a>
-            : régimen de bus que hoy cubre Concepción ↔ Penco ↔ Tomé.
-          </li>
-          <li>Pendientes: posición actual del MTT y del MOP sobre tren vs bus; documentos de planificación regional (PROT Biobío, PRMC).</li>
+      <CollapsibleSection title="Datos pendientes">
+        <ul className="ml-5 list-disc space-y-1">
+          <li>Posición actual del MTT y del MOP sobre tren o bus en cada corredor.</li>
+          <li>Documentos de planificación regional (PROT Biobío, PRMC).</li>
+          <li>Bases de las consultorías y carta Gantt actualizada.</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Vías de cierre: Ley de Transparencia a EFE Sur, SUBTRANS Biobío y
-          MDSF; cartas de las municipalidades de Penco, Tomé y Lota.
-        </p>
-        <p className="text-[13px]">
-          ¿Tienes bases de las consultorías o la carta Gantt actualizada?
-          Abre un pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/biotren-extensiones-proyectos.tsx">
-            github.com/marcorojasb/conce.patagua.dev
-          </SourceLink>
-          .
+        <p>
+          Dónde buscarlos: Ley de Transparencia a EFE Sur, a la SUBTRANS y al MDSF, y
+          cartas de las municipalidades de Penco, Tomé y Lota.
         </p>
       </CollapsibleSection>
     </div>

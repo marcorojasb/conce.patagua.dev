@@ -1,17 +1,12 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-  type MouseEvent as ReactMouseEvent,
-} from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { PlacePair } from '@/components/place-pair';
 import { SHEET_TOOL, SheetContext, type SheetControls } from '@/components/sheet-context';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useMapSheetInset } from '@/hooks/use-map-sheet-inset';
+import { useSheetDrag } from '@/hooks/use-sheet-drag';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
 import { nextCompact, nextSnap, shownSnap, toggleSnap, type SheetSnap } from '@/lib/sheet-snap';
 import { cn } from '@/lib/utils';
@@ -25,11 +20,6 @@ interface Props extends FloatingInfoPanelProps {
 // La única superficie a la vista: panel a la derecha en escritorio, hoja
 // inferior con tres alturas en móvil. "←" vuelve a la superficie anterior y
 // "×" al mapa; Escape lo maneja la navegación (use-view-state), no el panel.
-
-// Umbral de toque de iOS/Android (~10 px): un dedo que se corre un poco al
-// tocar la "×" sigue siendo un toque, no un arrastre.
-const DRAG_START_PX = 12;
-const DRAG_MIN_HEIGHT_PX = 72;
 
 // La hoja se apoya sobre la atribución del mapa (--sheet-bottom en index.css:
 // su alto más el safe-area) en vez de taparla a medias; las alturas descuentan
@@ -58,8 +48,8 @@ const VIEWPORT = '[data-radix-scroll-area-viewport]';
 
 /**
  * Borde de la zona fija de la ficha (`[data-scroll-edge]`): `data-scrolled`
- * cuando su área ya se bajó. El final del área (`data-at-end`) lo marca el
- * propio ScrollArea.
+ * cuando su área ya se bajó. Los bordes del área (`data-at-start`,
+ * `data-at-end`) los marca el propio ScrollArea.
  */
 function markScrolled(panel: HTMLElement, viewport: Element | null): void {
   const scrolled = String(viewport != null && viewport.scrollTop > 0);
@@ -80,20 +70,13 @@ function firstLine(back: boolean, eyebrow: boolean, line: 'text' | 'badge', peek
   return cn(line === 'badge' ? 'h-[30px]' : 'h-4', peek && 'max-sm:h-[22.5px]');
 }
 
-interface SheetDrag {
-  pointerId: number;
-  startY: number;
-  startHeight: number;
-  maxHeight: number;
-  dragging: boolean;
-}
-
 export function FloatingInfoPanel({
   chrome,
   title,
   description,
   eyebrow,
   eyebrowLine = 'text',
+  summary,
   titleIcon,
   titleActions,
   actions,
@@ -110,8 +93,6 @@ export function FloatingInfoPanel({
 }: Props) {
   const panelRef = useRef<HTMLElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<SheetDrag | null>(null);
-  const suppressClickRef = useRef(false);
 
   const dialogLabel = typeof title === 'string' ? title : 'Detalle';
   const [snap, setSnap] = useState<SheetSnap>('half');
@@ -161,100 +142,25 @@ export function FloatingInfoPanel({
     else setSnap(next);
   };
 
-  const resetSheetStyle = () => {
-    sheetRef.current?.style.removeProperty('height');
-    sheetRef.current?.style.removeProperty('transition');
-  };
-
-  const moveDrag = (pointerId: number, clientY: number, captureTarget: Element | null) => {
-    const drag = dragRef.current;
-    const sheet = sheetRef.current;
-    if (!drag || drag.pointerId !== pointerId || !sheet) return;
-    const dy = clientY - drag.startY;
-    if (!drag.dragging) {
-      if (Math.abs(dy) < DRAG_START_PX) return;
-      drag.dragging = true;
-      // La captura recién al confirmar el arrastre: capturar en pointerdown
-      // redirigiría el clic de la "×" o de las acciones al contenedor.
-      captureTarget?.setPointerCapture(pointerId);
-    }
-    // La hoja sigue al dedo sin transición; al soltar vuelve a la clase.
-    sheet.style.transition = 'none';
-    sheet.style.height = `${Math.min(drag.maxHeight, Math.max(DRAG_MIN_HEIGHT_PX, drag.startHeight - dy))}px`;
-  };
-
-  const endDrag = (pointerId: number, clientY: number) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== pointerId) return;
-    dragRef.current = null;
-    if (!drag.dragging) return;
-    resetSheetStyle();
-    const next = nextSnap(shown, clientY - drag.startY);
-    // Solo se descarta el clic si el arrastre cambió algo; un arrastre corto
-    // que vuelve a su alto deja pasar el toque.
-    suppressClickRef.current = next !== shown;
-    if (next !== shown) applySnap(next);
-  };
-
-  const onDragCancel = () => {
-    dragRef.current = null;
-    resetSheetStyle();
-  };
-
-  const onDragStart = (event: ReactPointerEvent<HTMLDivElement>) => {
-    suppressClickRef.current = false;
-    if (!event.isPrimary || event.button !== 0 || !sheetRef.current) return;
+  const drag = useSheetDrag({
+    sheetRef,
     // La hoja inferior solo existe bajo `sm`; desde ahí el panel flota a la
     // derecha y el gesto no aplica.
-    if (matchesMedia(SM_QUERY)) return;
-    if ((event.target as Element).closest('input, textarea, select')) return;
-    dragRef.current = {
-      pointerId: event.pointerId,
-      startY: event.clientY,
-      startHeight: sheetRef.current.getBoundingClientRect().height,
-      // Sobre la atribución del mapa (bottom de la hoja), como la altura completa.
-      maxHeight: window.innerHeight - DRAG_TOP_PX - parseFloat(getComputedStyle(sheetRef.current).bottom),
-      dragging: false,
-    };
-    // El dedo queda capturado solo por el elemento que tocó; el mouse no: al
-    // subir desde la manija (24 px, en el borde) sale de la zona antes del
-    // umbral y sus movimientos irían al mapa. Se sigue desde window hasta soltar.
-    if (event.pointerType === 'mouse') {
-      const onMove = (e: PointerEvent) => moveDrag(e.pointerId, e.clientY, null);
-      const onUp = (e: PointerEvent) => {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onUp);
-        if (e.type === 'pointercancel') onDragCancel();
-        else endDrag(e.pointerId, e.clientY);
-      };
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('pointercancel', onUp);
-    }
-  };
-
-  const onDragMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'mouse') return;
-    moveDrag(event.pointerId, event.clientY, event.currentTarget);
-  };
-
-  const onDragEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'mouse') return;
-    endDrag(event.pointerId, event.clientY);
-  };
-
-  // Un arrastre que empezó sobre un botón no debe terminar activándolo. Los
-  // clics de teclado (detail 0) nunca vienen de un arrastre: no se tocan.
-  const onDragClickCapture = (event: ReactMouseEvent) => {
-    if (!suppressClickRef.current || event.detail === 0) return;
-    suppressClickRef.current = false;
-    event.preventDefault();
-    event.stopPropagation();
-  };
+    enabled: () => !matchesMedia(SM_QUERY),
+    // Sobre la atribución del mapa (bottom de la hoja), como la altura completa.
+    maxHeight: (sheet) => window.innerHeight - DRAG_TOP_PX - parseFloat(getComputedStyle(sheet).bottom),
+    onRelease: (dy) => {
+      const next = nextSnap(shown, dy);
+      if (next === shown) return false;
+      applySnap(next);
+      return true;
+    },
+  });
 
   // La hoja existe solo bajo `sm`; en escritorio la ficha no sabe de alturas.
   const isSheet = !useMediaQuery(SM_QUERY, false);
+  // La leyenda y los botones de abajo del mapa van sobre la hoja, no a medias debajo.
+  useMapSheetInset(sheetRef, isSheet);
   // Una pestaña o un resultado recién pedido que quedaría bajo el borde sube
   // la hoja entera: con el encabezado de una ficha larga, la media altura de
   // un iPhone (664 px con las barras de Safari) no dejaba nada a la vista.
@@ -334,11 +240,11 @@ export function FloatingInfoPanel({
             entrega los verticales. */}
         <div
           className="relative touch-pan-x sm:touch-auto"
-          onPointerDown={onDragStart}
-          onPointerMove={onDragMove}
-          onPointerUp={onDragEnd}
-          onPointerCancel={onDragCancel}
-          onClickCapture={onDragClickCapture}
+          onPointerDown={drag.onPointerDown}
+          onPointerMove={drag.onPointerMove}
+          onPointerUp={drag.onPointerUp}
+          onPointerCancel={drag.onPointerCancel}
+          onClickCapture={drag.onClickCapture}
         >
           <button
             type="button"
@@ -424,6 +330,12 @@ export function FloatingInfoPanel({
                 {titleActions}
               </div>
             </div>
+            {/* Asomada en el teléfono: el dato de ahora bajo el título, en un renglón (el contenido no se ve). */}
+            {summary && peek && isSheet && (
+              <div data-sheet-summary className="mt-1.5 min-w-0 text-cuerpo leading-5">
+                {summary}
+              </div>
+            )}
             {(description || actions) && (
               // Se pliega con grid-rows 1fr → 0fr. El margen negativo con su
               // relleno deja dentro del recorte el anillo de foco y la zona de

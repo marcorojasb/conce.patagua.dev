@@ -155,6 +155,12 @@ export interface FloatingInfoPanelProps {
    * insignia de una línea (30 px). Los íconos se centran en esa línea.
    */
   eyebrowLine?: 'text' | 'badge';
+  /**
+   * El dato de ahora en un renglón (la próxima llegada, si la línea anda): solo
+   * con la hoja asomada en el teléfono, donde el contenido no se ve. A media
+   * altura lo dice el contenido y no se repite.
+   */
+  summary?: ReactNode;
   children: ReactNode;
   className?: string;
   contentClassName?: string;
@@ -465,6 +471,8 @@ export interface WelcomeCardProps {
 
 export interface SidebarProps {
   open: boolean;
+  /** En el teléfono: un diálogo sobre el mapa (App deja inerte lo de atrás). */
+  modal: boolean;
   onClose: () => void;
   routes: readonly Route[];
   /** En el mapa (sin aplicar el filtro de horario), en orden de agregado. */
@@ -479,6 +487,8 @@ export interface SidebarProps {
   selectedRouteId: string | null;
   onSelectRoute: (id: string) => void;
   onSelectStop: (id: string) => void;
+  /** «+N paraderos»: el buscador del visor con lo escrito. */
+  onSearchAll: (query: string) => void;
   onlyOperatingNow: boolean;
   onToggleOnlyOperatingNow: () => void;
   onOpenPlanner: () => void;
@@ -496,6 +506,10 @@ export interface HeaderProps {
   onSelectPlace: (place: { kind: 'poi' | 'terminal'; id: string }) => void;
   commandOpen: boolean;
   onCommandOpenChange: (open: boolean) => void;
+  /** Lo que el buscador trae escrito al abrirse desde «+N paraderos» de la barra (otro objeto cada vez). */
+  commandSeed: { query: string } | null;
+  /** Con la barra abierta como diálogo en el teléfono. */
+  inert?: boolean;
 }
 
 export interface RouteDetailSheetProps {

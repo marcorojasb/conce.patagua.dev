@@ -8,10 +8,10 @@
 // mar-2026 sin fuente primaria cerrada: ver PendingBanner.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
+  Lead,
   NewsPulse,
   PendingBanner,
   Section,
@@ -34,38 +34,33 @@ export default function SeremittDtprBiobio() {
         Biobío, sede, dotación y presupuesto ejecutado.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'SEREMI', value: 'Henry Campos Coa' },
-          { label: 'Desde', value: '~27-mar-2026' },
-          { label: 'Brazo técnico', value: 'DTPR / DPR Biobío' },
-          { label: 'Subsidios 2026', value: '> $93 mil millones' },
-          { label: 'Portal', value: 'dprbiobio.dpr.gob.cl' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            <strong>SEREMITT</strong> pone la vocería y las resoluciones
-            regionales. <strong>DTPR</strong> licita, paga subsidios y
-            fiscaliza. Son dos caras del MTT en la región.
-          </>,
-          <>
-            Titular: <strong>Henry Campos Coa</strong>, exalcalde de
-            Talcahuano, desde ~27-mar-2026 (Subtrans y Diario Concepción).
-          </>,
-          <>
-            Casi toda decisión de transporte del wiki pasa por una de las
-            dos: perímetros, BusPay, subsidios y licitaciones.
-          </>,
-          <>
-            Sin publicar todavía: director(a) regional de la DTPR, sede,
-            dotación y presupuesto ejecutado.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            items={[
+              { label: 'SEREMI', value: 'Henry Campos Coa' },
+              { label: 'Desde', value: '~27-mar-2026' },
+              { label: 'Brazo técnico', value: 'DTPR / DPR Biobío' },
+              { label: 'Subsidios 2026', value: '> $93 mil millones' },
+              { label: 'Portal', value: 'dprbiobio.dpr.gob.cl' },
+            ]}
+          />
+        }
+      >
+        <p>
+          La <strong>SEREMITT Biobío</strong> y la <strong>DTPR</strong> son las dos caras del MTT en la región: la
+          SEREMITT pone la vocería y las resoluciones regionales, y la DTPR licita, paga subsidios y fiscaliza. Casi
+          toda decisión de transporte de este wiki pasa por una de las
+          dos: <a href="/wiki/perimetro-exclusion-gran-concepcion-2024">perímetros</a>, <a href="/wiki/buspay">BusPay</a>, <a href="/wiki/subsidio-ley-20378">subsidios</a> y
+          licitaciones.
+        </p>
+        <p>
+          El seremi es <strong>Henry Campos Coa</strong>, exalcalde de Talcahuano, desde ~27-mar-2026 (Subtrans y
+          Diario Concepción). Aún no se publican el director o la directora regional de la DTPR, la sede, la dotación
+          ni el presupuesto ejecutado.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[
@@ -96,11 +91,11 @@ export default function SeremittDtprBiobio() {
         <p>
           Toda decisión del wiki sobre transporte público regional pasa por
           la SEREMITT o la DTPR. Ejemplos:{' '}
-          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className="underline underline-offset-2">PE Gran Concepción 2024</a>,{' '}
-          <a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">licitación Santa Juana</a>,{' '}
-          <a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>,{' '}
-          <a href="/wiki/concepcion-florida" className="underline underline-offset-2">subsidios a Florida</a> y{' '}
-          <a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores de Transporte Público MOP del Biobío</a>.
+          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024">PE Gran Concepción 2024</a>,{' '}
+          <a href="/wiki/ruta-201-santa-juana">licitación Santa Juana</a>,{' '}
+          <a href="/wiki/buspay">BusPay</a>,{' '}
+          <a href="/wiki/concepcion-florida">subsidios a Florida</a> y{' '}
+          <a href="/wiki/corredores-transporte-publico-mop-biobio">Corredores de Transporte Público MOP del Biobío</a>.
         </p>
         <p>
           Distinción clave: <strong>la SEREMITT no licita ni paga
@@ -203,7 +198,7 @@ export default function SeremittDtprBiobio() {
           <li><strong>DFL 343/1953</strong>: ley orgánica del antiguo MOP-Transportes; base histórica del MTT.</li>
           <li><strong>Ley 18.059 (1981)</strong>: el MTT como organismo rector del transporte terrestre.</li>
           <li><strong>Ley 18.696 (1988)</strong>: art. 3° habilita los perímetros de exclusión (PE GC 2024, Tomé, Coronel-Lota).</li>
-          <li><strong>Ley 20.378 (2009)</strong>: subsidio nacional; art. 4° cubre zonas aisladas y servicios licitados (ver <a href="/wiki/subsidio-ley-20378" className="underline underline-offset-2">subsidio</a>).</li>
+          <li><strong>Ley 20.378 (2009)</strong>: subsidio nacional; art. 4° cubre zonas aisladas y servicios licitados (ver <a href="/wiki/subsidio-ley-20378">subsidio</a>).</li>
           <li><strong>Ley 19.880 (2003)</strong>: procedimiento administrativo de los actos de la SEREMITT y la DTPR.</li>
           <li><strong>Ley 20.285 (2008)</strong>: transparencia activa y acceso a la información.</li>
         </ul>
@@ -221,32 +216,32 @@ export default function SeremittDtprBiobio() {
           <tr>
             <td className="px-3 py-2 font-medium">PE Gran Concepción 2024</td>
             <td className="px-3 py-2">Operativo desde 1-ene-2024 hasta 31-dic-2028. 36 unidades de negocio. Tarifa adulto $580.</td>
-            <td className="px-3 py-2"><a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className="underline underline-offset-2">Ver</a></td>
+            <td className="px-3 py-2"><a href="/wiki/perimetro-exclusion-gran-concepcion-2024">Ver</a></td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">PE Tomé</td>
             <td className="px-3 py-2">Decreto jul-2016. Operativo desde 10-mar-2022. Operador único Transportes Tomé.</td>
-            <td className="px-3 py-2"><a href="/wiki/concepcion-tome" className="underline underline-offset-2">Ver</a></td>
+            <td className="px-3 py-2"><a href="/wiki/concepcion-tome">Ver</a></td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Ruta 201 Santa Juana (ELC0007)</td>
             <td className="px-3 py-2">Adjudicada en 2024. Operativa desde 15-jul-2024. 23 buses.</td>
-            <td className="px-3 py-2"><a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">Ver</a></td>
+            <td className="px-3 py-2"><a href="/wiki/ruta-201-santa-juana">Ver</a></td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">BusPay</td>
             <td className="px-3 py-2">Adjudicado el 28-ene-2026. Marcha blanca desde el 1-dic-2026 según prensa.</td>
-            <td className="px-3 py-2"><a href="/wiki/buspay" className="underline underline-offset-2">Ver</a></td>
+            <td className="px-3 py-2"><a href="/wiki/buspay">Ver</a></td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Corredores MOP (Rutas 160 y 150)</td>
             <td className="px-3 py-2">Sin adjudicación. Desde ago-2026, anunciado como obra pública por Vialidad del MOP.</td>
-            <td className="px-3 py-2"><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Ver</a></td>
+            <td className="px-3 py-2"><a href="/wiki/corredores-transporte-publico-mop-biobio">Ver</a></td>
           </tr>
           <tr>
             <td className="px-3 py-2 font-medium">Florida</td>
             <td className="px-3 py-2">Capas subsidiadas desde oct-2025. Sin licitación del corredor troncal.</td>
-            <td className="px-3 py-2"><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Ver</a></td>
+            <td className="px-3 py-2"><a href="/wiki/concepcion-florida">Ver</a></td>
           </tr>
         </DataTable>
         <Sources>
@@ -309,6 +304,42 @@ export default function SeremittDtprBiobio() {
         </ul>
       </Section>
 
+      <CollapsibleSection title="Transparencia, datos abiertos y contacto">
+        <ul className="ml-5 list-disc space-y-1 text-[13px]">
+          <li><strong>Transparencia activa</strong>: contratos, viáticos, dotación y normativa en transparencia.gob.cl (filtrar por MTT).</li>
+          <li><strong>Solicitud Ley 20.285</strong>: portaltransparencia.cl. Plazo: 20 días hábiles, prorrogables. Útil para expedientes de licitación, padrón y ranking.</li>
+          <li><strong>Datos abiertos</strong>: GTFS oficial del Gran Concepción en dtpr.gob.cl (ver <a href="/wiki/gtfs-gran-concepcion">GTFS</a>).</li>
+          <li><strong>Diario Oficial</strong>: publica decretos de perímetros, adjudicaciones y tarifas.</li>
+          <li><strong>OIRS MTT</strong>: consultas y reclamos presenciales en Concepción y por formulario en mtt.gob.cl.</li>
+          <li><strong>Subtrans</strong>: comunicados centrales y licitaciones grandes que afectan al Biobío.</li>
+          <li><strong>Cortes de tránsito</strong>: la SEREMITT y la UOCT avisan los cortes por obras y eventos en Transporte Informa Biobío, sin licencia de datos declarada. El visor los lee cada hora (ver <a href="/wiki/ferias-libres">Ferias libres y desvíos</a>).</li>
+          <li><strong>Avisos al momento</strong>: la UOCT publica en X como @TTIBiobio choques, cortes y semáforos apagados, de 10 a 20 por día hábil, y la SEREMITT como @MTTBiobio los cambios de recorrido, muchas veces en una imagen. Desde diciembre de 2026 el visor los lee cada 5 min y los pone junto a los desvíos y tacos que ve el GPS.</li>
+        </ul>
+        <PendingBanner>
+          <strong>Dirección física y teléfono de la sede en Concepción sin cotejar.</strong>{' '}
+          Consultar en transparencia.gob.cl o en el call center del MTT.
+        </PendingBanner>
+        <Sources>
+          <SourceLink href="https://www.portaltransparencia.cl/PortalPdT/web/ministerio-de-transportes-y-telecomunicaciones">
+            Portal de Transparencia · MTT
+          </SourceLink>
+          <SourceLink href="https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/">
+            dtpr.gob.cl · GTFS Gran Concepción
+          </SourceLink>
+          <SourceLink href="https://datos.gob.cl/">
+            datos.gob.cl · Portal de Datos Abiertos
+          </SourceLink>
+          <SourceLink href="https://www.diariooficial.interior.gob.cl/">
+            Diario Oficial de la República de Chile
+          </SourceLink>
+          <SourceLink href="https://biobio.transporteinforma.cl/estado-de-la-movilidad/">
+            Transporte Informa Biobío · Estado de la movilidad
+          </SourceLink>
+          <SourceLink href="https://x.com/TTIBiobio">@TTIBiobio en X · UOCT Biobío</SourceLink>
+          <SourceLink href="https://x.com/MTTBiobio">@MTTBiobio en X · SEREMITT Biobío</SourceLink>
+        </Sources>
+      </CollapsibleSection>
+
       <CollapsibleSection title="Cronología">
         <Timeline
           items={[
@@ -337,60 +368,7 @@ export default function SeremittDtprBiobio() {
         />
       </CollapsibleSection>
 
-      <CollapsibleSection title="Transparencia, datos abiertos y contacto">
-        <ul className="ml-5 list-disc space-y-1 text-[13px]">
-          <li><strong>Transparencia activa</strong>: contratos, viáticos, dotación y normativa en transparencia.gob.cl (filtrar por MTT).</li>
-          <li><strong>Solicitud Ley 20.285</strong>: portaltransparencia.cl. Plazo: 20 días hábiles, prorrogables. Útil para expedientes de licitación, padrón y ranking.</li>
-          <li><strong>Datos abiertos</strong>: GTFS oficial del Gran Concepción en dtpr.gob.cl (ver <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">GTFS</a>).</li>
-          <li><strong>Diario Oficial</strong>: publica decretos de perímetros, adjudicaciones y tarifas.</li>
-          <li><strong>OIRS MTT</strong>: consultas y reclamos presenciales en Concepción y por formulario en mtt.gob.cl.</li>
-          <li><strong>Subtrans</strong>: comunicados centrales y licitaciones grandes que afectan al Biobío.</li>
-          <li><strong>Cortes de tránsito</strong>: la SEREMITT y la UOCT avisan los cortes por obras y eventos en Transporte Informa Biobío, sin licencia de datos declarada. El visor los lee cada hora (ver <a href="/wiki/ferias-libres" className="underline underline-offset-2">Ferias libres y desvíos</a>).</li>
-          <li><strong>Avisos al momento</strong>: la UOCT publica en X como @TTIBiobio choques, cortes y semáforos apagados, de 10 a 20 por día hábil, y la SEREMITT como @MTTBiobio los cambios de recorrido, muchas veces en una imagen. Desde diciembre de 2026 el visor los lee cada 5 min y los pone junto a los desvíos y tacos que ve el GPS.</li>
-        </ul>
-        <PendingBanner>
-          <strong>Dirección física y teléfono de la sede en Concepción sin cotejar.</strong>{' '}
-          Consultar en transparencia.gob.cl o en el call center del MTT.
-        </PendingBanner>
-        <Sources>
-          <SourceLink href="https://www.portaltransparencia.cl/PortalPdT/web/ministerio-de-transportes-y-telecomunicaciones">
-            Portal de Transparencia · MTT
-          </SourceLink>
-          <SourceLink href="https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/">
-            dtpr.gob.cl · GTFS Gran Concepción
-          </SourceLink>
-          <SourceLink href="https://datos.gob.cl/">
-            datos.gob.cl · Portal de Datos Abiertos
-          </SourceLink>
-          <SourceLink href="https://www.diariooficial.interior.gob.cl/">
-            Diario Oficial de la República de Chile
-          </SourceLink>
-          <SourceLink href="https://biobio.transporteinforma.cl/estado-de-la-movilidad/">
-            Transporte Informa Biobío · Estado de la movilidad
-          </SourceLink>
-          <SourceLink href="https://x.com/TTIBiobio">@TTIBiobio en X · UOCT Biobío</SourceLink>
-          <SourceLink href="https://x.com/MTTBiobio">@MTTBiobio en X · SEREMITT Biobío</SourceLink>
-        </Sources>
-      </CollapsibleSection>
-
-      <Section title="Vínculos con otros artículos">
-        <ul className="ml-5 list-disc space-y-1 text-[13px]">
-          <li><a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className="underline underline-offset-2">Perímetro de Exclusión del Gran Concepción 2024</a>: el régimen mayor de buses urbanos.</li>
-          <li><a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>: pago electrónico adjudicado en ene-2026.</li>
-          <li><a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">Ruta 201 Santa Juana</a>: licitación ELC0007, art. 4° Ley 20.378.</li>
-          <li><a href="/wiki/concepcion-tome" className="underline underline-offset-2">Concepción ↔ Tomé</a>: primer perímetro regional bajo la DTPR.</li>
-          <li><a href="/wiki/concepcion-florida" className="underline underline-offset-2">Concepción ↔ Florida</a>: capas subsidiadas sin licitar el troncal.</li>
-          <li><a href="/wiki/concepcion-yumbel" className="underline underline-offset-2">Concepción ↔ Yumbel</a>: corredor privado; solo autorizaciones individuales.</li>
-          <li><a href="/wiki/recorridos-interurbanos" className="underline underline-offset-2">Recorridos interurbanos</a>: índice de servicios, con y sin GTFS.</li>
-          <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className="underline underline-offset-2">Corredores MOP</a>: infraestructura del MOP; operación de buses coordinada por la SEREMITT.</li>
-          <li><a href="/wiki/biotren-extensiones-proyectos" className="underline underline-offset-2">Biotrén y sus extensiones</a>: integración intermodal con EFE.</li>
-          <li><a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">GTFS Gran Concepción</a>: feed estático que publica la DTPR.</li>
-          <li><a href="/wiki/subsidio-ley-20378" className="underline underline-offset-2">Subsidio Ley 20.378</a>: el marco de financiamiento.</li>
-          <li><a href="/wiki/sobre-este-wiki" className="underline underline-offset-2">Sobre este wiki</a>: por qué marcamos lo que no verificamos.</li>
-        </ul>
-      </Section>
-
-      <CollapsibleSection title="Datos pendientes y contribución">
+      <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Nombre y antecedentes del director(a) regional DTPR Biobío.</li>
           <li>Organigrama, dotación y dirección física de la SEREMITT y la DTPR Biobío.</li>
@@ -399,15 +377,8 @@ export default function SeremittDtprBiobio() {
           <li>Tramo exacto Fierro → Campos (titular intermedio en Transportes).</li>
           <li>Decretos MTT del PE GC 2024 y PE Tomé 2016: número y texto.</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Vía de cierre: <strong>Ley 20.285</strong> y transparencia.gob.cl.
-        </p>
-        <p className="text-[13px]">
-          Aportes: PR en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/seremitt-dtpr-biobio.tsx">
-            github.com/marcorojasb/conce.patagua.dev
-          </SourceLink>
-          .
+        <p>
+          Dónde buscarlos: Ley 20.285 y transparencia.gob.cl.
         </p>
       </CollapsibleSection>
     </div>
