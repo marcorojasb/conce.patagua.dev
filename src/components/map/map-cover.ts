@@ -7,7 +7,8 @@ import L from 'leaflet';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
 
 // Lo que tapa la superficie abierta ([data-surface]: panel derecho en
-// escritorio, hoja inferior en móvil), en px del contenedor del mapa. Al
+// escritorio, hoja inferior en móvil) o, sin ella, «Cerca de ti» como hoja de
+// abajo del teléfono ([data-map-sheet]), en px del contenedor del mapa. Al
 // centrar se descuenta para que lo pedido quede en la parte visible. Si la
 // superficie todavía no está en el DOM (se carga diferida), se usan las
 // medidas de diseño, las mismas de FloatingInfoPanel (380 px de ancho, 420
@@ -67,8 +68,13 @@ export function coveredBySurface(map: L.Map, surfaceOpen: boolean, maxTop = 0.35
   const rect = map.getContainer().getBoundingClientRect();
   const { top, left } = coveredByOverlay(rect, maxTop);
   const clampRight = (v: number) => Math.min(Math.max(0, v), rect.width * 0.7 - left);
-  if (!surfaceOpen) return { top, right: 0, bottom: 0, left };
   const clampBottom = (v: number) => Math.min(Math.max(0, v), rect.height * 0.8 - top);
+  if (!surfaceOpen) {
+    // Sin ficha, en el teléfono puede ir «Cerca de ti» como hoja de abajo ([data-map-sheet]).
+    const sheet = document.querySelector('[data-map-sheet]')?.getBoundingClientRect();
+    const bottom = sheet && sheet.width > 0 && sheet.height > 0 ? clampBottom(rect.bottom - sheet.top + COVER_GAP_PX) : 0;
+    return { top, right: 0, bottom, left };
+  }
   const surface = document.querySelector('[data-surface]')?.getBoundingClientRect();
   if (surface && surface.width > 0 && surface.height > 0) {
     // Panel a la derecha (escritorio) u hoja abajo (móvil), según dónde quedó.
