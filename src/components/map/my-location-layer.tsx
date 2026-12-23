@@ -39,7 +39,7 @@ const FIRST_FIX_ZOOM = 16;
 const NEARBY_FIT_ZOOM = { min: 15, max: FIRST_FIX_ZOOM };
 /** Los botones de abajo (leyenda, zoom) y la columna de la derecha, que no cuentan como tapados. */
 const NEARBY_FIT_CONTROLS_PX = 48;
-/** En el teléfono la tarjeta "Cerca de ti" alarga la columna de arriba: se descuenta hasta el 60 % del mapa. */
+/** Desde 640 px la tarjeta "Cerca de ti" alarga la columna de arriba: se descuenta hasta el 60 % del mapa (en el teléfono va abajo, como hoja). */
 const NEARBY_FIT_MAX_TOP = 0.6;
 /** Mientras se sigue, el mapa se mueve si el punto sale del 60 % central de lo visible. */
 const FOLLOW_INSET = 0.2;
