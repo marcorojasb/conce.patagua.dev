@@ -5041,6 +5041,11 @@ step('G3 un solo mapa con datos: conteos, estimadas solo donde no hay GPS y esta
     const legend = page.getByRole('region', { name: UI.legendRegion });
     await visible(legend.locator('[data-legend-symbol="gps-ahead"]').filter({ hasText: 'avance estimado' }), 'legend explains the dotted trail');
     for (const symbol of ['gps', 'estimate']) await visible(legend.locator(`[data-legend-symbol="${symbol}"]`), `legend row ${symbol}`);
+    // El Biotrén y la 302 no tienen medición propia: la barra lo cuenta junto a las estimadas.
+    await visible(
+      page.locator('[data-micros-status]').filter({ hasText: /\d+ estimadas?( · \d+)? sin medición/ }),
+      'estimates without their own measurement counted in the bar',
+    );
     await openGpsDetail(page);
     const status = page.locator(DATA.gpsStatus);
     for (const [line, state, text] of [

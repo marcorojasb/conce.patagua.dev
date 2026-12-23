@@ -354,6 +354,8 @@ export interface GpsLineStatus {
   vehicles: number;
   /** Estimadas que el mapa dibuja de la línea (sentidos sin GPS). */
   estimated?: number;
+  /** De esas, las que no salen con lo medido en su sentido («sin medición»). */
+  unmeasured?: number;
   /** 'no-gps' con micros listadas cuyo GPS pasó de 5 min: edad de la señal más reciente. */
   lastSignalAgeMs?: number;
 }
@@ -369,6 +371,11 @@ export interface GpsModeView {
   vehicles: number;
   /** Estimadas que dibuja el mapa (sentidos sin GPS y líneas que la fuente no sigue). */
   estimated: number;
+  /**
+   * De esas, las que no salen con lo medido en su sentido (programa corregido
+   * por la red, programa, itinerario o lista del operador).
+   */
+  unmeasured: number;
   stale: number;
   /** El GPS no está para nadie (la fuente no responde o el recolector no lo recibe): todo va estimado. */
   sourceDown: boolean;

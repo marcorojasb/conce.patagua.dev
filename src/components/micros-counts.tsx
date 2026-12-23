@@ -1,11 +1,13 @@
 // Las cifras de la barra «Ahora en el mapa» (micros-control.tsx): lo que
 // dibuja el mapa, cada cifra con la forma que tiene en él («706 con GPS ·
-// hace 12 s» y «162 estimadas») y, sin micros, por qué.
+// hace 12 s» y «20 estimadas · 16 sin medición») y, sin micros, por qué.
+// «sin medición»: las estimadas que no salen con lo que midió el GPS en su
+// sentido (la 302, la 304 y el Biotrén siempre), las menos confiables.
 
 import type { ReactNode } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { VehicleSwatch } from '@/components/map/map-swatches';
-import { plural } from '@/lib/micros-meta';
+import { estimatesText } from '@/lib/micros-meta';
 import type { GpsHeadline } from '@/realtime/gps-mode-summary';
 import { formatAge } from '@/realtime/live-arrivals';
 import type { GpsModeView } from '@/types/ui-contracts';
@@ -83,7 +85,7 @@ export function MicrosCounts({
         lines.push(
           <>
             {icon(<VehicleSwatch kind="estimate" size={16} />)}
-            {plural(gps.estimated, 'estimada', 'estimadas')}
+            {estimatesText(gps.estimated, gps.unmeasured)}
           </>,
         );
       }

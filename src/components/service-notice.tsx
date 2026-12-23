@@ -120,7 +120,6 @@ import { anomalyGroup, anomalyNoticeIds, anomalyTitle, isAnomalyGroup, OUTAGE_ID
 import { stopCode } from '@/lib/stop-lines';
 import type { StopDetourKind } from '@/lib/stop-schedule-list';
 import { cn } from '@/lib/utils';
-import { ANOMALIES_IDLE_REFRESH_MS } from '@/realtime/anomalies';
 import { useBypassedStops } from '@/realtime/bypassed-stops';
 import { useGpsDetourSections } from '@/realtime/gps-detours';
 import { indexLiveServices, visorServiceNames } from '@/realtime/live-arrivals';
@@ -481,17 +480,19 @@ export const GPS_TITLE = 'Desvíos que ve el GPS';
  * ficha de avisos. `cortes`, los de hoy que no terminaron; el chip los cuenta
  * desde dos horas antes de que empiecen. `anomalies` es lo que no anda como
  * lo común: cada taco y cada línea que no pasa va en `ids`, pero el chip los
- * cuenta como un aviso por tipo (anomalyGroup). `every`: cada cuánto se
- * quiere al día eso último (con el chip solo, menos seguido).
+ * cuenta como un aviso por tipo (anomalyGroup).
  */
-export function useActiveNotices(
-  now: number,
-  every = ANOMALIES_IDLE_REFRESH_MS,
-): { notices: ServiceNotice[]; cortes: CorteOfDay[]; gps: GpsDetourSection[]; anomalies: ResolvedAnomalies; ids: string[] } {
+export function useActiveNotices(now: number): {
+  notices: ServiceNotice[];
+  cortes: CorteOfDay[];
+  gps: GpsDetourSection[];
+  anomalies: ResolvedAnomalies;
+  ids: string[];
+} {
   const notices = activeServiceNotices(now);
   const cortes = useCortes(now);
   const gps = useGpsDetours(now);
-  const anomalies = useResolvedAnomalies(true, every);
+  const anomalies = useResolvedAnomalies();
   const fresh = gps.some(isNewGpsDetour);
   const soon = cortes.some((c) => c.soon);
   return {
