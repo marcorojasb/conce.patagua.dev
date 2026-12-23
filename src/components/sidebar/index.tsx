@@ -19,6 +19,11 @@ import type { ListFilter, ListGroup } from './shared';
 import { useCatalog } from './use-catalog';
 import { useDialogFocus } from './use-dialog-focus';
 
+// El ancho de la barra, abierta o abriéndose: en el teléfono entra deslizándose
+// y en el computador se destapa. Lo de adentro mide siempre lo mismo, así la
+// lista se arma una vez y no en cada cuadro mientras se abre.
+const PANEL_WIDTH = 'w-[88vw] max-w-[340px] md:w-[320px] lg:w-[340px]';
+
 export function Sidebar({
   open,
   modal,
@@ -135,11 +140,12 @@ export function Sidebar({
       <aside
         ref={asideRef}
         className={cn(
-          'box-border flex h-full min-w-0 shrink-0 flex-col overflow-hidden border-r bg-background transition-[width,max-width,transform] duration-200 ease-out motion-reduce:transition-none',
-          'absolute inset-y-0 left-0 z-[35] shadow-xl md:relative md:z-auto md:shadow-none',
+          'absolute inset-y-0 left-0 z-[35] h-full shrink-0 overflow-hidden bg-background duration-200 ease-out motion-reduce:transition-none md:relative md:z-auto',
+          PANEL_WIDTH,
+          // La visibilidad espera solo al cerrar: al abrir, el foco entra de inmediato.
           open
-            ? 'w-[88vw] max-w-[340px] translate-x-0 md:w-[320px] md:max-w-[320px] lg:w-[340px] lg:max-w-[340px]'
-            : 'w-0 max-w-0 -translate-x-full border-r-0 md:translate-x-0',
+            ? 'shadow-xl transition-[width,transform] md:shadow-none'
+            : 'pointer-events-none invisible -translate-x-full transition-[width,transform,visibility] md:w-0 md:translate-x-0 lg:w-0',
         )}
         data-state={open ? 'open' : 'closed'}
         aria-hidden={!open}
@@ -159,8 +165,10 @@ export function Sidebar({
             }
           }}
           className={cn(
-            'flex h-full min-w-0 flex-col overflow-hidden outline-none transition-opacity',
-            open ? 'opacity-100' : 'pointer-events-none hidden opacity-0',
+            'flex h-full flex-col overflow-hidden border-r outline-none',
+            PANEL_WIDTH,
+            // Cerrada no se dibuja; donde el navegador lo sabe, recién cuando terminó de salir.
+            !open && 'hidden transition-[display] duration-200 [transition-behavior:allow-discrete] motion-reduce:transition-none',
           )}
         >
           {dialog && (
