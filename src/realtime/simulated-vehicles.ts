@@ -4,6 +4,10 @@
 // how often they pass, at that headway (src/lib/measured-departures.ts), and
 // the official EFE itineraries for Biotrén.
 //
+// Between its departure and its arrival, a GTFS trip advances segment by
+// segment at the pace the collector measured in the last hour when the map
+// has those speeds (src/realtime/estimate-advance.ts); otherwise, evenly.
+//
 // "Simulated" because the data source is the static schedule, not real GPS:
 // a bus shown at point X is where its scheduled trip *should* be at the
 // current moment assuming on-time service. Real-world delays, cancellations,
@@ -15,6 +19,7 @@ import { scheduleIndexWithHolidays } from '@/realtime/schedule-index';
 import type {
   LatLngTuple,
   Route,
+  RouteDirection,
   RouteSchedule,
   SimulatedVehicle,
   SimulationConfidence,
@@ -27,6 +32,8 @@ export interface SimulationRouteInput {
   routeId?: string;
   color: string;
   path: LatLngTuple[];
+  /** El sentido GTFS (trazado y paraderos), para avanzar tramo a tramo; el Biotrén no lo lleva. */
+  direction?: RouteDirection;
   directionLabel?: string;
   sourceKind?: SimulationSourceKind;
   confidence?: SimulationConfidence;
@@ -49,6 +56,7 @@ export function buildSimulationRoutes(routes: readonly Route[]): SimulationRoute
         routeId: route.id,
         color: route.color,
         path: direction.path,
+        direction,
         directionLabel: direction.variant ? `${direction.variant} → ${destination}` : `Hacia ${destination}`,
         sourceKind: 'gtfs',
         confidence: 'official',
@@ -146,13 +154,16 @@ function geometryFor(route: SimulationRouteInput): RouteGeometry {
  * given routes, using the per-direction schedule dataset. En un feriado, las
  * claves de `holidaySchedules` van con lo de ese día en él: las líneas de
  * Transapp, con el programa del domingo; las que tienen lista del operador,
- * con la de los festivos o, sin ella, con ese programa.
+ * con la de los festivos o, sin ella, con ese programa. `advance` da, por
+ * sentido, qué parte del trazado lleva recorrida un viaje que lleva tal parte
+ * de su duración; sin ella (o si da null para un sentido), avanza parejo.
  */
 export function computeActiveVehicles(
   now: Date,
   routes: SimulationRouteInput[],
   regularSchedules: Readonly<Record<string, RouteSchedule>>,
   holidaySchedules: Readonly<Record<string, RouteSchedule>> = {},
+  advance?: (route: SimulationRouteInput) => ((elapsed: number) => number) | null,
 ): SimulatedVehicle[] {
   const { day, minutes: nowMin } = chileClock(now);
   const yesterday = (day + 6) % 7;
@@ -166,6 +177,7 @@ export function computeActiveVehicles(
 
     const geom = geometryFor(route);
     if (geom.total === 0) continue;
+    let along: ((elapsed: number) => number) | null | undefined;
 
     // Viajes de hoy y los de ayer que siguen de madrugada: GTFS escribe esas
     // horas sobre 24:00 dentro del día de servicio anterior.
@@ -173,7 +185,9 @@ export function computeActiveVehicles(
       for (const [startMin, durationMin] of trips ?? []) {
         const elapsed = nowMin + offset - startMin;
         if (elapsed < 0 || elapsed > durationMin) continue;
-        const progress = elapsed / durationMin;
+        if (along === undefined) along = advance?.(route) ?? null;
+        // `progress` es la parte del trazado (la usa «Cerca de ti» para saber dónde va).
+        const progress = along ? along(elapsed / durationMin) : elapsed / durationMin;
         const pt = pointAtProgress(geom.path, geom.cumulative, geom.total, progress);
         out.push({
           id: `${route.id}|${startMin}`,

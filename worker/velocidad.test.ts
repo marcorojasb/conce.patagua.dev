@@ -14,10 +14,12 @@ import {
   readStatus,
   readService,
   readTravelTimes,
+  readXNotices,
   sourceIdFingerprint,
   speedRoutes,
   type OfficialNoticesBody,
   type ServiceBinding,
+  xNoticeTitle,
 } from './velocidad';
 
 const NETWORK = '3e1a4837d13c';
@@ -134,7 +136,7 @@ describe('worker/velocidad', () => {
     });
     const res = await speedRoutes(binding)['/api/detours'].GET!(new Request('https://x.test/api/detours'));
     expect(res.status).toBe(200);
-    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=300');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
     expect(await res.json()).toEqual({
       network: NETWORK,
       generatedAt: iso(10),
@@ -473,6 +475,38 @@ describe('worker/velocidad', () => {
     // Con la cuenta vencida, las que andan siguen sirviendo para marcar cada micro.
     const stale = readFleet({ ...fleet, generatedAt: new Date(Date.now() - 4 * 86_400_000).toISOString() });
     expect(stale).toMatchObject({ lines: [], routes: {}, power: {}, electricPlates: ['KXFT12', 'VPRL54'] });
+  });
+
+  it('sirve la foto de toda la red con la forma de /api/route-vehicles y 10 s de caché; una foto vieja es una falla', async () => {
+    const at = Date.now();
+    const binding = collector({
+      '/vehicles': {
+        at,
+        services: {
+          '24F:R': {
+            at: at - 10_000,
+            vehicles: [{ plate: 'PRUE10', lat: -36.8298, lng: -73.055, bearing: 239, reportedAt: at - 30_000, electric: true, universal: false }],
+          },
+        },
+      },
+    });
+    const res = await speedRoutes(binding)['/api/network-vehicles'].GET!(new Request('https://x.test/api/network-vehicles'));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=10');
+    expect(await res.json()).toEqual({
+      fetchedAt: at,
+      services: {
+        '24F:R': {
+          status: 'ok',
+          fetchedAt: at - 10_000,
+          vehicles: [{ plate: 'PRUE10', lat: -36.8298, lng: -73.055, bearing: 239, reportedAt: at - 30_000, resourceId: null, isElectric: true }],
+        },
+      },
+    });
+    expect(binding.paths).toEqual(['/vehicles']);
+    // El recolector parado: el visor consulta él todos los sentidos.
+    const stale = collector({ '/vehicles': { at: at - 10 * 60_000, services: {} } });
+    expect((await speedRoutes(stale)['/api/network-vehicles'].GET!(new Request('https://x.test/api/network-vehicles'))).status).toBe(502);
   });
 
   it('sirve los sentidos sin GPS según la app: líneas, sentidos y cuántos paraderos y micros, con 60 s de caché', async () => {
@@ -963,6 +997,8 @@ describe('worker/velocidad', () => {
     const w = h.map((v) => v / 2);
     const m = h.map((v) => (v ? 8.46 : 0));
     const n = h.map((v) => (v ? 30 : 0));
+    const t = h.map((v, hour) => (v ? 3_600 + hour * 60 : 0));
+    const r = h.map((v) => (v ? 2.456 : 0));
     // Como lo manda el recolector: 0 es «sin dato» en la primera y la última pasada.
     const stops = { s: ['51075', '51074', '51073'], f: [362, 365, 371], l: [1322, 1325, 0], d: [5, 5, 0] };
     const binding = collector({
@@ -975,8 +1011,9 @@ describe('worker/velocidad', () => {
         days: 5,
         pending: 0,
         directions: {
-          '401#0': { h, w, m, n, a: h.map((_, hour) => (hour === 7 ? 62 : 0)), ...stops, vehicles: ['ABCD12'] },
-          '401#1': { h, w, m, n, a: h.map(() => 0), ...stops, f: [362, 365] },
+          '401#0': { h, w, m, n, a: h.map((_, hour) => (hour === 7 ? 62 : 0)), t, r, ...stops, vehicles: ['ABCD12'] },
+          '401#1': { h, w, m, n, a: h.map(() => 0), t: h.map(() => 0), r: h.map(() => 0), ...stops, f: [362, 365] },
+          '402#0': { h, w, t: t.map((v) => (v ? 5 * 3_600 : 0)), r: r.map((v) => (v ? -1 : 0)) },
           '10TK#1': { h, w, m, n, a: h.map(() => 101) },
           '10AN#0': { h: h.slice(1), w, m },
           '11EQ#0': { h: h.map(() => 0), w: h.map(() => 0) },
@@ -996,8 +1033,11 @@ describe('worker/velocidad', () => {
       days: 5,
       source: 'service',
       directions: {
-        '401#0': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n, a: h.map((_, hour) => (hour === 7 ? 62 : 0)), ...stops, l: [1322, 1325, null] },
+        // Micros en ruta con centésimas.
+        '401#0': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n, a: h.map((_, hour) => (hour === 7 ? 62 : 0)), t, r: r.map((v) => (v ? 2.46 : 0)), ...stops, l: [1322, 1325, null] },
         '401#1': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n },
+        // Un viaje de más de 4 h no es un viaje, ni menos de 0 micros en ruta: el sentido queda con su frecuencia.
+        '402#0': { h, w },
         '10TK#1': { h, w, m: m.map((v) => (v ? 8.5 : 0)), n },
       },
     });
@@ -1288,12 +1328,13 @@ describe('worker/velocidad', () => {
       vi.useRealTimers();
     }
     expect(res.status).toBe(200);
-    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=300');
     const body = (await res.json()) as OfficialNoticesBody;
     expect(body.fetchedAt).toBe('2026-12-12T14:45:00.000Z');
     expect(body.notices.map((n) => n.id)).toEqual([slug, 'corrida-familiar', 'retorna-el-transito']);
     expect(body.notices[0]).toEqual({
       id: slug,
+      source: 'transporte-informa',
+      author: null,
       url: poda.url,
       title: 'Este sábado 12/12 se restringe el tránsito vehicular por la calle Abdón Cifuentes, por trabajos de poda',
       kind: 'Trabajos',
@@ -1302,8 +1343,10 @@ describe('worker/velocidad', () => {
       publishedAt: '2026-12-11T22:09:05.000Z',
       modifiedAt: '2026-12-11T22:09:05.000Z',
       closes: true,
+      blocks: true,
       from: '2026-12-12T12:00:00.000Z',
       to: '2026-12-12T19:00:00.000Z',
+      estimatedEnd: false,
       points: poda.points.slice(0, 2),
       lines: [],
       placed: 'mapa',
@@ -1320,14 +1363,125 @@ describe('worker/velocidad', () => {
       ],
       placed: 'calles',
     });
-    expect(body.notices[2]).toMatchObject({ closes: false, points: [], lines: [], placed: null });
-    expect(binding.paths).toEqual(['/official-notices']);
+    expect(body.notices[2]).toMatchObject({ closes: false, blocks: false, points: [], lines: [], placed: null });
+    // Sin X (el recolector no lo sirve): los de Transporte Informa, por menos tiempo.
+    expect(body.xFetchedAt).toBeNull();
+    expect(binding.paths.sort()).toEqual(['/official-notices', '/x-posts']);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
     // Uno que terminó sigue en la lista hasta un día después.
     const end = Date.parse(poda.to);
     expect(readOfficialNotices({ fetchedAt: null, notices: [poda] }, end + 86_400_000)?.notices).toHaveLength(1);
     expect(readOfficialNotices({ fetchedAt: null, notices: [poda] }, end + 86_400_000 + 60_000)?.notices).toEqual([]);
     expect(readOfficialNotices({ fetchedAt: 'ayer', notices: [] }, now)).toEqual({ fetchedAt: null, notices: [] });
     expect(readOfficialNotices({ fetchedAt: null }, now)).toBeNull();
+  });
+
+  it('suma los avisos de @TTIBiobio y @MTTBiobio en X: un aviso por evento ubicado, con la dirección del post armada con la cuenta y el id', async () => {
+    // El incendio de Chiguayante del lunes 21-12-2026, como lo dio GET /x-posts del recolector a las 12:30:
+    // su post de las 10:58 y el de las 12:28 que dice que volvió el tránsito.
+    const fire = {
+      id: '2135011983346880786',
+      account: 'TTIBiobio',
+      author: 'TTIBiobio',
+      postedAt: '2026-12-21T13:58:18.000Z',
+      text: 'PRECAUCIÓN (10:58) Atención de incendio estructural en local comercial de #Chiguayante suspende el tránsito en ambas vías de la Av. Manuel Rodríguez con calle Guacolda y en dirección a 8 Oriente.  Transporte particular es desviado por el corredor de #TransportePúblico hacia el cruce Santa Sofía.',
+      url: 'https://evil.example/',
+      kind: 'emergencia',
+      cuts: true,
+      comuna: 'Chiguayante',
+      streets: ['Manuel Rodríguez', 'Guacolda'],
+      placed: 'calles',
+    };
+    const back = { ...fire, id: '2135034835773141479', postedAt: '2026-12-21T15:29:06.000Z', text: 'ACTUALIZACIÓN (12:28) Retorna el tránsito vehicular.', kind: 'otro', cuts: false };
+    const place = { points: [[-36.9195, -73.0274], [-36.9182, -73.0279]], lines: [[[-36.9195, -73.0274], [-36.9187, -73.0279], [-36.9182, -73.0279]]] };
+    const event = {
+      id: fire.id,
+      posts: [fire.id, back.id],
+      kind: 'emergencia',
+      label: 'precaucion',
+      cuts: true,
+      buses: false,
+      from: '2026-12-21T13:58:00.000Z',
+      to: '2026-12-21T15:28:00.000Z',
+      until: 'terminado',
+      comuna: 'Chiguayante',
+      placed: 'calles',
+      ...place,
+    };
+    const crash = { ...fire, id: '2135100529844084902', postedAt: '2026-12-21T19:50:00.000Z', text: 'PRECAUCIÓN (16:50) Colisión en el Puente Juan Pablo II.', kind: 'choque', cuts: false, streets: ['Puente Juan Pablo II'], placed: 'puente' };
+    const xPosts = {
+      fetchedAt: { TTIBiobio: '2026-12-21T15:30:00.000Z', MTTBiobio: '2026-12-21T15:25:00.000Z' },
+      posts: [fire, back, crash, { ...fire, id: '2135324817830400059', kind: 'fluido' }, { ...fire, id: '2135000000000000001', author: 'no es una cuenta' }],
+      events: [
+        event,
+        // Un choque en un puente, sin hora de fin: no corta la calle y su fin es el estimado.
+        { ...event, id: crash.id, posts: [crash.id], kind: 'choque', cuts: false, from: '2026-12-21T19:50:00.000Z', to: '2026-12-21T21:50:00.000Z', until: 'estimado', placed: 'puente', points: [[-36.8317, -73.0995]], lines: [] },
+        // Tránsito fluido, sin dónde, de una cuenta que no es una cuenta, sin su post o un id que no es de X: fuera.
+        { ...event, id: '2135324817830400059', posts: ['2135324817830400059'], kind: 'fluido' },
+        { ...event, id: '2135011983346880787', posts: [] },
+        { ...event, id: '2135000000000000001', posts: ['2135000000000000001'] },
+        { ...event, points: [], lines: [] },
+        { ...event, id: '../../admin' },
+      ],
+    };
+    const binding = collector({ '/official-notices': { fetchedAt: '2026-12-21T15:00:00.000Z', notices: [] }, '/x-posts': xPosts });
+    const now = Date.parse('2026-12-21T20:00:00Z');
+    vi.useFakeTimers({ now, toFake: ['Date'] });
+    let res: Response;
+    try {
+      res = await speedRoutes(binding)['/api/official-notices'].GET!(new Request('https://x.test/api/official-notices'));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=300');
+    const body = (await res.json()) as OfficialNoticesBody;
+    expect(body.fetchedAt).toBe('2026-12-21T15:00:00.000Z');
+    expect(body.xFetchedAt).toBe('2026-12-21T15:30:00.000Z');
+    expect(body.notices.map((n) => n.id)).toEqual([`x-${fire.id}`, `x-${crash.id}`]);
+    expect(body.notices[0]).toEqual({
+      id: 'x-2135011983346880786',
+      source: 'x',
+      author: 'TTIBiobio',
+      url: 'https://x.com/TTIBiobio/status/2135011983346880786',
+      title:
+        'Atención de incendio estructural en local comercial de Chiguayante suspende el tránsito en ambas vías de la Av. Manuel Rodríguez con calle Guacolda y en dirección a 8 Oriente.',
+      kind: 'Emergencia',
+      comuna: 'Chiguayante',
+      streets: ['Manuel Rodríguez', 'Guacolda'],
+      publishedAt: fire.postedAt,
+      modifiedAt: back.postedAt,
+      closes: true,
+      blocks: true,
+      from: '2026-12-21T13:58:00.000Z',
+      to: '2026-12-21T15:28:00.000Z',
+      estimatedEnd: false,
+      ...place,
+      placed: 'calles',
+    });
+    expect(body.notices[1]).toMatchObject({ kind: 'Choque', streets: ['Puente Juan Pablo II'], blocks: false, estimatedEnd: true, lines: [] });
+    // Un día después de terminar, fuera; sin la lista de eventos, nada.
+    expect(readXNotices(xPosts, Date.parse(event.to) + 86_400_000 + 60_000)?.notices.map((n) => n.id)).toEqual([`x-${crash.id}`]);
+    expect(readXNotices({ posts: [] }, now)).toBeNull();
+    // Si el sitio no responde, van los de X; si ninguno, 502.
+    const onlyX = await speedRoutes(collector({ '/x-posts': xPosts }))['/api/official-notices'].GET!(new Request('https://x.test/api/official-notices'));
+    expect(onlyX.status).toBe(200);
+    expect(onlyX.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
+    expect(((await onlyX.json()) as OfficialNoticesBody).fetchedAt).toBeNull();
+    const none = await speedRoutes(collector({}))['/api/official-notices'].GET!(new Request('https://x.test/api/official-notices'));
+    expect(none.status).toBe(502);
+  });
+
+  it('el título de un post de X: sin su rótulo, enlaces ni «#», hasta su primer punto que no sea de «Av.»', () => {
+    expect(xNoticeTitle('18:10 #Precaución Semáforos apagados en Av. Bernardo O\'Higgins con calle Colo Colo en #Concepción. ⚠️ Transite con atención.')).toBe(
+      "Semáforos apagados en Av. Bernardo O'Higgins con calle Colo Colo en Concepción.",
+    );
+    expect(xNoticeTitle('🚍 ¡ATENCIÓN! Cambio de recorrido https://t.co/abc')).toBe('Cambio de recorrido');
+    expect(xNoticeTitle('AHORA (07:36) Tránsito lento en la Av. Blanco Encalada')).toBe('Tránsito lento en la Av. Blanco Encalada');
+    const long = xNoticeTitle(`ATENCIÓN ${'palabra '.repeat(60)}`)!;
+    expect(long.length).toBeLessThanOrEqual(201);
+    expect(long.endsWith('palabra…')).toBe(true);
+    expect(xNoticeTitle('ATENCIÓN (09:00)')).toBeNull();
   });
 
   it('sin el binding responde 503 y si el recolector falla, 502 sin guardar', async () => {

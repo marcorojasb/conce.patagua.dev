@@ -80,12 +80,25 @@ describe('desvíos del GPS que se repiten otros días a la misma hora', () => {
     const strip = notes[0].closest('[data-gps-detour]')?.querySelector('[data-detour-strip]');
     expect(strip?.textContent).toContain('Dejan el recorrido después de Serrano esq. Chacabuco');
     expect([...(strip?.querySelectorAll('[data-strip-row]') ?? [])].map((r) => r.getAttribute('data-strip-row'))).toEqual(['end', 'skipped', 'end']);
-    // Que puede no haber aviso oficial lo dice cada tramo nuevo, en su etiqueta, y no el que se repite.
-    expect(document.querySelector('[data-service-notice-details] > p')?.textContent).toBe('Lo mide el GPS de las micros.');
+    // Que puede no haber aviso oficial va una vez arriba; cada tramo nuevo lleva su etiqueta corta, y el que se repite, no.
+    expect(document.querySelector('[data-service-notice-details] > p')?.textContent).toBe('Un desvío nuevo puede no tener aviso oficial.');
     const fresh = [...document.querySelectorAll('[data-gps-detour="active"]')].filter((s) => s.querySelector('[data-gps-new]'));
     expect(fresh).toHaveLength(3);
-    expect(fresh[0].querySelector('[data-gps-new]')?.textContent).toBe('Puede no haber aviso oficial');
+    expect(fresh[0].querySelector('[data-gps-new]')?.textContent).toBe('Nuevo');
     expect(notes[0].closest('[data-gps-detour]')?.querySelector('[data-gps-new]')).toBeNull();
+  });
+
+  it('con un solo tramo, el detalle lleva su etiqueta: el resumen abierto no la muestra', () => {
+    const active = sections().filter((s) => s.endedAt == null);
+    const only = (section: (typeof active)[number]) => {
+      cleanup();
+      render(<GpsDetourDetails sections={[section]} now={NOW} onSelectRoute={() => {}} onSelectStop={() => {}} />);
+      return document.querySelector('[data-gps-detour="active"]')!;
+    };
+    expect(only(active.find((s) => s.repeats.length > 0)!).querySelector('[data-gps-repeats]')?.textContent).toBe('Se repite · ayer');
+    // Uno nuevo dice ahí mismo que puede no haber aviso oficial, no en una línea aparte.
+    expect(only(active.find((s) => s.repeats.length === 0)!).querySelector('[data-gps-new]')?.textContent).toMatch(/aviso oficial/);
+    expect(document.querySelector('[data-service-notice-details] > p')).toBeNull();
   });
 });
 
@@ -204,7 +217,7 @@ describe('desvíos del GPS junto a una feria libre de hoy', () => {
     expect(note.textContent).toBe('Feria libre · Av. Central · 07:00–16:00');
     const block = note.closest('[data-gps-detour]')!;
     expect(block.textContent).toMatch(/^No pasan por aquídesde las 08:35/);
-    expect(block.textContent).toContain('Al menos 8 micros con GPS se saltaron este paradero.');
+    expect(block.textContent).toContain('al menos 8 micros con GPS siguieron de largo');
     expect(block.textContent).not.toMatch(/puede no haber aviso oficial/i);
     // El tramo, con este paradero entre los que se saltan: son más de 3, los demás van contados y este con su nombre.
     const strip = block.querySelector('[data-detour-strip]')!;
@@ -525,15 +538,16 @@ describe('desvíos del GPS de una parte de las micros', () => {
     render(<GpsDetourDetails sections={partial()} now={NOW} onSelectRoute={() => {}} onSelectStop={() => {}} />);
     const [rios, reconquista] = [...document.querySelectorAll('[data-gps-detour]')];
     expect(rios.getAttribute('data-gps-passing')).toBe('2');
-    expect(rios.querySelector('h3')?.textContent).toBe('Pasan menos micros por estos 6 paraderosdesde las 08:35');
-    expect(rios.textContent).toContain('8 de cada 10 micros se desvían.');
+    expect(rios.querySelector('h3')?.textContent).toBe('Pasan menos micros por 6 paraderos');
+    expect([...rios.querySelectorAll('[data-fact]')].map((f) => f.textContent)).toEqual(['desde las 08:35', '8 de cada 10 micros se desvían']);
     expect(rios.querySelector('[data-tenths-meter]')?.getAttribute('data-tenths-meter')).toBe('8');
     expect(strip(rios)).toContain(FROM);
     expect(strip(rios)).toContain(TO);
     expect(rios.textContent).not.toMatch(/No pasan/);
     expect(reconquista.getAttribute('data-gps-detour')).toBe('ended');
     expect(reconquista.hasAttribute('data-gps-passing')).toBe(false);
-    expect(reconquista.querySelector('h3')?.textContent).toBe('Volvieron a pasar por este paraderoa las 10:31');
+    expect(reconquista.querySelector('h3')?.textContent).toMatch(/^Volvieron a pasar por [A-ZÁÉÍÓÚÑ]/);
+    expect(reconquista.querySelector('[data-fact="back"]')?.textContent).toBe('a las 10:31');
   });
 
   it('si no pasa ninguna o no se sabe, sigue diciendo que no pasan', () => {
@@ -542,7 +556,7 @@ describe('desvíos del GPS de una parte de las micros', () => {
       render(<GpsDetourDetails sections={[{ ...rios, recent }]} now={NOW} onSelectRoute={() => {}} onSelectStop={() => {}} />);
       const section = document.querySelector('[data-gps-detour]')!;
       expect(section.hasAttribute('data-gps-passing')).toBe(false);
-      expect(section.querySelector('h3')?.textContent).toBe('No pasan por estos 6 paraderosdesde las 08:35');
+      expect(section.querySelector('h3')?.textContent).toBe('No pasan por 6 paraderos');
       expect(strip(section)).toContain(FROM);
       expect(section.textContent).not.toContain('de cada 10');
       expect(section.querySelector('[data-tenths-meter]')).toBeNull();
@@ -563,8 +577,8 @@ describe('desvíos del GPS de una parte de las micros', () => {
     expect(document.querySelector('[data-gps-habit]')?.textContent).toBe('Lo de siempre · días hábiles · 17:00–20:00');
     expect(document.querySelector('[data-gps-repeats]')?.textContent).toBe('Se repite · ayer');
     expect([...document.querySelectorAll('[data-gps-detour] h3')].map((h) => h.textContent)).toEqual([
-      'Pasan menos micros por estos 6 paraderosdesde las 08:35',
-      'Pasan menos micros por estos 6 paraderosdesde las 08:35',
+      'Pasan menos micros por 6 paraderos',
+      'Pasan menos micros por 6 paraderos',
     ]);
   });
 
@@ -575,7 +589,7 @@ describe('desvíos del GPS de una parte de las micros', () => {
     const title = await screen.findByText('Pasan menos micros por aquí');
     const notice = title.closest('[data-gps-detour]')!;
     expect(notice.getAttribute('data-gps-passing')).toBe('2');
-    expect(notice.textContent).toContain('8 de cada 10 micros con GPS se desvían.');
+    expect(notice.textContent).toContain('8 de cada 10 micros se desvían');
     expect(notice.querySelector('[data-tenths-meter]')?.getAttribute('data-tenths-meter')).toBe('8');
     expect(strip(notice)).toContain(FROM);
     cleanup();
@@ -585,7 +599,7 @@ describe('desvíos del GPS de una parte de las micros', () => {
     render(<StopDetourNotice stopId={edge} routes={routesAt(edge)} onSelectRoute={() => {}} />);
     const edgeTitle = await screen.findByText('Pasan menos micros por aquí');
     expect(edgeTitle.closest('[data-gps-detour]')!.getAttribute('data-gps-passing')).toBe('1');
-    expect(edgeTitle.closest('[data-gps-detour]')!.textContent).toContain('9 de cada 10 micros con GPS se desvían.');
+    expect(edgeTitle.closest('[data-gps-detour]')!.textContent).toContain('9 de cada 10 micros se desvían');
   });
 
   it('la lista del paradero sabe que pasan menos: las líneas de ese desvío no van como que no pasan', async () => {
@@ -604,7 +618,7 @@ describe('desvíos del GPS de una parte de las micros', () => {
     render(<StopDetourNotice stopId={stopId} routes={routesAt(stopId)} onSelectRoute={() => {}} />);
     const title = await screen.findByText('Volvieron a pasar por aquí');
     const back = new Date(now - 29 * 60_000).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Santiago' });
-    expect(title.nextElementSibling?.textContent).toBe(`a las ${back}`);
+    expect(title.nextElementSibling?.querySelector('[data-fact="back"]')?.textContent).toBe(`a las ${back}`);
   });
 
   it('la ficha de la línea dice cuántas de cada 10 micros de ese sentido se van', async () => {
@@ -616,7 +630,8 @@ describe('desvíos del GPS de una parte de las micros', () => {
     expect(notice.textContent).toMatch(/^62N a [^:]+: pasan menos micros por \d+ paraderosdesde las \d\d:\d\d/);
     expect(strip(notice)).toContain(FROM);
     expect(strip(notice)).toContain(TO);
-    expect(notice.textContent).toContain('9 de cada 10 micros con GPS se desvían; otras 6 líneas hacen lo mismo.');
+    expect(notice.textContent).toContain('9 de cada 10 micros se desvían');
+    expect(notice.textContent).toContain('otras 6 líneas hacen lo mismo');
     expect(notice.querySelector('[data-tenths-meter]')?.getAttribute('data-tenths-meter')).toBe('9');
     expect(notice.querySelector('[data-gps-new]')?.textContent).toBe('Puede no haber aviso oficial');
   });
@@ -629,7 +644,7 @@ describe('desvíos del GPS de una parte de las micros', () => {
     const title = await screen.findByText(/: volvió a su recorrido$/);
     const notice = title.closest('[data-gps-detour]')!;
     const back = new Date(now - 29 * 60_000).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Santiago' });
-    expect(title.nextElementSibling?.textContent).toBe(`a las ${back}`);
+    expect(title.nextElementSibling?.querySelector('[data-fact="back"]')?.textContent).toBe(`a las ${back}`);
     expect(notice.textContent).toContain('Corral 958 esq. 976');
   });
 });

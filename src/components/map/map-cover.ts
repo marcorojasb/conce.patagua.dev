@@ -7,12 +7,15 @@ import L from 'leaflet';
 import { matchesMedia, SM_QUERY } from '@/lib/breakpoints';
 
 // Lo que tapa la superficie abierta ([data-surface]: panel derecho en
-// escritorio, hoja inferior en móvil), en px del contenedor del mapa. Al
+// escritorio, hoja inferior en móvil) o, sin ella, «Cerca de ti» como hoja de
+// abajo del teléfono ([data-map-sheet]), en px del contenedor del mapa. Al
 // centrar se descuenta para que lo pedido quede en la parte visible. Si la
 // superficie todavía no está en el DOM (se carga diferida), se usan las
 // medidas de diseño, las mismas de FloatingInfoPanel (380 px de ancho, 420
 // desde 1360): con otro ancho el encuadre cambiaba según cuánto tardara la
-// ficha en cargar. Nunca más del 70% del mapa.
+// ficha en cargar. Nunca más del 70 % del ancho ni del 80 % del alto: en un
+// teléfono de 664 px, la hoja a la mitad y «Micros en el mapa» con dos filas
+// tapan el 77 %, y con un tope menor la línea quedaba bajo la hoja.
 const COVER_GAP_PX = 12;
 const FALLBACK_PANEL = { right: 64, sheetRatio: 0.58, sheetBottom: 8 };
 
@@ -65,8 +68,13 @@ export function coveredBySurface(map: L.Map, surfaceOpen: boolean, maxTop = 0.35
   const rect = map.getContainer().getBoundingClientRect();
   const { top, left } = coveredByOverlay(rect, maxTop);
   const clampRight = (v: number) => Math.min(Math.max(0, v), rect.width * 0.7 - left);
-  if (!surfaceOpen) return { top, right: 0, bottom: 0, left };
-  const clampBottom = (v: number) => Math.min(Math.max(0, v), rect.height * 0.7 - top);
+  const clampBottom = (v: number) => Math.min(Math.max(0, v), rect.height * 0.8 - top);
+  if (!surfaceOpen) {
+    // Sin ficha, en el teléfono puede ir «Cerca de ti» como hoja de abajo ([data-map-sheet]).
+    const sheet = document.querySelector('[data-map-sheet]')?.getBoundingClientRect();
+    const bottom = sheet && sheet.width > 0 && sheet.height > 0 ? clampBottom(rect.bottom - sheet.top + COVER_GAP_PX) : 0;
+    return { top, right: 0, bottom, left };
+  }
   const surface = document.querySelector('[data-surface]')?.getBoundingClientRect();
   if (surface && surface.width > 0 && surface.height > 0) {
     // Panel a la derecha (escritorio) u hoja abajo (móvil), según dónde quedó.
@@ -135,4 +143,38 @@ export function fitInVisibleArea(
   const center = map.unproject(middle, zoom);
   if (reduceMotion) map.setView(center, zoom, { animate: false });
   else map.flyTo(center, zoom, { duration: 0.7 });
+}
+
+/** Cuánto lleva quieta la superficie antes de darla por acomodada. */
+const SETTLED_MS = 120;
+
+/**
+ * Avisa cuando la superficie aparece, se va o termina de cambiar de tamaño (la
+ * hoja que se arrastra, una ficha que carga): el mapa no se mueve, pero la
+ * parte a la vista ya es otra.
+ */
+export function watchSurface(onSettled: () => void): () => void {
+  let timer = 0;
+  let watched: Element | null = null;
+  const settle = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(onSettled, SETTLED_MS);
+  };
+  const resize = new ResizeObserver(settle);
+  const find = () => {
+    const surface = document.querySelector('[data-surface]');
+    if (surface === watched) return;
+    resize.disconnect();
+    watched = surface;
+    if (surface) resize.observe(surface);
+    else settle();
+  };
+  const appear = new MutationObserver(find);
+  appear.observe(document.body, { subtree: true, childList: true });
+  find();
+  return () => {
+    window.clearTimeout(timer);
+    resize.disconnect();
+    appear.disconnect();
+  };
 }

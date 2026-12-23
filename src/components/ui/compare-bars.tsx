@@ -32,6 +32,12 @@ interface Props {
   bars: CompareBar[];
   /** Tope común cuando varias comparaciones van una bajo otra; sin él, la mayor. */
   max?: number;
+  /**
+   * Con un tope común, las columnas del rótulo y la cifra a ancho fijo
+   * («grid-cols-[3.125rem_3.25rem_1fr]»): así todas las barras parten del
+   * mismo lugar y se comparan de un vistazo. Sin él, al ancho de lo escrito.
+   */
+  columns?: string;
   className?: string;
 }
 
@@ -41,19 +47,20 @@ export function barWidths(values: number[], max?: number): number[] {
   return values.map((v) => (top > 0 && v > 0 ? Math.max(3, Math.round((v / top) * 100)) : 0));
 }
 
-export function CompareBars({ bars, max, className }: Props) {
+export function CompareBars({ bars, max, columns, className }: Props) {
   const widths = barWidths(
     bars.map((b) => b.value),
     max,
   );
   return (
-    <span className={cn('grid grid-cols-[auto_auto_1fr] items-center gap-x-2 gap-y-1', className)} data-compare-bars>
+    <span className={cn('grid items-center gap-x-2 gap-y-1', columns ?? 'grid-cols-[auto_auto_1fr]', className)} data-compare-bars>
       {bars.map((bar, i) => (
         <span key={bar.key} className="contents">
-          <span className="text-nota leading-tight text-muted-foreground">{bar.label}</span>
+          <span className={cn('text-nota leading-tight text-muted-foreground', columns && 'whitespace-nowrap')}>{bar.label}</span>
           <span
             className={cn(
               'text-right tabular-nums leading-tight',
+              columns && 'whitespace-nowrap',
               bar.emphasis ? 'text-destacado font-semibold text-foreground' : 'text-cuerpo text-muted-foreground',
             )}
           >

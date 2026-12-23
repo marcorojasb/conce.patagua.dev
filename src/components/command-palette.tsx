@@ -20,9 +20,11 @@ import {
   CommandItem,
   CommandList,
   CommandShortcut,
+  SEARCH_DIALOG,
+  SEARCH_LIST,
 } from '@/components/ui/command';
-import { findRoute, ROUTES, ROUTES_BY_ID, ROUTE_TYPES, STOPS, useRoutesVersion } from '@/data/routes';
-import { useFavorites } from '@/components/favorite-button';
+import { ROUTES, ROUTES_BY_ID, ROUTE_TYPES, STOPS, useRoutesVersion } from '@/data/routes';
+import { useFavoriteItems, type FavoriteItems } from '@/hooks/use-favorite-items';
 import { findStop } from '@/lib/stop-index';
 import { getRecents, subscribeRecents } from '@/lib/recent-items';
 import {
@@ -36,7 +38,7 @@ import {
   routeRowText,
 } from '@/lib/route-labels';
 import { openPanel } from '@/hooks/use-view-state';
-import { searchStops, searchStopsByCode, stopLineRefs, type StopLineRef } from '@/lib/stop-search';
+import { findStops, rankStops, stopLineRefs, type StopLineRef } from '@/lib/stop-search';
 import { stopCode } from '@/lib/stop-lines';
 import { PANEL_LABELS } from '@/lib/view-state';
 import { ARTICLES } from '@/wiki/articles';
@@ -88,23 +90,23 @@ function RouteKind({ route }: { route: Route }) {
   );
 }
 
-// Bajo 640 px la paleta tapa la pantalla entera (sin el 18 % de arriba ni las
-// esquinas) para que la lista use el alto que deja el teclado; solo aquí, no
-// en ui/dialog. El flex en columna le pasa ese alto a la lista. Más ancha
-// (un teléfono horizontal, 844×390) sigue al 18 % y no pasa del borde de
-// abajo: la lista se acorta.
-const PALETTE_LAYOUT =
-  'flex max-h-[calc(82dvh-0.5rem)] flex-col [&>[cmdk-root]]:min-h-0 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none max-sm:border-0 max-sm:[&>[cmdk-root]]:flex-1';
-
 /** El grupo de recorridos con las columnas de una lista de filas de línea (LINE_COLUMNS de ui/list). */
 const ROUTE_GROUP =
   '[&_[cmdk-group-items]]:grid [&_[cmdk-group-items]]:grid-cols-[max-content_minmax(0,1fr)_auto] [&_[cmdk-group-items]]:gap-x-2';
-/** Cada resultado toma esas columnas: la insignia y el nombre salen de LineLabel (`contents`) y el tipo va a la derecha. */
-const ROUTE_ITEM = 'col-span-full grid grid-cols-subgrid';
+/**
+ * Cada resultado toma esas columnas y su fila (LINE_SUBGRID): la insignia y el
+ * nombre salen de LineLabel (`contents`) y el tipo va a la derecha. El alto
+ * mínimo de un resultado lo da un poste sin ancho en la celda de la insignia,
+ * no el min-h de CommandItem: dentro de una grilla, Safari no lo vuelve a medir.
+ */
+const ROUTE_ITEM =
+  "col-span-full grid min-h-0 grid-cols-subgrid grid-rows-subgrid before:col-start-1 before:row-start-1 before:h-7 before:content-[''] md:min-h-0 md:before:h-5 md:coarse:min-h-0 md:coarse:before:h-7 [&_[data-livery]]:col-start-1 [&_[data-livery]]:row-start-1";
 
 /** Paraderos a la vista: más largos que eso piden otra palabra. */
 const MAX_STOPS = 10;
 const MAX_PLACES = 5;
+
+const NO_FAVORITES: FavoriteItems = { routes: [], stops: [] };
 
 type RecentRow = { kind: 'route'; route: Route } | { kind: 'stop'; stop: StopWithRoutes };
 
@@ -162,7 +164,7 @@ const PLACES: Place[] = [
   ...TERMINALS.map((t) => ({ kind: 'terminal' as const, id: t.id, name: t.name, label: 'Terminal', Icon: TerminalPictogram })),
 ];
 
-type CommandPaletteProps = Pick<HeaderProps, 'onSelectRoute' | 'onSelectStop' | 'onSelectPlace'> & {
+type CommandPaletteProps = Pick<HeaderProps, 'onSelectRoute' | 'onSelectStop' | 'onSelectPlace' | 'commandSeed'> & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** El botón de la cabecera: adónde vuelve el foco si no había otro al abrir. */
@@ -175,9 +177,16 @@ export default function CommandPalette({
   onSelectRoute,
   onSelectStop,
   onSelectPlace,
+  commandSeed,
   searchButtonRef,
 }: CommandPaletteProps) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(commandSeed?.query ?? '');
+  // «+N paraderos» de la barra lo abre con lo escrito allá.
+  const [seenSeed, setSeenSeed] = useState(commandSeed);
+  if (commandSeed !== seenSeed) {
+    setSeenSeed(commandSeed);
+    if (commandSeed) setQuery(commandSeed.query);
+  }
   const setCommandOpen = onOpenChange;
   // Al cerrar sin elegir (Escape, fondo, «Cerrar buscador») el foco vuelve a
   // donde estaba al abrir, o al botón de la cabecera. Al elegir, la ficha que
@@ -208,32 +217,17 @@ export default function CommandPalette({
   // Sin importar signos ni el orden de las palabras ("salas ohiggins").
   const allStopMatches = useMemo(() => {
     void routesVersion;
-    if (!query.trim()) return STOPS.slice(0, 6);
-    // El código de la ficha («38520», «P38520») antes que los nombres.
-    const byCode = searchStopsByCode(STOPS, query);
-    const byName = searchStops(STOPS, query).filter((stop) => !byCode.includes(stop));
-    return byCode.concat(byName);
+    if (!query.trim()) return { items: STOPS.slice(0, 6), best: null };
+    return findStops(STOPS, query);
   }, [query, routesVersion]);
-  const stopMatches = allStopMatches.slice(0, MAX_STOPS);
+  const stopMatches = allStopMatches.items.slice(0, MAX_STOPS);
   // Con la misma búsqueda que los paraderos ("clinica biobio", "duoc").
-  const placeMatches = useMemo(() => (query.trim() ? searchStops(PLACES, query).slice(0, MAX_PLACES) : []), [query]);
-  const moreStops = allStopMatches.length - stopMatches.length;
+  const allPlaceMatches = useMemo(() => rankStops(PLACES, query), [query]);
+  const placeMatches = allPlaceMatches.slice(0, MAX_PLACES).map(({ item }) => item);
+  const moreStops = allStopMatches.items.length - stopMatches.length;
   // Sin escribir nada, primero los favoritos (la estrella de cada ficha, en este navegador).
-  const favorites = useFavorites();
-  const favoriteItems = useMemo(() => {
-    void routesVersion;
-    if (q) return { routes: [] as Route[], stops: [] as StopWithRoutes[] };
-    const routes = [
-      ...new Set(
-        favorites.lines.flatMap((code) => {
-          const match = findRoute(code);
-          return match ? [match.route] : [];
-        }),
-      ),
-    ];
-    const stops = favorites.stops.map((id) => findStop(id)).filter((stop): stop is StopWithRoutes => !!stop);
-    return { routes, stops };
-  }, [q, favorites, routesVersion]);
+  const allFavorites = useFavoriteItems();
+  const favoriteItems = q ? NO_FAVORITES : allFavorites;
   // Después, lo abierto hace poco en esta pestaña (solo en memoria), sin repetir un favorito.
   const recents = useSyncExternalStore(subscribeRecents, getRecents, getRecents);
   const recentItems = useMemo((): RecentRow[] => {
@@ -250,7 +244,11 @@ export default function CommandPalette({
       return stop && !favoriteStops.has(stop.id) ? [{ kind: 'stop', stop }] : [];
     });
   }, [q, recents, favoriteItems, routesVersion]);
-  const toolMatches = useMemo(() => (q.length >= MAX_TOOL_QUERY ? searchStops(TOOLS, query) : []), [q, query]);
+  // Solo desde el comienzo de una palabra: «bio bio» caía dentro de «desvío».
+  const toolMatches = useMemo(
+    () => (q.length >= MAX_TOOL_QUERY ? rankStops(TOOLS, query).flatMap(({ item, score }) => (score < 3 ? [item] : [])) : []),
+    [q, query],
+  );
   const wikiMatches = useMemo(
     () =>
       ARTICLES.filter(
@@ -264,12 +262,59 @@ export default function CommandPalette({
     [q],
   );
 
+  const stopsFirst = allStopMatches.best !== null && allStopMatches.best < (allPlaceMatches[0]?.score ?? Infinity);
+  const placesGroup = placeMatches.length > 0 && (
+    <CommandGroup heading="Lugares">
+      {placeMatches.map((p) => (
+        <CommandItem
+          key={p.id}
+          value={`${p.kind}-${p.id}`}
+          onSelect={() => {
+            pick();
+            onSelectPlace({ kind: p.kind, id: p.id });
+          }}
+          className="items-start"
+        >
+          <p.Icon className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="line-clamp-2 font-medium">{p.name}</span>
+            <span className="truncate text-nota text-muted-foreground">{p.label}</span>
+          </span>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  );
+  const stopsGroup = stopMatches.length > 0 && (
+    <CommandGroup heading="Paraderos">
+      {stopMatches.map((s) => (
+        <CommandItem
+          key={s.id}
+          value={s.id}
+          onSelect={() => {
+            pick();
+            onSelectStop(s.id);
+          }}
+          className="items-start"
+        >
+          {/* La fila de paradero: el código y, debajo, los letreros que se detienen.
+              Los 50 nombres repetidos (uno por vereda) se distinguen por el sentido. */}
+          <StopRowContent name={s.name} code={stopCode(s.id)} kind={stopKind(s)} lines={stopLines(s)} />
+        </CommandItem>
+      ))}
+      {moreStops > 0 && (
+        <p className="px-2 pb-1 pt-0.5 text-nota text-muted-foreground">
+          {moreStops === 1 ? '1 paradero más' : `${moreStops} paraderos más`}
+        </p>
+      )}
+    </CommandGroup>
+  );
+
   return (
     <CommandDialog
       open={open}
       onOpenChange={setCommandOpen}
       shouldFilter={false}
-      contentClassName={PALETTE_LAYOUT}
+      contentClassName={SEARCH_DIALOG}
       onOpenAutoFocus={() => {
         picked.current = false;
         const active = document.activeElement;
@@ -302,7 +347,7 @@ export default function CommandPalette({
       >
         <X className="size-5" />
       </Button>
-      <CommandList className="min-h-0 max-sm:max-h-none max-sm:flex-1">
+      <CommandList className={SEARCH_LIST}>
         {routeMatches.length === 0 &&
           toolMatches.length === 0 &&
           placeMatches.length === 0 &&
@@ -441,51 +486,9 @@ export default function CommandPalette({
             })}
           </CommandGroup>
         )}
-        {placeMatches.length > 0 && (
-          <CommandGroup heading="Lugares">
-            {placeMatches.map((p) => (
-              <CommandItem
-                key={p.id}
-                value={`${p.kind}-${p.id}`}
-                onSelect={() => {
-                  pick();
-                  onSelectPlace({ kind: p.kind, id: p.id });
-                }}
-                className="items-start"
-              >
-                <p.Icon className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="line-clamp-2 font-medium">{p.name}</span>
-                  <span className="truncate text-nota text-muted-foreground">{p.label}</span>
-                </span>
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        )}
-        {stopMatches.length > 0 && (
-          <CommandGroup heading="Paraderos">
-            {stopMatches.map((s) => (
-              <CommandItem
-                key={s.id}
-                value={s.id}
-                onSelect={() => {
-                  pick();
-                  onSelectStop(s.id);
-                }}
-                className="items-start"
-              >
-                {/* La fila de paradero: el código y, debajo, los letreros que se detienen.
-                    Los 50 nombres repetidos (uno por vereda) se distinguen por el sentido. */}
-                <StopRowContent name={s.name} code={stopCode(s.id)} kind={stopKind(s)} lines={stopLines(s)} />
-              </CommandItem>
-            ))}
-            {moreStops > 0 && (
-              <p className="px-2 pb-1 pt-0.5 text-nota text-muted-foreground">
-                {moreStops === 1 ? '1 paradero más' : `${moreStops} paraderos más`}
-              </p>
-            )}
-          </CommandGroup>
-        )}
+        {/* Primero lo que mejor calza: «colo colo» es una calle con paraderos; «clínica biobío», un lugar. */}
+        {stopsFirst ? stopsGroup : placesGroup}
+        {stopsFirst ? placesGroup : stopsGroup}
         {wikiMatches.length > 0 && (
           <CommandGroup heading="Wiki">
             {wikiMatches.map((a) => (

@@ -3,13 +3,16 @@
 // pastilla. «4 con GPS»; «sin GPS ahora · 3 estimadas» (el GPS de verdad no
 // está en algún sentido); «sin GPS ahora» (entre viajes, nada se inventa);
 // «sin micros a esta hora»; «sin GPS · 2 estimadas» (la fuente no la sigue:
-// Biotrén, 302/304) y «no se pudo consultar». Primero las líneas con micros
-// en el mapa. Se consultan todas las líneas del mapa, sin tope.
+// Biotrén, 302/304) y «no se pudo consultar». Las estimadas que no salen con
+// lo medido en su sentido lo dicen («3 estimadas sin medición»), salvo en las
+// que la fuente no sigue, donde «sin GPS» ya lo dice. Primero las líneas con
+// micros en el mapa. Se consultan todas las líneas del mapa, sin tope.
 
 import { RouteBadge } from '@/components/route-badge';
 import { List, ListRow } from '@/components/ui/list';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { routePillCode } from '@/lib/route-labels';
+import { estimatesText } from '@/lib/micros-meta';
 import { cn } from '@/lib/utils';
 import { linesByMicros, noGpsText, queriedLines } from '@/realtime/gps-mode-summary';
 import type { GpsLineStatus } from '@/types/ui-contracts';
@@ -27,11 +30,11 @@ const STATUS_TONE: Record<GpsLineStatus['status'], string> = {
   pending: 'text-muted-foreground',
 };
 
-const estimates = (n: number) => (n === 1 ? '1 estimada' : `${n.toLocaleString('es-CL')} estimadas`);
-
 function statusText(line: GpsLineStatus): string {
   const estimated = line.estimated ?? 0;
-  const withEstimates = (text: string) => (estimated > 0 ? `${text} · ${estimates(estimated)}` : text);
+  // Sin GPS en la fuente, ninguna tiene medición propia: «sin GPS» ya lo dice.
+  const unmeasured = line.status === 'untracked' ? 0 : (line.unmeasured ?? 0);
+  const withEstimates = (text: string) => (estimated > 0 ? `${text} · ${estimatesText(estimated, unmeasured)}` : text);
   switch (line.status) {
     case 'live':
       return withEstimates(`${line.vehicles.toLocaleString('es-CL')} con GPS`);

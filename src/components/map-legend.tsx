@@ -26,18 +26,19 @@ import { feriaOtherDayStyle, feriaPinHtml } from '@/components/ferias-layer';
 import { HEALTH_KIND_LABEL, HEALTH_KINDS, healthMarkerStyle } from '@/components/health-layer';
 import { nearbyStopPinHtml, POI_LABEL, poiPinHtml, terminalPinHtml } from '@/components/map/map-markers';
 import { airportPinHtml } from '@/components/map/pin-html';
+import { AreaSwatch, CorridorSwatch, coverageColor, FutureSwatch, LINE_SWATCH_PX, RuralSwatch } from '@/components/map/layer-swatches';
 import {
   BareSwatches,
   CircleMarkerSwatch,
   LineSwatch,
   PinSwatch,
+  RechargePointSwatch,
   StopSwatch,
   TrailSwatch,
-  VehicleDotSwatch,
   VehicleSwatch,
   type VehicleSymbol,
 } from '@/components/map/map-swatches';
-import { rechargeCenterPinHtml, rechargePointStyle } from '@/components/recharge-layer';
+import { rechargeCenterPinHtml } from '@/components/recharge-layer';
 import { useDetourDrawings } from '@/components/service-notice';
 import { useTacoDrawings } from '@/hooks/use-anomalies';
 import { SCHOOL_KIND_LABEL, schoolMarkerStyle } from '@/components/schools-layer';
@@ -52,20 +53,13 @@ import { SPEED_BREAKS, SPEED_LEVEL_LABEL, SPEED_LEVELS } from '@/lib/bus-speeds'
 import { tacoView } from '@/lib/anomalies';
 import { chileClock } from '@/lib/chile-time';
 import {
-  CORRIDOR_COLOR,
-  CORRIDOR_LINE,
   COVERAGE_BINS,
-  COVERAGE_OPACITY,
   DETOUR_STYLE,
   FERIA_COLOR,
   FERIA_STYLE,
-  FUTURE_LINE,
-  futureLineColor,
   MAP_THEME,
   OFFICIAL_COLOR,
   OFFICIAL_STYLE,
-  RURAL_COLOR,
-  RURAL_LINE,
   SEVERITY_COLOR,
   SPEED_COLOR,
   TACO_STYLE,
@@ -73,7 +67,6 @@ import {
   UNDERSERVED_MIN_M,
   type TrafficLevel,
 } from '@/lib/map-theme';
-import { blendOver } from '@/lib/color-vision';
 import type { DetourDrawing } from '@/lib/detour-map';
 import { displayRouteColor } from '@/lib/route-colors';
 import { routeOneWayDestination, routePillCode, routeShortName } from '@/lib/route-labels';
@@ -111,10 +104,8 @@ const TRAFFIC_STEPS: Array<[Exclude<TrafficLevel, 'closed'>, string, string]> = 
   ['slow', 'Lento', 'Lento'],
   ['slower', 'Algo más lento que lo normal', 'Algo lento'],
 ];
-/** Muestra de micro de 24 px: la estimada queda de Ø18 (en el mapa, Ø20 a zoom 13). */
-const VEHICLE_SWATCH_PX = 24;
-/** Ancho de toda muestra de línea de la leyenda: 24 px de trazo, lo que necesitan dos guiones del más largo. */
-const LINE_SWATCH_PX = 32;
+/** Con 26 px la gota queda de Ø21, casi la del mapa a zoom 14, y lleva su pictograma. */
+const VEHICLE_SWATCH_PX = 26;
 
 /** «200 m», «1 km»: un corte de la escala de distancia. */
 const cutMeters = (meters: number) => (meters < 1000 ? `${meters} m` : `${meters / 1000} km`);
@@ -151,11 +142,6 @@ function Row({
       <span className="min-w-0 text-balance leading-tight">{children}</span>
     </li>
   );
-}
-
-/** Muestra de una capa de áreas: un rectángulo del color con que se pinta en el mapa. */
-function AreaSwatch({ color }: { color: string }) {
-  return <span aria-hidden className="h-3 w-5 shrink-0 rounded-sm" style={{ background: color }} />;
 }
 
 /** Título de un grupo, con una línea fina que lo separa del anterior; `aside`, la unidad de su escala («km/h»). */
@@ -333,18 +319,10 @@ function isWideDesktop(): boolean {
 // medio mapa); lo elegido se recuerda mientras dure la visita.
 let linesOpenChoice = false;
 
-/** Micro de cerca (insignia, como a zoom 13) y de lejos (punto, zoom ≤ 12), las dos con el código del mapa. */
+/** Una micro como la dibuja el mapa. */
 function VehicleRow({ kind, children }: { kind: VehicleSymbol; children: ReactNode }) {
   return (
-    <Row
-      data-legend-symbol={kind === 'gpsStale' ? 'gps-stale' : kind}
-      swatch={
-        <>
-          <VehicleSwatch kind={kind} size={VEHICLE_SWATCH_PX} />
-          <VehicleDotSwatch kind={kind} />
-        </>
-      }
-    >
+    <Row data-legend-symbol={kind === 'gpsStale' ? 'gps-stale' : kind} swatch={<VehicleSwatch kind={kind} size={VEHICLE_SWATCH_PX} />}>
       {children}
     </Row>
   );
@@ -475,8 +453,7 @@ const LAYER_KEYS: Partial<Record<MapLayerKey, LayerKeyBlock>> = {
         <GroupTitle>{title}</GroupTitle>
         <ScaleRow
           steps={bins.map((bin) => ({
-            // El color mezclado con la tierra, como se ve en el mapa.
-            color: blendOver(SEVERITY_COLOR[theme][bin.level], MAP_THEME[theme].land, COVERAGE_OPACITY),
+            color: coverageColor(bin.level, theme),
             name: bin.label,
             symbol: `coverage-${bin.level}`,
           }))}
@@ -492,10 +469,10 @@ const LAYER_KEYS: Partial<Record<MapLayerKey, LayerKeyBlock>> = {
       <Row swatch={<PinSwatch html={rechargeCenterPinHtml()} />} data-legend-symbol="recharge-center">
         Centro de atención
       </Row>
-      <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(true)} />} data-legend-symbol="recharge-sells">
+      <Row swatch={<RechargePointSwatch sellsCard />} data-legend-symbol="recharge-sells">
         Venta y recarga
       </Row>
-      <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(false)} />} data-legend-symbol="recharge-point">
+      <Row swatch={<RechargePointSwatch sellsCard={false} />} data-legend-symbol="recharge-point">
         Solo recarga
       </Row>
     </>
@@ -641,7 +618,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
       </button>
       {open && (
         <BareSwatches>
-        <ul className="thin-scroll max-h-[40vh] overflow-y-auto rounded-b-lg border-t px-3 py-1.5">
+        <ul className="thin-scroll max-h-[40vh] overflow-y-auto overflow-x-hidden rounded-b-lg border-t px-3 py-1.5">
           {/* Las tres juntas: el mapa dibuja las con GPS y, donde no hay, estimadas. */}
           {micros === 'on' && (
             <>
@@ -696,16 +673,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
           )}
           {layers.corridors && INTERURBAN_CORRIDORS.length > 0 && (
             <Row
-              swatch={
-                <LineSwatch
-                  color={CORRIDOR_COLOR[theme]}
-                  dash={CORRIDOR_LINE.dash}
-                  weight={CORRIDOR_LINE.weight}
-                  cap="butt"
-                  casing={false}
-                  width={LINE_SWATCH_PX}
-                />
-              }
+              swatch={<CorridorSwatch theme={theme} />}
               data-legend-symbol="corridor"
             >
               Bus interurbano privado
@@ -713,16 +681,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
           )}
           {layers.rural && (
             <Row
-              swatch={
-                <LineSwatch
-                  color={RURAL_COLOR[theme]}
-                  dash={RURAL_LINE.dash}
-                  weight={RURAL_LINE.weight}
-                  cap="round"
-                  casing={false}
-                  width={LINE_SWATCH_PX}
-                />
-              }
+              swatch={<RuralSwatch theme={theme} />}
               data-legend-symbol="rural"
             >
               Bus rural subsidiado
@@ -732,16 +691,7 @@ export function MapLegend({ micros, layers, collapsed, plannerPoints = false, ne
             FUTURE_MODES.map((mode) => (
               <Row
                 key={mode}
-                swatch={
-                  <LineSwatch
-                    color={futureLineColor(mode, theme)}
-                    dash={FUTURE_LINE.dash}
-                    weight={FUTURE_LINE.weight}
-                    cap="butt"
-                    casing={false}
-                    width={LINE_SWATCH_PX}
-                  />
-                }
+                swatch={<FutureSwatch mode={mode} theme={theme} />}
                 data-legend-symbol={`future-${mode}`}
               >
                 Tramo futuro

@@ -1,20 +1,16 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, ArrowRight, ArrowUpDown, ChevronDown, ChevronRight, Clock, Hourglass, Locate, LocateFixed, MapPin, Moon, Navigation2, Repeat, Search, X } from 'lucide-react';
+import { AlertTriangle, ArrowDownWideNarrow, ArrowRight, ChevronDown, ChevronRight, Clock, Hourglass, MapPin, Moon, Navigation2, Repeat, Route as RouteIcon, Ticket, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { LINE_SUBGRID, List } from '@/components/ui/list';
+import { LINE_ITEM, LINE_SUBGRID, List } from '@/components/ui/list';
 import { Notice } from '@/components/ui/notice';
 import { SectionLabel } from '@/components/ui/section-label';
-import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
+import { SelectChip, type SelectChipOption } from '@/components/ui/select-chip';
 import { StatusChip } from '@/components/ui/status-chip';
 import { JourneyBar } from '@/components/journey-bar';
 import { StatTile } from '@/components/ui/stat-tile';
 import { LineRowContent } from '@/components/line-row';
 import { RouteSymbolsMark, routeSymbolsNode, useRouteSymbols } from '@/components/route-access-mark';
 import { RouteBadge } from '@/components/route-badge';
-import { GTFS_STOPS } from '@/data/gtfs-stops';
-import { AIRPORT } from '@/data/airport';
-import { POIS } from '@/data/pois.generated';
-import { TERMINALS } from '@/data/terminals.generated';
 import { useClock } from '@/hooks/use-clock';
 import { useStopServiceWindows } from '@/hooks/use-stop-service-windows';
 import { busPaymentPhase, type BusPaymentPhase } from '@/lib/bus-payment';
@@ -34,7 +30,6 @@ import {
 } from '@/lib/journey-order';
 import type { Journey, JourneyLeg } from '@/lib/journeys';
 import { walkingMinutes } from '@/lib/nearby';
-import { describePoint } from '@/lib/point-name';
 import { oppositeOnlySentence, plannerPoolLabel, ridesWord, type PlannedTrip } from '@/lib/planner';
 import { getTripGuide, stopTripGuide, subscribeTripGuide, type GuideStage, type TripGuide } from '@/lib/trip-guide';
 import { routeColorVars } from '@/lib/route-colors';
@@ -44,6 +39,7 @@ import { plannerNextLabel } from '@/lib/stop-service-labels';
 import { nextPassOf } from '@/lib/stop-services';
 import { TODAY_SHOWN_DELTA_S } from '@/lib/today-traffic';
 import { PlannerAboutData } from '@/components/planner-about';
+import { PlannerPoints } from '@/components/planner-points';
 import type { LegTime, LiveWait, TripTime } from '@/lib/trip-times';
 import { useResolvedAnomalies } from '@/hooks/use-anomalies';
 import { tacosLead, tacosOnLeg, tacosTitle, type Taco } from '@/lib/anomalies';
@@ -51,14 +47,14 @@ import { stopName as gtfsStopName } from '@/lib/gps-detours';
 import type { FareAmounts, TripFarePart } from '@/lib/trip-fares';
 import { cn } from '@/lib/utils';
 import type { Route } from '@/types/transport';
-import type { LatLng, PlannerPanelProps, PlannerWalkTrace } from '@/types/ui-contracts';
+import type { PlannerPanelProps, PlannerWalkTrace } from '@/types/ui-contracts';
 import { Pictogram } from '@/components/brand/pictogram';
 import { useSheet } from '@/components/sheet-context';
 import { SheetActions } from '@/components/sheet-actions';
 import { StreetStretch } from '@/components/street-stretch';
 import { REDUCED_MOTION_QUERY, matchesMedia } from '@/lib/breakpoints';
 
-import { PlannerWhenControls } from '@/components/planner-when';
+import { PlannerWhenChip, PlannerWhenFields } from '@/components/planner-when';
 import { ceilMinute, floorMinute, instantText, whenInstant, type JourneyClock, type WhenMode } from '@/lib/journey-when';
 
 // cmdk, el diálogo y el índice de esquinas bajan recién al tocar A o B para escribir.
@@ -80,7 +76,6 @@ export function PlannerPanel({
   onPick,
   onUseMyLocation,
   onCancelPick,
-  onClear,
   onChoosePoint,
   pointLabels,
   onSwap,
@@ -123,44 +118,24 @@ export function PlannerPanel({
       reason: recommendationReason(journeys, fareKind),
     };
   }, [journeys, order, fareKind]);
+  // Las que irían directo pero no sirven: sus insignias y por qué, en un chip (una línea no va escrita en una oración).
+  const directButNot = notRunning.length + skipping.length + bypassing.length > 0 && (
+    <DirectButNot notRunning={notRunning} skipping={skipping} bypassing={bypassing} hour={hourWord(when.mode === 'now')} />
+  );
   const resultsRef = useRevealResults(a && b ? `${a.lat},${a.lng}|${b.lat},${b.lng}` : null);
   return (
     <div className="min-w-0 space-y-3">
-      <div className="space-y-1">
-        <PointRow
-          target="a"
-          point={a}
-          label={pointLabels.a}
-          active={pick === 'a'}
-          onSearch={openSearch}
-          onPick={onPick}
-          onUseMyLocation={onUseMyLocation}
-          onCancel={onCancelPick}
-        />
-        <PointRow
-          target="b"
-          point={b}
-          label={pointLabels.b}
-          active={pick === 'b'}
-          onSearch={openSearch}
-          onPick={onPick}
-          onUseMyLocation={onUseMyLocation}
-          onCancel={onCancelPick}
-        />
-      </div>
-
-      {(a || b) && (
-        <div className="flex flex-wrap items-center gap-1">
-          <Button type="button" size="sm" variant="ghost" className="px-2" onClick={onSwap} aria-label="Invertir origen y destino">
-            <ArrowUpDown className="size-3.5" />
-            Invertir
-          </Button>
-          <Button type="button" size="sm" variant="ghost" className="px-2" onClick={onClear}>
-            <X className="size-3.5" />
-            Limpiar
-          </Button>
-        </div>
-      )}
+      <PlannerPoints
+        a={a}
+        b={b}
+        pick={pick}
+        pointLabels={pointLabels}
+        onPick={onPick}
+        onUseMyLocation={onUseMyLocation}
+        onCancelPick={onCancelPick}
+        onSwap={onSwap}
+        onSearch={openSearch}
+      />
 
       <Suspense fallback={null}>
         {searchedOnce && (
@@ -185,27 +160,50 @@ export function PlannerPanel({
       {a && b && (
         <>
           <section ref={resultsRef} aria-label="Recorridos que sirven" className="scroll-mt-2">
-            <PlannerWhenControls when={when} onWhenChange={onWhenChange} />
+            <div className="mb-1 flex flex-wrap gap-1.5" data-planner-controls data-planner-when={when.mode}>
+              <PlannerWhenChip when={when} onWhenChange={onWhenChange} />
+              {journeys.length > 1 && (
+                <SelectChip
+                  label="Ordenar por"
+                  icon={<ArrowDownWideNarrow />}
+                  value={order}
+                  options={ORDER_OPTIONS}
+                  onChange={onOrderChange}
+                  changed={order !== 'recomendada'}
+                />
+              )}
+              {journeys.length > 0 && (
+                <SelectChip
+                  label="Pasaje de"
+                  icon={<Ticket />}
+                  value={fareKind}
+                  options={KIND_OPTIONS}
+                  onChange={onFareKindChange}
+                  changed={fareKind !== 'adult'}
+                />
+              )}
+              {/* Sin líneas en el mapa no hay a qué volver: «Mis líneas» no daría nada. */}
+              {journeys.length > 0 && !(searchAll && linesOnMap === 0) && (
+                <SelectChip
+                  label="Buscar en"
+                  icon={<RouteIcon />}
+                  value={searchAll ? 'all' : 'map'}
+                  options={POOL_OPTIONS}
+                  onChange={(pool) => onSearchAllChange(pool === 'all')}
+                  changed={!searchAll}
+                />
+              )}
+              <PlannerWhenFields when={when} onWhenChange={onWhenChange} />
+            </div>
             <JourneysHeader
               journeys={journeys}
-              notRunning={notRunning}
-              skipping={skipping}
-              bypassing={bypassing}
+              blocked={journeys.length === 0 ? directButNot : null}
               onFoot={onFoot}
               live={when.mode === 'now'}
               searchAll={searchAll}
               linesOnMap={linesOnMap}
               onSearchAllChange={onSearchAllChange}
             />
-            {journeys.length > 0 && (
-              <JourneyControls
-                sortable={journeys.length > 1}
-                order={order}
-                onOrderChange={onOrderChange}
-                fareKind={fareKind}
-                onFareKindChange={onFareKindChange}
-              />
-            )}
             {journeys.length > 0 && (
               <List lines>
                 {rows.sorted.map((journey) => (
@@ -234,7 +232,8 @@ export function PlannerPanel({
                 ))}
               </List>
             )}
-            {/* Los que pasan en el otro sentido no sirven: van al final, después de los que sí. */}
+            {/* Las directas que ahora no sirven y las que pasan en el otro sentido van al final, después de las que sí. */}
+            {journeys.length > 0 && directButNot && <div className="mt-2">{directButNot}</div>}
             {oppositeOnly.length > 0 && (
               <p className="mt-1.5 text-nota leading-snug text-muted-foreground" data-planner-opposite>
                 {oppositeOnlySentence(oppositeOnly.length)}.
@@ -677,7 +676,7 @@ function Chevron({ open, className }: { open: boolean; className?: string }) {
 }
 
 const ROW_BUTTON =
-  '-mx-2 min-h-11 rounded-md px-2 py-2.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none';
+  '-mx-2 rounded-md px-2 py-2.5 text-left transition-colors duration-150 hover:bg-muted/60 focus-ring motion-reduce:transition-none';
 
 /**
  * Una forma de ir, en dos pisos. Arriba, con una sola micro, la fila de línea
@@ -766,14 +765,14 @@ function JourneyRow({
         data-planner-match={route.id}
         data-planner-direction={trip.directionKey}
         data-planner-journey={journey.key}
-        className="col-span-full grid grid-cols-subgrid"
+        className={cn(LINE_ITEM, pass ? 'row-span-3' : 'row-span-2')}
       >
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={open ? passId : undefined}
-          className={cn(LINE_SUBGRID, ROW_BUTTON, 'md:min-h-0')}
+          className={cn(LINE_SUBGRID, ROW_BUTTON, 'row-span-2')}
         >
           <LineRowContent
             code={directionCode(route, trip.directionId)}
@@ -830,15 +829,20 @@ function JourneyRow({
   );
 }
 
-const ORDER_OPTIONS: readonly SegmentedOption<JourneyOrder>[] = (Object.keys(JOURNEY_ORDER_TEXT) as JourneyOrder[]).map((value) => ({
+const ORDER_OPTIONS: readonly SelectChipOption<JourneyOrder>[] = (Object.keys(JOURNEY_ORDER_TEXT) as JourneyOrder[]).map((value) => ({
   value,
   label: JOURNEY_ORDER_TEXT[value],
 }));
 
-const KIND_OPTIONS: readonly SegmentedOption<FareKind>[] = [
+const KIND_OPTIONS: readonly SelectChipOption<FareKind>[] = [
   { value: 'adult', label: 'Adulto' },
-  { value: 'student', label: 'Estudiante', name: 'Estudiante (TNE)' },
+  { value: 'student', label: 'Estudiante', option: 'Estudiante (TNE)' },
   { value: 'senior', label: 'Persona mayor' },
+];
+
+const POOL_OPTIONS: readonly SelectChipOption<'all' | 'map'>[] = [
+  { value: 'all', label: 'Toda la red' },
+  { value: 'map', label: 'Mis líneas' },
 ];
 
 /** «adulto», «estudiante con TNE», «persona mayor»: para quién es un monto. */
@@ -847,54 +851,6 @@ const KIND_NOUN: Readonly<Record<FareKind, string>> = {
   student: 'estudiante con TNE',
   senior: 'persona mayor',
 };
-
-/**
- * Cómo se ordena la lista y para qué pasajero son los pasajes. Con el ancho
- * de un teléfono chico, cada rótulo va arriba de su selector.
- */
-function JourneyControls({
-  sortable,
-  order,
-  onOrderChange,
-  fareKind,
-  onFareKindChange,
-}: {
-  /** Con una sola opción no hay nada que ordenar. */
-  sortable: boolean;
-  order: JourneyOrder;
-  onOrderChange: (order: JourneyOrder) => void;
-  fareKind: FareKind;
-  onFareKindChange: (kind: FareKind) => void;
-}) {
-  return (
-    <div
-      className="mb-1 grid gap-x-2 gap-y-1 border-b pb-2 min-[360px]:grid-cols-[auto_minmax(0,1fr)] min-[360px]:items-center"
-      data-planner-controls
-    >
-      {sortable && (
-        <>
-          <span aria-hidden className="text-nota text-muted-foreground">
-            Ordenar
-          </span>
-          <SegmentedControl label="Ordenar por" variant="radio" size="sm" value={order} options={ORDER_OPTIONS} onChange={onOrderChange} />
-        </>
-      )}
-      <span aria-hidden className="text-nota text-muted-foreground">
-        Pasaje
-      </span>
-      {/* «Persona mayor» no cabe en un tercio del riel en un teléfono chico: cada opción mide lo que su texto. */}
-      <SegmentedControl
-        label="Pasaje de"
-        variant="radio"
-        size="sm"
-        fit="content"
-        value={fareKind}
-        options={KIND_OPTIONS}
-        onChange={onFareKindChange}
-      />
-    </div>
-  );
-}
 
 /**
  * Pase de una forma de ir: el paso a paso (de A a B, con los trazos de la
@@ -1573,127 +1529,6 @@ function useNextPass(trip: PlannedTrip): { label: string; programFrequency: bool
   }, [windows, trip.directionId, trip.directionKey, board.id, route, now]);
 }
 
-/** El aeropuerto, los centros de atracción y los terminales: nombran A o B cuando están más cerca que un paradero. */
-const PLACES = [AIRPORT, ...POIS, ...TERMINALS];
-
-function PointRow({
-  target,
-  point,
-  label,
-  active,
-  onSearch,
-  onPick,
-  onUseMyLocation,
-  onCancel,
-}: {
-  target: 'a' | 'b';
-  point: LatLng | null;
-  /** Lo que se eligió escribiendo; sin él, el paradero o lugar más cerca. */
-  label: string | null;
-  active: boolean;
-  onSearch: (target: 'a' | 'b') => void;
-  onPick: (target: 'a' | 'b') => void;
-  onUseMyLocation: (target: 'a' | 'b') => void;
-  onCancel: () => void;
-}) {
-  const isOrigin = target === 'a';
-  const noun = isOrigin ? 'origen' : 'destino';
-  const described = useMemo(() => {
-    if (!point) return null;
-    const near = describePoint(point, GTFS_STOPS, PLACES);
-    return label ? { label, detail: near.detail } : near;
-  }, [point, label]);
-  return (
-    <div
-      className={cn(
-        // Sin caja con borde: eligiendo en el mapa, la fila se marca con fondo y
-        // una barra del color del pin (el fondo solo mide 1,1:1 sobre blanco).
-        '-mx-2 flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 transition-colors duration-150 motion-reduce:transition-none',
-        active && 'bg-muted',
-        active && (isOrigin ? 'shadow-[inset_3px_0_0_hsl(var(--origin))]' : 'shadow-[inset_3px_0_0_hsl(var(--destination))]'),
-      )}
-      data-planner-point={target}
-    >
-      <span
-        className={cn(
-          // Redondo, como el pin A/B del mapa y de la leyenda.
-          'inline-flex size-7 shrink-0 items-center justify-center rounded-full text-detalle font-semibold text-white',
-          isOrigin ? 'bg-origin' : 'bg-destination',
-        )}
-        aria-hidden
-      >
-        {isOrigin ? 'A' : 'B'}
-      </span>
-      {active ? (
-        <div className="min-w-0 flex-1">
-          <div className="text-nota leading-tight text-muted-foreground">{isOrigin ? 'Origen' : 'Destino'}</div>
-          <div className="flex items-center gap-1 text-cuerpo font-medium">
-            <LocateFixed className="size-3.5 shrink-0" aria-hidden />
-            Eligiendo en el mapa
-          </div>
-        </div>
-      ) : (
-        // Todo el nombre es el campo para escribir A o B (paradero, lugar o esquina).
-        <button
-          type="button"
-          className="-my-1 min-w-0 flex-1 rounded-md py-1 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={() => onSearch(target)}
-          title={described ? (described.detail ?? described.label) : `Buscar ${noun}`}
-          data-planner-point-search={target}
-        >
-          <span className="block text-nota leading-tight text-muted-foreground">{isOrigin ? 'Origen' : 'Destino'}</span>
-          {described ? (
-            <span
-              // Las coordenadas quedan al pasar el puntero; sin paradero cerca son el título.
-              className={cn('block text-balance break-words text-cuerpo font-medium', !described.detail && 'tabular-nums')}
-            >
-              {described.label}
-            </span>
-          ) : (
-            <span className="flex items-center gap-1 text-cuerpo text-muted-foreground">
-              <Search className="size-3.5 shrink-0" aria-hidden />
-              Paradero, lugar o esquina
-            </span>
-          )}
-        </button>
-      )}
-      {active ? (
-        <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={onCancel}>
-          Cancelar
-        </Button>
-      ) : (
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="size-8 px-0 max-md:size-10"
-            onClick={() => onUseMyLocation(target)}
-            aria-label={`Usar mi ubicación como ${noun}`}
-            title={`Usar mi ubicación como ${noun}`}
-          >
-            <Locate className="size-3.5" />
-          </Button>
-          {/* Elegido el punto, el botón queda solo con su ícono: el nombre del lugar necesita el ancho. */}
-          <Button
-            type="button"
-            size="sm"
-            variant={point ? 'ghost' : 'outline'}
-            className={cn('shrink-0', point && 'size-8 px-0 max-md:size-10')}
-            onClick={() => onPick(target)}
-            aria-label={point ? `Elegir ${noun}` : undefined}
-            title={point ? `Elegir otro ${noun}` : undefined}
-          >
-            <MapPin className="size-3.5" />
-            {!point && <>Elegir {noun}</>}
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-
 /** «con un cambio», «con uno o dos cambios», «con dos cambios». */
 function changesPhrase(journeys: readonly Journey[]): string {
   const counts = [...new Set(journeys.map((journey) => journey.legs.length - 1))].sort();
@@ -1702,11 +1537,10 @@ function changesPhrase(journeys: readonly Journey[]): string {
   return `con ${counts.map((n) => (n === 1 ? 'uno' : ridesWord(n))).join(' o ')} cambios`;
 }
 
+/** Lo que va entre los filtros y las opciones: cuántas hay (para el lector de pantalla), que ninguna es directa, ir a pie o que no hay ninguna. */
 function JourneysHeader({
   journeys,
-  notRunning,
-  skipping,
-  bypassing,
+  blocked,
   onFoot,
   live,
   searchAll,
@@ -1714,12 +1548,8 @@ function JourneysHeader({
   onSearchAllChange,
 }: {
   journeys: readonly Journey[];
-  /** Líneas que van de A a B sin cambiar, pero que a esa hora no corren (ni salen en las próximas horas). */
-  notRunning: readonly Route[];
-  /** Con «Ahora»: las que irían directo pero hoy no pasan por ese paradero (desvío del GPS o aviso). */
-  skipping: readonly Route[];
-  /** Las que irían directo pero no pasan por ese paradero porque sus micros van por otra calle desde hace días. */
-  bypassing: readonly Route[];
+  /** Sin opciones, las que irían directo pero no sirven y por qué (con opciones van al final de la lista). */
+  blocked: ReactNode;
   /** Ir todo a pie, si conviene tanto como una opción o más (`JourneyPlan.onFoot`). */
   onFoot: { meters: number; minutes: number } | null;
   /** «Ahora» (y no otra hora elegida). */
@@ -1729,56 +1559,56 @@ function JourneysHeader({
   onSearchAllChange: (value: boolean) => void;
 }) {
   const pool = searchAll ? 'todas las líneas' : plannerPoolLabel(linesOnMap);
-  // Sin líneas en el mapa no hay a qué volver: «Solo las del mapa» no daría nada.
-  const toggle = searchAll && linesOnMap === 0 ? null : (
-    <button
-      type="button"
-      onClick={() => onSearchAllChange(!searchAll)}
-      className="inline-flex min-h-10 shrink-0 items-center rounded-sm font-medium text-foreground underline underline-offset-2 hover:opacity-80 focus-ring md:min-h-0"
-    >
-      {searchAll ? 'Solo las del mapa' : 'Buscar en todas'}
-    </button>
-  );
   const count = journeys.length;
-  const hour = live ? 'esta hora' : 'esa hora';
-  // Las que irían directo pero no sirven: sus insignias y por qué, en un chip (una línea no va escrita en una oración).
-  const blocked = <DirectButNot notRunning={notRunning} skipping={skipping} bypassing={bypassing} hour={hour} />;
   // A y B no se mandan a ningún servicio: es la línea recta por lo que se rodea en la red, por eso «~».
   const foot = onFoot && <OnFoot best={count === 0} meters={onFoot.meters} minutes={onFoot.minutes} />;
   if (count === 0) {
     // Los topes de la búsqueda (hasta cuántas micros, cuánto se camina) los dice «Sobre estos datos», no este aviso.
-    const what = onFoot ? null : linesOnMap === 0 && !searchAll ? 'Ninguna línea en el mapa.' : `Sin opciones ${searchAll ? `a ${hour}` : `en ${pool}`}.`;
+    const what = onFoot
+      ? null
+      : linesOnMap === 0 && !searchAll
+        ? 'Ninguna línea en el mapa.'
+        : `Sin opciones ${searchAll ? `a ${hourWord(live)}` : `en ${pool}`}.`;
     return (
       <Notice className="mb-2">
         <span className="block space-y-1.5" data-planner-none>
           {foot ?? <span className="block">{what}</span>}
           {blocked}
         </span>{' '}
-        {!searchAll && toggle}
+        {!searchAll && (
+          <button
+            type="button"
+            onClick={() => onSearchAllChange(true)}
+            className="inline-flex min-h-10 shrink-0 items-center rounded-sm font-medium text-foreground underline underline-offset-2 hover:opacity-80 focus-ring md:min-h-0"
+          >
+            Buscar en todas
+          </button>
+        )}
       </Notice>
     );
   }
   const direct = journeys.some((journey) => journey.legs.length === 1);
   return (
     <>
+      {/* Cuántas hay se ve en la lista; el lector de pantalla lo oye al cambiar un filtro. */}
+      <p role="status" className="sr-only" data-planner-count>
+        {count} {count === 1 ? 'opción' : 'opciones'} en {pool}
+      </p>
       {!direct && (
-        <Notice className="mb-2">
-          <span data-planner-no-direct>
+        <p className="mb-1 mt-2 flex items-center gap-1.5 text-nota text-muted-foreground" data-planner-no-direct>
+          <Repeat className="size-3.5 shrink-0" aria-hidden />
+          <span>
             Sin micro directa{searchAll ? '' : ' en el mapa'}: {changesPhrase(journeys)}.
           </span>
-        </Notice>
+        </p>
       )}
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-nota text-muted-foreground">
-        <span data-planner-count>
-          {count} {count === 1 ? 'opción' : 'opciones'} en {pool}
-        </span>
-        {toggle}
-      </div>
-      {foot && <div className="mb-1.5">{foot}</div>}
-      {blocked && <div className="mb-1.5">{blocked}</div>}
+      {foot && <div className="mb-1 mt-2">{foot}</div>}
     </>
   );
 }
+
+/** «esta hora» con «Ahora»; «esa hora» con otra elegida. */
+const hourWord = (live: boolean): string => (live ? 'esta hora' : 'esa hora');
 
 /** «Todo a pie 18 min ~1,3 km» con el peatón; sin ninguna opción, «Mejor todo a pie». */
 function OnFoot({ best, meters, minutes }: { best: boolean; meters: number; minutes: number }) {
@@ -1794,8 +1624,10 @@ function OnFoot({ best, meters, minutes }: { best: boolean; meters: number; minu
 
 /**
  * Las líneas que van de A a B sin cambiar pero no sirven ahora, una fila por
- * motivo: sus insignias (las primeras y «+N») y un chip con el porqué. Sin
- * ninguna, nada.
+ * motivo: sus insignias (las primeras y «+N») y un chip con el porqué.
+ * `notRunning`: a esa hora no corren (ni salen en las próximas horas).
+ * `skipping`: con «Ahora», hoy no pasan por ese paradero (desvío del GPS o
+ * aviso). `bypassing`: no pasan por él desde hace días, van por otra calle.
  */
 function DirectButNot({
   notRunning,
@@ -1837,7 +1669,6 @@ function DirectButNot({
       ),
     },
   ].filter((row) => row.routes.length > 0);
-  if (rows.length === 0) return null;
   return (
     <span className="block space-y-1 text-nota text-muted-foreground" data-planner-direct-not>
       <span className="block">Directas de A a B:</span>

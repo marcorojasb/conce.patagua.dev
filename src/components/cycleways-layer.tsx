@@ -83,12 +83,19 @@ export function CyclewaysLayer({
       const weight = cyclewayWeight(kind, map.getZoom());
       return { weight, dashArray: CYCLEWAY_KIND_STYLE[kind].dash ? sharedDash(weight) : undefined };
     };
+    let styledZoom = map.getZoom();
     const restyle = () => {
+      styledZoom = map.getZoom();
       for (const { kind, casing, line } of lines) {
         const { weight, dashArray } = styleOf(kind);
         casing.setStyle({ weight: weight + CASING_PX * 2 });
         line.setStyle({ weight, dashArray });
       }
+    };
+
+    // También en medio de un pellizco, al pasar de un nivel a otro.
+    const onZoomFrame = () => {
+      if (Math.floor(map.getZoom()) !== Math.floor(styledZoom)) restyle();
     };
 
     const draw = (items: readonly Cycleway[]) => {
@@ -127,6 +134,7 @@ export function CyclewaysLayer({
       for (const { casing } of lines) group.addLayer(casing);
       group.addTo(map);
       group.bringToBack();
+      map.on('zoom', onZoomFrame);
       map.on('zoomend', restyle);
       loadStatus.succeed();
     };
@@ -147,6 +155,7 @@ export function CyclewaysLayer({
 
     return () => {
       cancelled = true;
+      map.off('zoom', onZoomFrame);
       map.off('zoomend', restyle);
       group.eachLayer((layer) => {
         layer.off();

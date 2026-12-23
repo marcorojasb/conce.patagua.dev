@@ -11,6 +11,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Browser, Locator } from 'playwright';
 import { gotoApp, openSession, startDevServer, wait, type OpenOptions, type Session } from './lib/smoke-harness.ts';
+import { stackedTexts } from './lib/layout-checks.ts';
 import { MAP_PROBE_SCRIPT, probe } from './lib/map-probe.ts';
 import { TOUCH_INPUT_SCRIPT } from './lib/touch-input.ts';
 import { DEVICES, launch, tap, type Ctx, type DeviceCase, type Engine } from './lib/touch-devices.ts';
@@ -86,7 +87,8 @@ async function stays(run: Run, locator: Locator, what: string, appearMs = 3000):
 const sheet = (run: Run) => run.c.page.locator(DATA.surface).first();
 const param = (run: Run, key: string) => new URL(run.c.page.url()).searchParams.get(key);
 
-async function openRouteFromSearch(run: Run, query: string): Promise<boolean> {
+/** Abre el buscador con `query` escrito y sus resultados a la vista. */
+async function openSearch(run: Run, query: string): Promise<boolean> {
   const { page } = run.c;
   await tapOn(run, page.locator(DATA.searchButton).first());
   const input = page.getByPlaceholder(UI.searchPlaceholder);
@@ -94,15 +96,132 @@ async function openRouteFromSearch(run: Run, query: string): Promise<boolean> {
   await input.focus();
   await page.keyboard.type(query, { delay: 30 });
   await wait(500);
-  const option = page.getByRole('option').first();
-  if (!(await option.isVisible().catch(() => false))) {
-    run.fail(`el buscador no muestra resultados para «${query}»`);
-    return false;
-  }
-  await tapOn(run, option);
+  if (await page.getByRole('option').first().isVisible().catch(() => false)) return true;
+  run.fail(`el buscador no muestra resultados para «${query}»`);
+  return false;
+}
+
+async function openRouteFromSearch(run: Run, query: string): Promise<boolean> {
+  if (!(await openSearch(run, query))) return false;
+  await tapOn(run, run.c.page.getByRole('option').first());
   await wait(800);
   return sheet(run).isVisible();
 }
+
+// ── Cajas con la medida de antes ────────────────────────────────────────────
+// Lo que cambia de ancho o de vecinos (la barra al abrirse, el teléfono al
+// girar, la hoja al asomarse, una hora que llega) se vuelve a medir. Safari
+// dejaba las filas de la barra del alto que tuvieron angostas: 21.255 px de
+// lista en vez de 2.991, con una sola fila a la vista (22-12-2026).
+
+/** Las cajas que no miden lo mismo que recién hechas: «22X/E San Pedro… 270×450 → 270×53 px». */
+async function staleRows(run: Run, area: Locator, screen: string, what = 'li'): Promise<void> {
+  const r = await area.first().evaluate((root: HTMLElement, selector) => {
+    const rows = [...root.querySelectorAll<HTMLElement>(selector)].filter((row) => !row.closest('svg'));
+    const sizes = () =>
+      rows.map((row) => {
+        const { width, height } = row.getBoundingClientRect();
+        return [Math.round(width), Math.round(height)];
+      });
+    const now = sizes();
+    const { display } = root.style;
+    root.style.display = 'none';
+    void root.offsetHeight;
+    root.style.display = display;
+    const fresh = sizes();
+    return {
+      rows: rows.length,
+      stale: rows.flatMap((row, i) =>
+        now[i].some((px, side) => Math.abs(px - fresh[i][side]) > 1) ? [`«${(row.textContent ?? '').trim().slice(0, 24)}» ${now[i].join('×')} → ${fresh[i].join('×')} px`] : [],
+      ),
+    };
+  }, what);
+  run.steps.push(`${screen}: ${r.rows} cajas`);
+  if (r.rows === 0) run.fail(`${screen}: no hay cajas que medir`);
+  if (r.stale.length > 0) run.fail(`${screen}: ${r.stale.length} de ${r.rows} cajas con la medida de antes (${r.stale.slice(0, 3).join(', ')})`);
+}
+
+/**
+ * Las tres formas de armar una caja que Safari 26 no vuelve a medir (probadas
+ * de a una, 23-12-2026): un alto mínimo en el hijo de una grilla, al cambiar de
+ * ancho; una fila que toma las columnas de su lista pero no su fila, al cambiar
+ * el texto de otra fila; y lo que va al lado de un flotante, al cambiar este de
+ * alto. En los otros navegadores se ven bien: por eso se busca la forma y no
+ * solo el efecto.
+ */
+async function unmeasured(run: Run, screen: string): Promise<void> {
+  const found = await run.c.page.evaluate(() => {
+    const out: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>('#root *, [role="dialog"] *')) {
+      if (el.closest('.leaflet-container, svg') || !el.parentElement || el.getClientRects().length === 0) continue;
+      const own = getComputedStyle(el);
+      const parent = getComputedStyle(el.parentElement);
+      const label = `«${(el.textContent ?? '').trim().slice(0, 24)}» (${el.tagName.toLowerCase()}.${el.className.toString().split(' ').slice(0, 4).join('.')})`;
+      const placed = own.position !== 'absolute' && own.position !== 'fixed';
+      if (parent.display.endsWith('grid') && placed && !['auto', '0px', '0%'].includes(own.minHeight)) out.push(`${label}: min-height ${own.minHeight} dentro de una grilla`);
+      if (own.gridTemplateColumns.startsWith('subgrid') && !own.gridTemplateRows.startsWith('subgrid')) out.push(`${label}: toma las columnas de su lista pero no su fila`);
+      if (own.float !== 'none') out.push(`${label}: flotante`);
+    }
+    return [...new Set(out)];
+  });
+  if (found.length > 0) run.fail(`${screen}: Safari no volverá a medir ${found.length} cajas: ${found.slice(0, 4).join('; ')}`);
+}
+
+/** Ningún texto de `area` montado sobre otro (stackedTexts). */
+async function noStackedTexts(run: Run, area: Locator, screen: string): Promise<void> {
+  const over = await stackedTexts(area);
+  if (over.length > 0) run.fail(`${screen}: ${over.length} textos encimados (${over.slice(0, 3).join(', ')})`);
+}
+
+/**
+ * Los enlaces y botones de `area` que a la vista son uno y al toque otro: la
+ * zona de 44 px (index.css) de una fila baja tapa parte de la de encima. Se
+ * prueban tres alturas de cada uno, hasta 5 s mientras la barra se abre (ver
+ * edgeFades).
+ */
+async function missedTaps(run: Run, area: Locator, screen: string): Promise<void> {
+  const r = await area.first().evaluate(async (root: HTMLElement) => {
+    const name = (el: Element) => `«${(el.textContent ?? '').trim().slice(0, 24)}»`;
+    const read = () => {
+      const controls = [...root.querySelectorAll<HTMLElement>('a, button')].filter((el) => el.getClientRects().length > 0);
+      const missed = controls.flatMap((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        const clip = (el.closest('[data-radix-scroll-area-viewport]') ?? document.documentElement).getBoundingClientRect();
+        for (const share of [0.2, 0.5, 0.8]) {
+          const at = y + height * share;
+          if (at < clip.top || at > clip.bottom) continue;
+          const hit = document.elementFromPoint(x + width / 2, at)?.closest('a, button');
+          if (hit && hit !== el && root.contains(hit)) return [`${name(el)} → ${name(hit)}`];
+        }
+        return [];
+      });
+      return { controls: controls.length, missed };
+    };
+    const until = performance.now() + 5000;
+    while (read().missed.length > 0 && performance.now() < until) await new Promise((done) => setTimeout(done, 50));
+    return read();
+  });
+  run.steps.push(`${screen}: ${r.controls} que tocar`);
+  if (r.controls === 0) run.fail(`${screen}: no hay nada que tocar`);
+  if (r.missed.length > 0) run.fail(`${screen}: ${r.missed.length} toques caen en otro (${r.missed.slice(0, 4).join(', ')})`);
+}
+
+/**
+ * Lo que se difumina arriba y abajo de un área que se desplaza, cuando llega a
+ * `expected` o tras 5 s. Son varios cuadros (el desplazamiento, la marca y la
+ * transición), y el WebKit sin pantalla de una máquina cargada da uno cada
+ * ~0,4 s: hasta 1,5 s medidos con cinco páginas a la vez (22-12-2026).
+ */
+const edgeFades = (area: Locator, expected: string) =>
+  area.first().evaluate(async (el, want) => {
+    const read = () => {
+      const s = getComputedStyle(el);
+      return `${s.getPropertyValue('--scroll-fade-top').trim()} ${s.getPropertyValue('--scroll-fade-bottom').trim()}`;
+    };
+    const until = performance.now() + 5000;
+    while (read() !== want && performance.now() < until) await new Promise((done) => setTimeout(done, 50));
+    return read();
+  }, expected);
 
 // ── Zoom que Safari del iPhone hace solo ────────────────────────────────────
 // Safari (y todo navegador del iPhone, que usa WebKit) amplía la página al
@@ -317,6 +436,116 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: 'barra de recorridos: cada fila mide lo suyo y el borde se difumina donde sigue la lista',
+    url: '/?route=30QE&tab=recorrido',
+    run: async (run) => {
+      const { page } = run.c;
+      const search = page.getByRole('textbox', { name: /Buscar recorrido por/ });
+      if (!(await search.isVisible().catch(() => false))) await tapOn(run, page.getByRole('button', { name: UI.sidebarToggle }));
+      if (!(await stays(run, search, 'la barra'))) return;
+      const area = page.locator(`aside[aria-label="${UI.sidebar}"] .scroll-fade-y`);
+      await staleRows(run, area, 'barra recién abierta');
+      const viewport = area.locator('[data-radix-scroll-area-viewport]');
+      for (const [where, share, expected] of [
+        ['arriba', 0, '0px 20px'],
+        ['al medio', 0.5, '20px 20px'],
+        ['al final', 1, '20px 0px'],
+      ] as const) {
+        await viewport.evaluate((el, at) => el.scrollTo({ top: (el.scrollHeight - el.clientHeight) * at }), share);
+        const fades = await edgeFades(area, expected);
+        if (fades !== expected) run.fail(`barra ${where}: los bordes se difuminan ${fades}, no ${expected}`);
+      }
+      if (run.c.device.input === 'mouse') return;
+      // Girar el teléfono y volver: la barra y las fichas pasan por otro ancho.
+      const size = page.viewportSize()!;
+      const turn = async () => {
+        await page.setViewportSize({ width: size.height, height: size.width });
+        await wait(400);
+        await page.setViewportSize(size);
+        await wait(400);
+      };
+      await turn();
+      if (await search.isVisible().catch(() => false)) await staleRows(run, area, 'barra tras girar');
+      // Acostado en un teléfono grande la barra y la ficha son las del computador, pero se usan con el
+      // dedo: «Planificador» abría Contacto, y la parte baja de un paradero, el siguiente.
+      await page.setViewportSize({ width: 852, height: 393 });
+      await wait(1000);
+      if (!(await search.isVisible().catch(() => false))) await tapOn(run, page.getByRole('button', { name: UI.sidebarToggle }));
+      if (!(await stays(run, search, 'la barra con el teléfono acostado'))) return;
+      await missedTaps(run, page.locator(`aside[aria-label="${UI.sidebar}"] [data-sidebar-footer]`), 'pie de la barra con el teléfono acostado');
+      await missedTaps(run, sheet(run), 'paraderos del recorrido con el teléfono acostado');
+      await page.setViewportSize(size);
+      await wait(400);
+      await gotoApp(page, run.base, '/?stop=gtfs-stop-37477');
+      if (!(await stays(run, sheet(run), 'la ficha del paradero', AFTER_NAVIGATION_MS))) return;
+      await turn();
+      await staleRows(run, sheet(run), 'ficha del paradero tras girar');
+    },
+  },
+  {
+    // Como la barra en blanco (22-12-2026), en el resto del visor: el título de
+    // la línea quedaba angosto después de asomar la hoja, los accesos del
+    // inicio se montaban al girar y las filas del paradero, al cambiar una hora.
+    name: 'cada caja se vuelve a medir: la hoja al asomarse, las filas al cambiar una hora',
+    url: '/',
+    run: async (run) => {
+      const { page } = run.c;
+      if (!(await stays(run, page.locator('[data-start-tiles]').first(), 'los accesos del inicio', AFTER_NAVIGATION_MS))) return;
+      await unmeasured(run, 'inicio');
+
+      await gotoApp(page, run.base, '/?route=10A&tab=horarios');
+      if (!(await stays(run, sheet(run), 'la ficha de la 10A', AFTER_NAVIGATION_MS))) return;
+      await unmeasured(run, 'horarios de la 10A');
+      await noStackedTexts(run, sheet(run), 'horarios de la 10A');
+      if (run.c.device.sheet) {
+        const heading = sheet(run).getByRole('heading', { level: 2 }).first();
+        const drag = async (dy: number, snap: string) => {
+          const box = (await heading.boundingBox())!;
+          await tap(run.c, box.x + 40, box.y + 8, { to: [box.x + 40, box.y + 8 + dy] });
+          await wait(600);
+          const now = await sheet(run).getAttribute('data-snap');
+          if (now !== snap) run.fail(`la hoja arrastrada quedó en «${now}», no en «${snap}»`);
+        };
+        await drag(300, 'peek');
+        await drag(-300, 'half');
+        await staleRows(run, sheet(run), 'cabecera tras asomar la hoja', 'h2, [data-sheet-eyebrow], [role="dialog"] > div:first-child');
+      }
+
+      await gotoApp(page, run.base, '/?stop=gtfs-stop-37477');
+      if (!(await stays(run, sheet(run), 'la ficha del paradero', AFTER_NAVIGATION_MS))) return;
+      const later = sheet(run).locator('button[aria-expanded="false"]', { hasText: 'Más tarde' });
+      if (await later.count()) await later.first().click();
+      await unmeasured(run, 'ficha del paradero');
+      await noStackedTexts(run, sheet(run), 'ficha del paradero');
+      // Una hora más larga corre las columnas de toda la lista.
+      const changed = await sheet(run).evaluate((root) => {
+        let n = 0;
+        for (const list of root.querySelectorAll('ul')) {
+          const row = list.querySelector(':scope > li:nth-child(2)');
+          const cell = (row?.querySelector(':scope > button') ?? row)?.lastElementChild;
+          const time = cell && document.createTreeWalker(cell, NodeFilter.SHOW_TEXT).nextNode();
+          if (!time) continue;
+          time.textContent = 'llegando ahora mismo';
+          n += 1;
+        }
+        return n;
+      });
+      if (changed === 0) run.fail('ninguna lista del paradero tiene una hora que cambiar');
+      await staleRows(run, sheet(run), 'filas del paradero al cambiar una hora');
+
+      await gotoApp(page, run.base, '/?panel=planificador&a=-36.82854,-73.05890&b=-36.79191,-73.06989');
+      if (!(await stays(run, page.locator('[data-planner-journey]').first(), 'las opciones del planificador', AFTER_NAVIGATION_MS))) return;
+      await unmeasured(run, 'planificador');
+      await noStackedTexts(run, page.locator('[data-planner-journey]').first().locator('xpath=ancestor::ul[1]'), 'opciones del planificador');
+      await gotoApp(page, run.base, '/?panel=fondo');
+      if (!(await stays(run, sheet(run), 'el fondo de pantalla', AFTER_NAVIGATION_MS))) return;
+      await unmeasured(run, 'fondo de pantalla');
+      if (!(await openSearch(run, '30'))) return;
+      await unmeasured(run, 'buscador');
+      await noStackedTexts(run, page.getByRole('listbox').first(), 'resultados del buscador');
+    },
+  },
+  {
     // «Totalmente desalineado» (8-12-2026): la estrella medía 44 px y Compartir
     // 40, y el grupo quedaba bajo el eyebrow. Todos del mismo tamaño, en una
     // línea y centrados en la primera línea de la cabecera (el texto del
@@ -334,7 +563,7 @@ const SCENARIOS: Scenario[] = [
         const m = await sheet(run).evaluate((surface) => {
           const tools = surface.querySelector('[data-sheet-tools]');
           const title = surface.querySelector('h2');
-          const eyebrow = title?.previousElementSibling?.firstElementChild;
+          const eyebrow = surface.querySelector('[data-sheet-eyebrow]')?.firstElementChild;
           if (!tools || !title || !eyebrow) return null;
           const center = (r: DOMRect) => r.y + r.height / 2;
           const buttons = [...tools.querySelectorAll('button, a')]
@@ -367,7 +596,7 @@ const SCENARIOS: Scenario[] = [
     url: '/?route=30QE&lineas=30QE',
     run: async (run) => {
       const { page } = run.c;
-      if (!(await stays(run, sheet(run), 'la ficha'))) return;
+      if (!(await stays(run, sheet(run), 'la ficha', AFTER_NAVIGATION_MS))) return;
       await tapOn(run, page.getByRole('tab', { name: UI.tabRoute }));
       await wait(700);
       run.steps.push(`tab=${param(run, 'tab')}`);
@@ -494,7 +723,7 @@ const SCENARIOS: Scenario[] = [
     run: async (run) => {
       const { page } = run.c;
       const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
-      if (!(await stays(run, planner, 'el planificador'))) return;
+      if (!(await stays(run, planner, 'el planificador', AFTER_NAVIGATION_MS))) return;
       const row = planner.locator('[data-planner-journey]').first();
       if (!(await row.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false))) {
         run.fail('el planificador no muestra opciones de la Plaza a Perú norte');
@@ -507,14 +736,15 @@ const SCENARIOS: Scenario[] = [
         if (!drawn) run.fail('la opción abierta no se dibujó en el mapa');
       }
 
-      const when = planner.getByRole('radiogroup', { name: 'Cuándo' });
-      await tapOn(run, when.getByRole('radio', { name: 'Salir a las' }));
+      // La lista la abre el sistema: se elige la opción, sin tocarla.
+      const when = planner.getByRole('combobox', { name: 'Cuándo' });
+      await when.selectOption({ label: 'Salir a las' });
       const time = planner.locator(DATA.plannerWhenTime);
       if (await stays(run, time, 'la hora de «Salir a las»')) {
         if (run.c.device.input === 'ios') await focusWithoutZoom(run, time, 'hora del planificador');
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       }
-      await tapOn(run, when.getByRole('radio', { name: 'Salir ahora' }));
+      await when.selectOption({ label: 'Salir ahora' });
       await wait(400);
 
       const about = planner.locator(DATA.plannerAbout);
@@ -542,7 +772,7 @@ const SCENARIOS: Scenario[] = [
     needs: 'touch',
     run: async (run) => {
       const { page } = run.c;
-      if (!(await stays(run, sheet(run), 'la ficha'))) return;
+      if (!(await stays(run, sheet(run), 'la ficha', AFTER_NAVIGATION_MS))) return;
       const size = page.viewportSize()!;
       await page.setViewportSize({ width: size.height, height: size.width });
       await wait(900);
@@ -575,7 +805,7 @@ const SCENARIOS: Scenario[] = [
     url: '/?route=201&lineas=gtfs-route-949',
     run: async (run) => {
       const { page } = run.c;
-      if (!(await stays(run, sheet(run), 'la ficha'))) return;
+      if (!(await stays(run, sheet(run), 'la ficha', AFTER_NAVIGATION_MS))) return;
       await page.evaluate(() => {
         Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
@@ -599,7 +829,7 @@ const SCENARIOS: Scenario[] = [
     full: true,
     run: async (run) => {
       const { page } = run.c;
-      if (!(await stays(run, sheet(run), 'la ficha'))) return;
+      if (!(await stays(run, sheet(run), 'la ficha', AFTER_NAVIGATION_MS))) return;
       run.session.setLiveUp(false);
       const offlineFrom = run.session.errors.length;
       await page.context().setOffline(true);

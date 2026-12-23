@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BADGE_CONTOUR } from '@/components/map/map-paint';
-import { MAP_SAMPLE_INK, POI_COLOR, SCHOOL_COLOR } from '@/lib/map-theme';
+import { BADGE_CONTOUR, vehicleRouteColor } from '@/components/map/vehicle-symbol';
+import { MAP_THEME, POI_COLOR, SCHOOL_COLOR } from '@/lib/map-theme';
 import type { PoiCategory } from '@/types/transport';
-import { displayRouteColor, inkRouteColor } from './route-colors';
+import { displayRouteColor } from './route-colors';
 import {
   buildWallpaper,
   buildWallpaperLegend,
@@ -153,19 +153,22 @@ describe('buildWallpaper', () => {
     const { strokes, fills } = stubCanvas();
     await buildWallpaper({ ...base, theme: 'dark' });
     expect(strokes).toContain(displayRouteColor('#0d7215', 'dark'));
-    // La micro, con la tinta del tema (la misma de la insignia del mapa).
-    expect(fills).toContain(inkRouteColor('#b10086', 'dark'));
+    // La micro, con el color de la gota del mapa.
+    expect(fills).toContain(vehicleRouteColor('#b10086', 'dark', 18));
     expect(strokes).not.toContain('#0d7215');
     expect(fills).not.toContain('#b10086');
   });
 
-  it('a tamaño de fondo de pantalla, la micro es la insignia estimada del mapa (aro blanco sólido y contorno)', async () => {
-    const { fills, strokes, dashes } = stubCanvas();
-    await buildWallpaper({ ...base, width: 1280, height: 1280 });
-    expect(fills).toContain(inkRouteColor('#b10086', 'light'));
-    expect(strokes).toContain('#ffffff');
-    expect(strokes).toContain(BADGE_CONTOUR);
-    expect(dashes.some((d) => d.length > 0)).toBe(false);
+  it('la micro es la gota hueca de las estimadas del mapa: borde de su color y superficie adentro', async () => {
+    for (const size of [240, 1280]) {
+      const { fills, strokes, dashes } = stubCanvas();
+      await buildWallpaper({ ...base, width: size, height: size });
+      expect(fills).toContain(vehicleRouteColor('#b10086', 'light', 18));
+      expect(fills).toContain(MAP_THEME.light.surface);
+      expect(strokes).toContain(BADGE_CONTOUR);
+      expect(dashes.some((d) => d.length > 0)).toBe(false);
+      vi.unstubAllGlobals();
+    }
   });
 
   it('el estilo nocturno usa los colores del tema oscuro aunque la app esté en claro', async () => {
@@ -187,22 +190,18 @@ describe('buildWallpaper', () => {
     pois: false,
   });
 
-  it('en una imagen chica la leyenda muestra el punto de micro que se dibujó, no la insignia', async () => {
-    const { strokes, fills } = stubCanvas();
-    await buildWallpaper({ ...base, width: 240, height: 520, legendItems, showLegend: true });
-    expect(fills).toContain(inkRouteColor('#b10086', 'light'));
-    expect(fills).toContain(MAP_SAMPLE_INK);
-    expect(strokes).not.toContain(BADGE_CONTOUR);
-  });
-
-  it('a tamaño de fondo de pantalla la leyenda muestra la insignia, como la imagen', async () => {
-    const withLegend = stubCanvas();
-    await buildWallpaper({ ...base, width: 1280, height: 1280, vehicles: [], legendItems, showLegend: true });
-    expect(withLegend.strokes).toContain(BADGE_CONTOUR);
-    vi.unstubAllGlobals();
-    const withoutLegend = stubCanvas();
-    await buildWallpaper({ ...base, width: 1280, height: 1280, vehicles: [], legendItems, showLegend: false });
-    expect(withoutLegend.strokes).not.toContain(BADGE_CONTOUR);
+  it('la leyenda muestra la misma gota, en gris: no es de ninguna línea', async () => {
+    for (const [width, height] of [[240, 520], [1280, 1280]]) {
+      const withLegend = stubCanvas();
+      await buildWallpaper({ ...base, width, height, vehicles: [], legendItems, showLegend: true });
+      expect(withLegend.fills).toContain(MAP_THEME.light.sample);
+      expect(withLegend.strokes).toContain(BADGE_CONTOUR);
+      vi.unstubAllGlobals();
+      const withoutLegend = stubCanvas();
+      await buildWallpaper({ ...base, width, height, vehicles: [], legendItems, showLegend: false });
+      expect(withoutLegend.strokes).not.toContain(BADGE_CONTOUR);
+      vi.unstubAllGlobals();
+    }
   });
 
   it('pinta los lugares como el pin del mapa (aro y pictograma) y los establecimientos como punto', async () => {

@@ -23,6 +23,7 @@ export const UI = {
   legendRegion: 'Leyenda del mapa',
   legendToggle: 'Leyenda',
   myLocation: 'Mostrar mi ubicación',
+  mapCredits: 'Créditos del mapa',
   welcome: 'Cómo empezar',
   layerStops: 'Paraderos',
   layerFuture: 'Tramos futuros',
@@ -94,6 +95,13 @@ export const DATA = {
   gpsLine: '[data-gps-line]',
   /** El estado de una fila del detalle por línea («5 con GPS», «no se pudo consultar»), en texto y sin pastilla. */
   gpsLineStatus: '[data-gps-line-status]',
+  /** Fila de un recorrido en la barra: «true» si opera ahora, «false» si va con el punto de «Fuera de horario ahora». */
+  routeOperating: '[data-operating]',
+  /** Paraderos que calzan con lo buscado en la barra (cuántos, en el valor) y su «+N paraderos». */
+  sidebarStops: '[data-sidebar-stops]',
+  sidebarMoreStops: '[data-sidebar-more-stops]',
+  /** El botón de la barra en la cabecera: adónde vuelve el foco al cerrarla en el teléfono. */
+  sidebarToggle: '[data-sidebar-toggle]',
   nearbyCard: '[data-nearby-card]',
   stopIsland: '[data-stop-island]',
   /** Isla de «Ir» (trip-guide-island.tsx); la fase en el valor: locating, going, near, arrived, done…; la etapa en data-guide-stage. */
@@ -128,7 +136,7 @@ export const DATA = {
   plannerPointSearch: (target: 'a' | 'b') => `[data-planner-point-search="${target}"]`,
   pointSearchInput: '[data-point-search-input]',
   pointHit: (kind: 'stop' | 'place' | 'corner') => `[data-point-hit="${kind}"]`,
-  /** «Cuándo» del planificador (planner-when.tsx): el modo va en el valor; día y hora con «Salir a las» o «Llegar a las». */
+  /** Los filtros del planificador (cuándo, orden, pasaje, en qué líneas); «Cuándo» va en el valor; día y hora con «Salir a las» o «Llegar a las». */
   plannerWhen: '[data-planner-when]',
   plannerWhenDay: '[data-planner-when-day]',
   plannerWhenTime: '[data-planner-when-time]',

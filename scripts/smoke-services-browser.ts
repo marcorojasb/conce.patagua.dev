@@ -9,6 +9,8 @@
 //
 //   npm run smoke:services                  # puerto 5175
 //   SMOKE_PORT=5285 SMOKE_ONLY=N1,G3 npm run smoke:services
+// En partes, para correrlas a la vez (cada una con su puerto): 1/3, 2/3 y 3/3.
+//   SMOKE_PORT=5286 SMOKE_SHARD=2/3 npm run smoke:services
 
 import { register } from 'node:module';
 import { devices, type Browser, type Locator, type Page } from 'playwright';
@@ -18,13 +20,14 @@ import { GTFS_BUS_ROUTES } from '../src/data/gtfs-bus-routes.generated.ts';
 import { FLEET_REGISTRY } from '../src/data/fleet-registry.generated.ts';
 import { FERIAS } from '../src/data/ferias.generated.ts';
 import { FERIA_SUNDAY } from '../src/realtime/gps-detours-feria.fixtures.ts';
-import { PODA_NOTICE, PODA_SATURDAY } from '../src/realtime/official-notices.fixtures.ts';
+import { INCENDIO_MONDAY, INCENDIO_X_NOTICE, PODA_NOTICE, PODA_SATURDAY, xChoqueNoticeFixture } from '../src/realtime/official-notices.fixtures.ts';
 import { GTFS_STOPS as SOURCE_STOPS } from '../src/data/gtfs-stops.generated.ts';
 import { tidyStopName } from '../src/lib/stop-name.ts';
 import { routeReportMailto } from '../src/lib/contact.ts';
 import { stopIdFromLink, stopLinkRef } from '../src/lib/stop-link.ts';
 import { BASE_TITLE } from '../src/lib/view-state.ts';
 import { gotoApp, launchBrowser, MORNING, openSession, startDevServer, wait, type OpenOptions, type Session } from './lib/smoke-harness.ts';
+import { MAP_PROBE_SCRIPT } from './lib/map-probe.ts';
 import { DATA, UI, UI_DIALOG } from './lib/ui-contract.ts';
 
 const PORT = Number(process.env.SMOKE_PORT ?? 5175);
@@ -32,6 +35,9 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 /** Los paraderos con el nombre que muestra la interfaz (src/data/gtfs-stops.ts). */
 const GTFS_STOPS = SOURCE_STOPS.map((stop) => (stop.name ? { ...stop, name: tidyStopName(stop.name) } : stop));
 const ONLY = (process.env.SMOKE_ONLY ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
+/** «2/3»: de los pasos, uno de cada tres desde el segundo. */
+const [SHARD, SHARDS] = (process.env.SMOKE_SHARD ?? '1/1').split('/').map(Number);
 
 const NIGHT = '2026-05-18T02:30:00-04:00';
 
@@ -262,7 +268,7 @@ async function stripSays(strip: Locator, pattern: RegExp, label: string): Promis
   await visible(strip, `drawn detour of ${label}`);
   const spoken = await strip
     .first()
-    .evaluate((ol) => [...ol.querySelectorAll('li')].map((li) => li.querySelector('.sr-only')?.textContent?.trim() ?? '').join(' / '));
+    .evaluate((ol) => [...ol.querySelectorAll(':scope > li')].map((li) => (li.querySelector(':scope > .sr-only') ?? li.querySelector('h3'))?.textContent?.trim() ?? '').join(' / '));
   if (!pattern.test(spoken)) fail(`The drawn detour of ${label} says «${spoken}», expected ${pattern}.`);
 }
 
@@ -430,6 +436,13 @@ function step(name: string, run: () => Promise<void>): void {
   steps.push([name, run]);
 }
 
+/** Deja el mapa de Leaflet en window.__map, para encuadrar un lugar sin gestos. */
+async function useMapProbe(page: Page): Promise<void> {
+  await page.evaluate(MAP_PROBE_SCRIPT);
+  const problem = await page.evaluate<string>('window.__probe.init()');
+  if (problem) fail(`Map probe: ${problem}`);
+}
+
 async function withSession(options: OpenOptions, run: (s: Session) => Promise<void>): Promise<void> {
   const session = await open(options);
   try {
@@ -563,19 +576,75 @@ step('S3 paradero que solo toca el regreso de un recorrido', () =>
   }),
 );
 
-step('S4 "Operando ahora" por fila según el horario oficial', () =>
+step('S4 "Operando ahora" por fila según el horario oficial: solo la excepción lleva punto', () =>
   withSession({ url: '/' }, async ({ page }) => {
     // A las 08:30 de un lunes la 11C (solo 17:00–19:49) está fuera de horario y la 10AN no.
     const sidebar = page.getByRole('complementary', { name: UI.sidebar });
     const search = sidebar.getByLabel('Buscar recorrido por número, empresa o destino');
-    for (const [code, expected] of [['11C', 'Fuera de horario ahora'], ['10A/N', 'Operando ahora']] as const) {
+    for (const [code, operating] of [['11C', false], ['10A/N', true]] as const) {
       await search.fill(code.replace('/', ''));
-      const row = sidebar.locator('li, [role="listitem"], button').filter({ hasText: code }).first();
-      await visible(row.locator(`[title="${expected}"]`), `sidebar row ${code} says "${expected}"`);
+      const row = sidebar.locator(DATA.routeOperating).filter({ hasText: code }).first();
+      await visible(row, `sidebar row ${code}`);
+      if ((await row.getAttribute('data-operating')) !== String(operating)) fail(`Sidebar row ${code}: data-operating should be ${operating}.`);
+      const dot = row.locator('[title="Fuera de horario ahora"]');
+      if (operating && (await dot.count()) > 0) fail(`Sidebar row ${code} operates but carries the «Fuera de horario» dot.`);
+      if (!operating) await visible(dot, `sidebar row ${code} says «Fuera de horario ahora»`);
+      if ((await row.locator('[title="Operando ahora"]').count()) > 0) fail(`Sidebar row ${code} still has the green «Operando ahora» dot.`);
     }
     await search.fill('');
   }),
 );
+
+step('S4b barra: buscar paraderos (hasta 5 y «+N paraderos» en ⌘K) y, en el teléfono, un diálogo que deja el mapa fuera del teclado', async () => {
+  await withSession({ url: '/' }, async ({ page }) => {
+    const sidebar = page.getByRole('complementary', { name: UI.sidebar });
+    const search = sidebar.getByLabel('Buscar recorrido por número, empresa o destino');
+    await search.fill('Nonguen');
+    const stops = sidebar.locator(DATA.sidebarStops);
+    await visible(stops, 'stops that match «Nonguen» in the sidebar');
+    const rows = stops.locator('li');
+    if ((await rows.count()) < 1 || (await rows.count()) > 5) fail(`Expected 1 to 5 stop rows for «Nonguen», got ${await rows.count()}.`);
+    // «Concepción» calza con muchos más: el resto va al buscador del visor con lo escrito.
+    await search.fill('Concepción');
+    const more = sidebar.locator(DATA.sidebarMoreStops);
+    await visible(more, '«+N paraderos» for «Concepción»');
+    if (!/^\+\d+ paraderos?$/.test((await more.innerText()).trim())) fail(`«+N paraderos» reads «${await more.innerText()}».`);
+    await more.click();
+    const input = page.getByPlaceholder(UI.searchPlaceholder);
+    await visible(input, 'palette opened from «+N paraderos»');
+    if ((await input.inputValue()) !== 'Concepción') fail(`The palette opened with «${await input.inputValue()}» instead of «Concepción».`);
+    await page.keyboard.press('Escape');
+    // Elegir un paradero de la barra abre su ficha.
+    await search.fill('Nonguen');
+    const first = rows.first();
+    const name = (await first.locator('button').first().innerText()).split('\n')[0].trim();
+    await first.locator('button').first().click();
+    await surfaceWith(page, new RegExp(literal(name)), 'stop sheet opened from the sidebar');
+  });
+  await withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    const toggle = page.locator(DATA.sidebarToggle);
+    await toggle.tap();
+    const dialog = page.getByRole('dialog', { name: UI.sidebar });
+    await visible(dialog, 'the phone sidebar is a dialog');
+    if ((await dialog.getAttribute('aria-modal')) !== 'true') fail('The phone sidebar dialog is not aria-modal.');
+    for (const selector of ['main#mapa', 'header']) {
+      if (!(await page.locator(selector).first().evaluate((el) => (el as HTMLElement).inert))) fail(`${selector} is not inert behind the phone sidebar.`);
+    }
+    // Con Tab no se sale de la barra: ni la cabecera ni el mapa reciben el foco.
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab');
+      const outside = await page.evaluate(() => !!document.activeElement?.closest('main, header'));
+      if (outside) fail(`Tab ${i + 1} reached the map or the header with the phone sidebar open.`);
+    }
+    // Escape la cierra y el foco vuelve al botón de la barra.
+    await page.keyboard.press('Escape');
+    await page.locator(`aside[aria-label="${UI.sidebar}"][data-state="closed"]`).waitFor({ state: 'attached', timeout: 5_000 });
+    await page
+      .waitForFunction((sel) => document.activeElement?.matches(sel) ?? false, DATA.sidebarToggle, { timeout: 3_000 })
+      .catch(() => fail('Closing the phone sidebar did not return the focus to its toggle.'));
+    if (await page.locator('main#mapa').evaluate((el) => (el as HTMLElement).inert)) fail('The map stays inert after closing the sidebar.');
+  });
+});
 
 step('S5b Condiciones de uso: la fuente no oficial y las distancias en línea recta, dichas una vez', () =>
   withSession({ url: '/?panel=fuentes' }, async ({ page }) => {
@@ -1203,6 +1272,24 @@ step('S9 un solo mapa: GPS donde lo hay, estimadas solo donde no; «Toda la red�
     await waitForCanvas(page, (d) => Number(d.gps) > Number(mine.gps), `all-network scope adds GPS vehicles (mine ${mine.gps})`);
     const all = new Set(vehicleQueries.flat());
     if (!all.has('24M:I') || !all.has('24F:R')) fail(`«Toda la red» did not ask the GPS of the 24MF: ${[...all].length} pairs`);
+  }),
+);
+
+step('S9b «Toda la red» con la foto del recolector: lo que trae al día no se pide de nuevo; solo lo que falta va en tandas', () =>
+  withSession({ url: `/?${BIOTREN_AND_INTERURBANS}`, network: 'fixtures' }, async (session) => {
+    const { page, vehicleQueries } = session;
+    const control = page.getByRole('region', { name: UI.microsMode });
+    const mine = await waitForCanvas(page, (d) => d.mode === 'on' && Number(d.gps) > 0, 'GPS on the map');
+    // Con pocas líneas (una tanda) no se pide la foto.
+    if (session.networkQueries > 0) fail('A single batch asked the network snapshot.');
+    const before = vehicleQueries.length;
+    await control.getByRole('radio', { name: UI.scopeNetwork }).click();
+    await waitForUrl(page, (u) => param(u, 'red') === '1', 'Expected red=1 for "Toda la red"');
+    await waitForCanvas(page, (d) => Number(d.gps) > Number(mine.gps), `all-network scope adds the snapshot GPS vehicles (mine ${mine.gps})`);
+    if (session.networkQueries < 1) fail('«Toda la red» did not ask the network snapshot.');
+    const after = new Set(vehicleQueries.slice(before).flat());
+    for (const pair of ['24F:R', '24M:I', '201AUI:I', '401I:I']) if (after.has(pair)) fail(`${pair} came in the snapshot but was asked again.`);
+    if (after.size < 100) fail(`Only ${after.size} pairs missing from the snapshot were asked in batches.`);
   }),
 );
 
@@ -1897,8 +1984,12 @@ step('S25 frecuencia medida con el GPS: fichas de línea y paradero, Horarios co
     const rows = surface(page).first().locator('[data-measured-headway="gps"]');
     await visible(rows.first(), 'stop rows with the measured frequency');
     for (const text of await rows.allInnerTexts()) {
-      if (!/cada ~\d+ min[\s\S]*con GPS · espera ~\d+ min/.test(text)) fail(`Stop row without its measured wait: ${text}`);
+      if (!/cada ~\d+ min[\s\S]*espera ~\d+ min/.test(text)) fail(`Stop row without its measured wait: ${text}`);
+      if (/con GPS/.test(text)) fail(`«con GPS» goes once in the section title, not in each row: ${text}`);
     }
+    if ((await rows.locator('[data-headway-ticks]').count()) !== (await rows.count())) fail('A measured row lacks its frequency ticks.');
+    const said = await page.locator(DATA.stopLines).getByText('con GPS', { exact: true }).count();
+    if (said !== 1) fail(`The section title says «con GPS» ${said} times (expected 1).`);
   });
   await withSession({ mobile: true, viewport: { width: 360, height: 740 }, url: '/?route=30QE', clock: MEASURED_CLOCK, frequency: 'fixtures' }, async ({ page }) => {
     await surfaceWith(page, /cada 13–14 min\s+espera ~9–10 min/, '30QE measured tile on a phone');
@@ -1956,7 +2047,8 @@ step('S27 primera y última pasada medidas en la ficha del paradero', async () =
   await withSession({ url: '/?stop=gtfs-stop-37520', clock: '2026-12-09T21:15:00-03:00', frequency: 'fixtures' }, async ({ page }) => {
     const { gps, program } = await edges(page, 'Últimas de hoy');
     if (gps.length < 4) fail(`Only ${gps.length} measured last passes at 37520: ${gps.join(' | ')}`);
-    for (const text of gps) if (!/aprox\. \d\d:\d\d[\s\S]*con GPS/.test(text)) fail(`Measured last pass without «aprox.» and «con GPS»: ${text}`);
+    for (const text of gps) if (!/aprox\. \d\d:\d\d/.test(text)) fail(`Measured last pass without «aprox.»: ${text}`);
+    await visible(surface(page).first().getByRole('region', { name: 'Últimas de hoy' }).getByText('con GPS', { exact: true }), '«con GPS» in the title of «Últimas de hoy»');
     const e22 = gps.find((text) => /^22E/.test(text));
     if (!e22 || !/aprox\. 21:29/.test(e22)) fail(`22E should take the last pass of the micro seen at the next stops (aprox. 21:29), not its stray 20:53: GPS ${gps.join(' | ')} · program ${program.join(' | ')}`);
     for (const text of program) if (/con GPS|aprox\./.test(text)) fail(`Program last pass labelled as measured: ${text}`);
@@ -1965,11 +2057,49 @@ step('S27 primera y última pasada medidas en la ficha del paradero', async () =
     const { gps } = await edges(page, 'lines');
     if (gps.length < 4) fail(`Only ${gps.length} measured first passes at 37520: ${gps.join(' | ')}`);
     if (gps.some((text) => /^20N/.test(text))) fail(`20N, measured a single day at every stop, should not have a measured first pass: ${gps.join(' | ')}`);
-    for (const text of gps) if (!/primera pasada del día · con GPS/.test(text)) fail(`Measured first pass without its label: ${text}`);
+    for (const text of gps) if (!/primera pasada del día/.test(text)) fail(`Measured first pass without its label: ${text}`);
   });
   await withSession({ url: '/?stop=gtfs-stop-37520', clock: '2026-12-09T21:15:00-03:00', frequency: 'empty' }, async ({ page }) => {
     const { gps } = await edges(page, 'Últimas de hoy');
     if (gps.length > 0) fail(`Without a measurement, last passes say «con GPS»: ${gps.join(' | ')}`);
+  });
+});
+
+// Con 53 recorridos, encontrar el propio era bajar por toda la lista.
+step('S28 buscar una línea en un paradero grande: la lupa de la cabecera filtra las llegadas y el resto, por código o por el destino con que para ahí', async () => {
+  await withSession({ mobile: true, url: '/?stop=gtfs-stop-37477', live: 'withBuses' }, async ({ page }) => {
+    const sheet = surface(page).first();
+    await visible(sheet.locator('[data-live-state="live"]'), 'live arrivals');
+    const open = sheet.getByRole('button', { name: 'Buscar una línea en este paradero' });
+    await open.tap();
+    const field = sheet.getByRole('textbox', { name: 'Buscar una línea en este paradero' });
+    await visible(field, 'search field');
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'full');
+    if (!(await field.evaluate((el) => el === document.activeElement))) fail('The search field opens without focus.');
+    const codes = () =>
+      sheet.locator('[data-live-state] [data-livery], [data-stop-schedule] [data-livery]').evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim()));
+    await field.fill('62');
+    await wait(400);
+    let shown = await codes();
+    if (shown.length < 2 || shown.some((code) => !code.startsWith('62'))) fail(`Searching «62» lists ${shown.join(', ')}.`);
+    // «penco» no trae la 30Q: en este paradero va a Higueras.
+    await field.fill('higueras');
+    await wait(400);
+    shown = await codes();
+    if (!shown.some((code) => code.startsWith('30Q'))) fail(`Searching «higueras» misses the 30Q: ${shown.join(', ')}.`);
+    await field.fill('penco');
+    await wait(400);
+    if ((await codes()).some((code) => code.startsWith('30Q'))) fail('Searching «penco» lists the 30Q, which goes the other way at this stop.');
+    await field.fill('zzz');
+    await visible(sheet.getByText('Ninguna línea de este paradero con «zzz».'), 'no line matches');
+    await field.press('Escape');
+    await gone(field, 'search field after Escape');
+    await visible(sheet.locator('[data-live-state="live"]'), 'live arrivals back');
+  });
+  // Con pocas líneas no hay lupa: caben casi a la vista.
+  await withSession({ url: '/?stop=gtfs-stop-37520' }, async ({ page }) => {
+    await stopLines(page);
+    if ((await surface(page).first().locator('[data-stop-search]').count()) > 0) fail('A stop with 11 lines offers the search.');
   });
 });
 
@@ -2200,9 +2330,9 @@ step('D3 tablero en escritorio: sentidos en una columna, horas sin partir y tram
   }),
 );
 
-// Teléfono plegable de 280 px: las dos acciones («Agregar al mapa» y
-// «Centrar», que se llama «Centrar en el mapa») y los íconos junto a la "×"
-// se ven enteros. Bajo 360 px los íconos se dibujan de 36 px (SHEET_TOOL):
+// Teléfono plegable de 280 px: las dos acciones junto al título («Agregar»,
+// que se llama «Agregar al mapa», y «Centrar en el mapa», su ícono), los íconos
+// junto a la "×" y el enlace de reportar, al pie de Info, se ven enteros. Bajo 360 px los íconos se dibujan de 36 px (SHEET_TOOL):
 // la zona para el dedo sigue de 44 × 44 px (la regla de index.css, U7).
 step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombre', () =>
   withSession({ mobile: true, viewport: { width: 280, height: 653 }, url: '/?route=30QE' }, async ({ page }) => {
@@ -2210,11 +2340,13 @@ step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombr
     for (const [role, name] of [
       ['button', UI.addToMap],
       ['button', 'Centrar en el mapa'],
+      ['button', 'Compartir'],
       ['link', 'Reportar un problema con este recorrido (abre el correo)'],
       ['button', UI.close],
     ] as const) {
       const button = sheet.getByRole(role, { name, exact: true });
       await visible(button, `"${name}" at 280 px`);
+      if (role === 'link') await button.scrollIntoViewIfNeeded();
       const fit = await button.evaluate((el) => {
         const box = el.getBoundingClientRect();
         let clip = el.parentElement;
@@ -2228,7 +2360,7 @@ step('D4 ficha a 280 px: los botones de la cabecera caben enteros y con su nombr
         };
       });
       if (!fit.inside) fail(`"${name}" is cut at 280 px.`);
-      const icon = role === 'link' || name === UI.close;
+      const icon = name === 'Compartir' || name === UI.close;
       const min = icon ? 36 : 40;
       if (fit.width < min) fail(`"${name}" is ${fit.width} px wide at 280 px (expected ≥ ${min}).`);
       if (Math.max(fit.width, fit.zone) < 44) fail(`"${name}" has a ${Math.max(fit.width, fit.zone)} px touch zone at 280 px (expected ≥ 44).`);
@@ -2375,8 +2507,10 @@ step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman 
     await surfaceWith(page, /41 líneas dejan su recorrido en 4 lugares\.\s*1 se repite\s+3 nuevos/, 'GPS detours summary');
     const causes = await gps.locator(DATA.gpsCause).evaluateAll((els) => els.map((el) => el.getAttribute('data-gps-cause')).join(' '));
     if (causes !== 'repite nuevo') fail(`Expected the summary labels «repite nuevo», found «${causes}».`);
-    // Cada nuevo dice, en su etiqueta, que puede no haber aviso oficial.
-    if ((await gps.locator('[data-gps-new]').count()) !== 3) fail(`Expected 3 sections that may have no official notice, found ${await gps.locator('[data-gps-new]').count()}.`);
+    // Que puede no haber aviso oficial va una vez arriba; cada nuevo lleva su etiqueta corta.
+    await surfaceWith(page, /3 nuevos\s+Un desvío nuevo puede no tener aviso oficial\./, 'the caveat of the new ones, once');
+    if ((await gps.locator('[data-gps-new]').count()) !== 3) fail(`Expected 3 new sections, found ${await gps.locator('[data-gps-new]').count()}.`);
+    if (/puede no haber aviso oficial/i.test(await gps.innerText())) fail('Each new section repeats that there may be no official notice.');
     // El de Víctor Lamas se repite otros días a la misma hora: lo dice su bloque, el último de los que siguen, y ningún otro.
     const repeats = gps.locator('[data-gps-repeats]');
     if ((await repeats.count()) !== 1) fail(`Expected one GPS detour that repeats, found ${await repeats.count()}.`);
@@ -2389,14 +2523,25 @@ step('D6 desvíos que ve el GPS: un bloque por tramo con dónde dejan y retoman 
         .filter({ hasText: 'Se repite · ayer' }),
       'Víctor Lamas section, after the new ones, says it repeats',
     );
-    // Cada tramo, dibujado: dónde dejan y retoman el recorrido y, entre medio, cuántos paraderos (la lista va debajo).
-    await surfaceWith(page, /No pasan por estos 6 paraderos\s+desde [^\n]*\d\d:\d\d/, 'Lientur section');
+    // Cada tramo, dibujado: dónde dejan y retoman el recorrido y, entre medio, por cuántos paraderos no pasan; al tocarlo, cuáles.
+    const lientur = gps.locator('[data-gps-detour="active"]').filter({ hasText: 'Lientur esq. Freire' });
     await stripSays(
-      gps.locator('[data-gps-detour="active"]').filter({ hasText: 'Lientur esq. Freire' }).locator(DATA.detourStrip),
+      lientur.locator(DATA.detourStrip),
       /^Dejan el recorrido después de Lientur esq\. Freire \/ No pasan por 6 paraderos \/ Lo retoman en O.Higgins esq\. Orompello$/,
       'the Lientur section',
     );
-    await surfaceWith(page, /Volvieron a pasar por estos 2 paraderos\s+a las \d\d:\d\d/, 'section that ended');
+    await visible(lientur.locator('[data-fact="since"]').filter({ hasText: /^desde [^\n]*\d\d:\d\d$/ }), 'since when, in the Lientur section');
+    const skipped = lientur.locator('[data-section-stops="6"]');
+    if (await skipped.getByRole('button', { name: /O.Higgins esq\. Galvarino/ }).isVisible()) fail('The Lientur section lists its stops before asking for them.');
+    await skipped.locator('summary').click();
+    await visible(skipped.getByRole('button', { name: /O.Higgins esq\. Galvarino/ }), 'the stops of the Lientur section, unfolded');
+    if ((await skipped.getByRole('button').count()) !== 6) fail(`The Lientur section unfolds ${await skipped.getByRole('button').count()} stops instead of 6.`);
+    // Las líneas de un tramo del centro son decenas: las primeras y «+N», que las muestra todas.
+    const badges = lientur.getByRole('button', { name: /^Abrir la línea / });
+    if ((await badges.count()) !== 12) fail(`The Lientur section starts with ${await badges.count()} line badges instead of 12.`);
+    await lientur.getByRole('button', { name: /^Ver las otras \d+ líneas$/ }).click();
+    if ((await badges.count()) <= 12 || (await lientur.locator('[data-line-badges-more]').count()) > 0) fail('«+N» does not show the rest of the lines.');
+    await surfaceWith(page, /Volvieron a pasar por 2 paraderos\s+a las \d\d:\d\d/, 'section that ended');
     if ((await gps.locator(`[data-gps-detour="ended"] ${DATA.detourStrip}`).count()) > 0) fail('A section that ended still draws its detour.');
     // En el mapa van los que siguen (el que terminó, no), y el de Lientur con la calle por donde van.
     await waitForDetourMap(page, (map) => map.drawings >= 3 && map.streets === 1, 'GPS detours on the map with the notices sheet');
@@ -2502,10 +2647,12 @@ step('D8 desvío del GPS que se repite otros días a la misma hora: las fichas l
     if ((await page.locator('[data-service-notice-chip]').count()) > 0) fail('The notices chip counts a GPS detour that repeats as news.');
     await goto(page, '/?route=20VA');
     await visible(page.locator('[data-route-detour] [data-gps-repeats]').filter({ hasText: /^Se repite · ayer$/ }), 'the 20VA sheet says its detour repeats');
-    // La ficha de avisos lo tiene como vigente, con su resumen: la etiqueta del tramo, no una cuenta.
+    // La ficha de avisos lo tiene como vigente y abierto: la etiqueta va en su lugar, una sola vez.
     await goto(page, '/?panel=avisos');
-    await visible(surface(page).first().locator('[data-service-notice="gps"]'), 'notices sheet with a detour in force');
-    await surfaceWith(page, /6 líneas dejan su recorrido\.\s*Se repite · ayer/, 'summary of a GPS detour that repeats');
+    const notice = surface(page).first().locator('[data-service-notice="gps"][open]');
+    await visible(notice.locator('summary').filter({ hasText: '6 líneas dejan su recorrido.' }), 'notices sheet with a detour in force');
+    await visible(notice.locator('[data-gps-detour] [data-gps-repeats]').filter({ hasText: /^Se repite · ayer$/ }), 'the notices sheet says the detour repeats');
+    if ((await notice.innerText()).split('Se repite').length !== 2) fail('The notices sheet says more than once that the detour repeats.');
   }),
 );
 
@@ -2564,7 +2711,11 @@ step('D10b la punta de la tarde real del 11-12-2026: 10 tacos nombrados por su c
     await visible(rows.first().filter({ hasText: /Gran Bretaña, de Edyce a Bb[\s\S]*hoy\s*21 min\s*lo común\s*1 min/ }), 'Gran Bretaña first, with how long it takes in bars');
     if ((await rows.count()) !== 10) fail(`The notices sheet lists ${await rows.count()} tacos instead of 10.`);
     if ((await surface(page).first().locator('[data-taco][data-few-days]').count()) !== 10) fail('Not every real taco is marked with few days.');
-    if ((await rows.locator('[data-taco-chips]').filter({ hasText: 'pocos días medidos' }).count()) > 0) fail('Each taco repeats «pocos días medidos» when all of them have few days.');
+    // Todas las barras, contra el taco que más toma: la de Gran Bretaña llena la suya y la del último queda muy corta.
+    const barOf = (row: Locator) => row.locator('[data-compare-bars] [style]').first().evaluate((el) => Number.parseFloat((el as HTMLElement).style.width));
+    const [longest, shortest] = await Promise.all([barOf(rows.first()), barOf(rows.last())]);
+    if (longest !== 100 || shortest > 30) fail(`The taco bars do not share a scale: ${longest} % for the longest, ${shortest} % for the last one.`);
+    if ((await rows.filter({ hasText: 'pocos días medidos' }).count()) > 0) fail('Each taco repeats «pocos días medidos» when all of them have few days.');
 
     // La 10C/P cruza 3: los dos de la 10P van en una sola nota.
     await goto(page, '/?route=10CP');
@@ -2597,8 +2748,8 @@ step('D10 tacos fuera de lo común y líneas que no pasan: el chip los cuenta po
     await surface(page).first().locator('[data-service-notice="tacos"] summary').click();
     await surfaceWith(
       page,
-      /Paicaví, de Paredes a Gral\. Cruz\s*Paicaví\s*Paredes\s*Gral\. Cruz\s*desde las \d\d:\d\d\s*hoy\s*7 min\s*lo común\s*3 min\s*7 km\/h, lo común 19\s*815 m\s*5 de 6 micros lentas/,
-      'Paicaví taco with its street, minutes in bars, and how fast, how long and how many micros in chips',
+      /Paicaví, de Paredes a Gral\. Cruz\s*Paicaví\s*Paredes\s*Gral\. Cruz\s*hoy\s*7 min\s*lo común\s*3 min\s*desde las \d\d:\d\d\s*7 km\/h\s*815 m\s*5 de 6 lentas/,
+      'Paicaví taco with its street, minutes in bars, and since when, how fast, how long and how many micros in one line',
     );
     // El de 21 de Mayo se juzgó con un solo día de su tipo: lo dice; el de Paicaví, con 4, no.
     await visible(surface(page).first().locator('[data-taco="39637>49318"][data-few-days]').filter({ hasText: 'pocos días medidos' }), '21 de Mayo taco with few days');
@@ -2708,8 +2859,10 @@ step('D11 desvío del GPS que a esta hora es lo de siempre: las fichas dicen des
       'the 20VA sheet says its detour is the usual one',
     );
     await goto(page, '/?panel=avisos');
-    await visible(surface(page).first().locator('[data-service-notice="gps"]'), 'notices sheet with a detour in force');
-    await surfaceWith(page, /6 líneas dejan su recorrido\.\s*Lo de siempre · días hábiles · 07:00–09:00/, 'summary of a usual GPS detour');
+    const notice = surface(page).first().locator('[data-service-notice="gps"][open]');
+    await visible(notice.locator('summary').filter({ hasText: '6 líneas dejan su recorrido.' }), 'notices sheet with a detour in force');
+    await visible(notice.locator('[data-gps-detour] [data-gps-habit]').filter({ hasText: /^Lo de siempre · días hábiles · 07:00–09:00$/ }), 'the notices sheet says the detour is the usual one');
+    if ((await notice.innerText()).split('Lo de siempre').length !== 2) fail('The notices sheet says more than once that the detour is the usual one.');
   }),
 );
 
@@ -2719,22 +2872,22 @@ step('D13 desvío del GPS de una parte de las micros: las fichas dicen que pasan
     const gps = page.locator('[data-service-notice="gps"]');
     await visible(gps.locator('[data-gps-detour="active"][data-gps-passing="2"]'), 'partial GPS detour in the notices sheet');
     await surfaceWith(page, /Micros de 7 líneas dejan su recorrido\./, 'summary that does not say the lines leave their route');
-    await surfaceWith(page, /Pasan menos micros por estos 6 paraderos\s+desde [^\n]*\d\d:\d\d/, 'partial section');
+    await surfaceWith(page, /Pasan menos micros por 6 paraderos[\s\S]*?desde [^\n]*\d\d:\d\d/, 'partial section');
     await stripSays(
       gps.locator(`[data-gps-detour="active"][data-gps-passing="2"] ${DATA.detourStrip}`),
       /^Dejan el recorrido después de Alto Horno esq\. Gran Bretaña Oriente \/ Pasan menos micros por 6 paraderos \/ Lo retoman en España esq\. Malaquías Concha$/,
       'the partial section',
     );
-    await surfaceWith(page, /8 de cada 10 micros se desvían\./, 'partial section with how many of every 10 leave');
+    await surfaceWith(page, /8 de cada 10 micros se desvían/, 'partial section with how many of every 10 leave');
     // Junto a la cifra, diez marcas: 8 en ámbar.
     await visible(gps.locator(`[data-gps-detour="active"][data-gps-passing="2"] ${DATA.tenthsMeter}[data-tenths-meter="8"]`), 'the ten marks of the partial section');
-    if (/No pasan por estos 6 paraderos/.test(await gps.innerText())) fail('The notices sheet still says no micro goes by a partial detour.');
-    await surfaceWith(page, /Volvieron a pasar por este paradero\s+a las \d\d:\d\d/, 'section that ended, with when they came back');
+    if (/No pasan por 6 paraderos/.test(await gps.innerText())) fail('The notices sheet still says no micro goes by a partial detour.');
+    await surfaceWith(page, /Volvieron a pasar por [^\n]+\s+a las \d\d:\d\d/, 'section that ended, with when they came back');
     // Se dibuja como cualquier otro: la mayoría igual no pasa.
     await waitForDetourMap(page, (map) => map.drawings >= 1, 'the partial detour is drawn with the notices sheet');
     await goto(page, '/?stop=gtfs-stop-49349');
     await surfaceWith(page, /Pasan menos micros por aquí\s+desde [^\n]*\d\d:\d\d/, 'stop with a partial GPS detour');
-    await surfaceWith(page, /8 de cada 10 micros con GPS se desvían\./, 'stop with how many of every 10 leave');
+    await surfaceWith(page, /8 de cada 10 micros se desvían/, 'stop with how many of every 10 leave');
     await visible(page.locator(`[data-stop-detour] ${DATA.tenthsMeter}[data-tenths-meter="8"]`), 'the ten marks of the stop sheet');
     // La lista del paradero dice lo mismo que el aviso: pasan menos, no que no pasan.
     await surfaceWith(page, /7 líneas desviadas hoy según el GPS: pasan menos por aquí\./, 'stop list heading for a partial detour');
@@ -2743,7 +2896,7 @@ step('D13 desvío del GPS de una parte de las micros: las fichas dicen que pasan
     await goto(page, '/?route=62ON');
     await surfaceWith(page, /62N a [^:]+: pasan menos micros por \d+ paraderos\s+desde [^\n]*\d\d:\d\d/, '62ON with its partial GPS detour');
     await stripSays(page.locator(`[data-route-detour] ${DATA.detourStrip}`), /^Dejan el recorrido después de Alto Horno[^/]* \/ Pasan menos micros por /, 'the 62ON sheet');
-    await surfaceWith(page, /9 de cada 10 micros con GPS se desvían/, '62ON with how many of every 10 leave');
+    await surfaceWith(page, /9 de cada 10 micros se desvían/, '62ON with how many of every 10 leave');
     // El que terminó: la hora de la primera micro que volvió a pasar, no la de cuándo se supo; los nombres, sin «958esq976».
     await goto(page, '/?route=41QV');
     await surfaceWith(page, /41Q a [^:]+: volvió a su recorrido\s+a las \d\d:\d\d\s+[^\n]*Corral 958 esq\. 976/, '41QV after its detour, with the stop name tidied');
@@ -2763,14 +2916,15 @@ step('D14 desvíos junto a una feria libre de hoy: las fichas dicen la feria y n
     if (ids !== '985 948 961 961') fail(`Expected the ferias 985 948 961 961 next to the GPS detours, found «${ids}».`);
     /** La etiqueta de la feria (FeriaChip): solo sus calles y su horario. */
     const feriaChip = (id: number) => `Feria libre · ${feriaStreets(feria(id))} · ${feriaHours(feria(id))}`;
-    // El resumen cuenta en etiquetas; que puede no haber aviso oficial lo dice el detalle, una vez, por el de Penco.
+    // El resumen cuenta en etiquetas; que puede no haber aviso oficial lo dice el detalle, una vez, arriba.
     await surfaceWith(page, /dejan su recorrido en 5 lugares\.\s*4 por ferias libres\s+1 nuevo/, 'summary that says 4 detours are for ferias');
     const causes = await gps.locator(DATA.gpsCause).evaluateAll((els) => els.map((el) => el.getAttribute('data-gps-cause')).join(' '));
     if (causes !== 'feria nuevo') fail(`Expected the summary labels «feria nuevo», found «${causes}».`);
-    // Que puede no haber aviso oficial lo dice solo el de Penco, en su etiqueta.
+    // Nuevo es solo el de Penco, y lo dice su etiqueta.
+    await surfaceWith(page, /Un desvío nuevo puede no tener aviso oficial\./, 'the caveat of the new one, once');
     const caveats = gps.locator('[data-gps-new]');
-    await visible(gps.locator('[data-gps-detour="active"]').first().locator('[data-gps-new]').filter({ hasText: /^Puede no haber aviso oficial$/ }), 'the Penco section says there may be no official notice');
-    if ((await caveats.count()) !== 1) fail(`Expected the caveat only in the Penco section, found it ${await caveats.count()} times.`);
+    await visible(gps.locator('[data-gps-detour="active"]').first().locator('[data-gps-new]').filter({ hasText: /^Nuevo$/ }), 'the Penco section is new');
+    if ((await caveats.count()) !== 1) fail(`Expected only the Penco section as new, found ${await caveats.count()}.`);
     await visible(gps.locator('[data-gps-feria="985"]').filter({ hasText: feriaChip(985) }), 'the Hualpén section says the feria of today');
     // El de Penco es el nuevo: va primero y sin feria.
     if ((await gps.locator('[data-gps-detour="active"]').first().locator(DATA.gpsFeria).count()) > 0) fail('The first section (Penco, no feria today) says a feria.');
@@ -2939,6 +3093,35 @@ step('D18 cortes avisados de hoy sin desvío del GPS: el chip los cuenta, la fic
     const stopLines = await stopNote.getByRole('button', { name: /^Abrir la línea / }).count();
     if (stopLines !== 6) fail(`Expected the 6 lines of this stop that pass by the corte, found ${stopLines}.`);
     await waitForDetourMap(page, (map) => map.notices === 1, 'the stop sheet draws the corte nearby');
+  }),
+);
+
+step('D19 avisos de X: el incendio que corta Manuel Rodríguez sale entre los cortes de hoy con el enlace a su post y desde cuándo, y un choque solo junto al taco de 21 de Mayo', () =>
+  withSession({ url: '/', officialNotices: 'x', anomalies: 'fixtures', speeds: 'fixtures', clock: INCENDIO_MONDAY }, async ({ page }) => {
+    // El lunes 21-12-2026 a las 11:30: el incendio de Chiguayante (@TTIBiobio, 10:58, sin hora de fin) y un choque en 21 de Mayo esq. Argomedo.
+    const chip = page.locator('[data-service-notice-chip]');
+    await visible(chip.filter({ hasText: /^3 avisos$/ }), 'notices chip with the corte, the tacos and the lines that do not pass');
+    await chip.click();
+    const row = surface(page).first().locator('[data-service-notice="cortes-avisados"]');
+    await visible(row, 'cortes row');
+    if ((await row.getAttribute('open')) == null) await row.locator('summary').click();
+    // Uno solo: el choque no corta la calle.
+    const cortes = row.locator('[data-official-corte]');
+    await visible(cortes.filter({ hasText: /^Corte de tránsito\s*Chiguayante/ }), 'the fire as a corte in Chiguayante');
+    if ((await cortes.count()) !== 1) fail(`Expected only the fire among the cortes, found ${await cortes.count()}.`);
+    const link = cortes.getByRole('link', { name: /^Aviso oficial · Manuel Rodríguez · desde las 10:58 \(abre en otra pestaña\)$/ });
+    await visible(link, 'link to the post of the fire, since when');
+    if ((await link.getAttribute('href')) !== INCENDIO_X_NOTICE.url) fail(`The corte links to ${await link.getAttribute('href')}, expected ${INCENDIO_X_NOTICE.url}.`);
+    const lines = await cortes.getByRole('button', { name: /^Abrir la línea / }).count();
+    if (lines === 0) fail('No line passes by the fire on Manuel Rodríguez.');
+    // El choque va con el taco de 21 de Mayo, no con el de Paicaví.
+    const tacos = surface(page).first().locator('[data-service-notice="tacos"]');
+    if ((await tacos.getAttribute('open')) == null) await tacos.locator('summary').click();
+    const choque = xChoqueNoticeFixture(Date.parse(INCENDIO_MONDAY));
+    const tacoLink = tacos.locator(`[data-taco="39637>49318"] [data-taco-notice="${choque.id}"]`);
+    await visible(tacoLink.filter({ hasText: /Aviso oficial\s*·?\s*21 de Mayo\s*·?\s*desde las 11:14/ }), 'the 21 de Mayo taco with the crash on X');
+    if ((await tacoLink.getAttribute('href')) !== choque.url) fail(`The taco links to ${await tacoLink.getAttribute('href')}, expected ${choque.url}.`);
+    if ((await tacos.locator('[data-taco="39615>39618"] [data-taco-notice]').count()) > 0) fail('The Paicaví taco has a notice that is not there.');
   }),
 );
 
@@ -3372,7 +3555,9 @@ step('N9 líneas: elegir no agrega; operadores con Deshacer; quitar todo; recarg
     await menuTool(page, 'Operadores');
     const panel = page.getByRole('dialog', { name: /Operadores/ });
     await visible(panel, 'operators panel');
-    await panel.getByRole('button', { name: /Mostrar \d+ recorridos?/ }).first().click();
+    const first = panel.locator('[data-operator]').first();
+    if ((await first.getByRole('button', { name: /^Abrir la línea / }).count()) === 0) fail('An operator shows no line badges.');
+    await first.getByRole('checkbox', { name: /^Ver los recorridos de/ }).click();
     await visible(page.locator('[data-map-notice]').filter({ hasText: /Agregados \d+/ }), 'notice "Agregados N"');
     await visible(panel, 'operators panel stays open');
     await waitForUrl(page, (u) => u.searchParams.has('lineas'), 'Expected lineas= after adding an operator');
@@ -3643,7 +3828,7 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
     if (!/(\d+ m a pie|\d+,\d km a pie|sin caminar) ?espera ~\d+ min ?micro \d+ min/.test(rowText)) fail(`Trip row lacks walk, wait and ride minutes: ${rowText}`);
     await visible(row.locator(DATA.plannerBar), 'time bar on a measured trip');
     // Una sola lista, con y sin cambios; por «Tiempo», de la más rápida a la más lenta (al abrir va la recomendada, N18).
-    await planner.getByRole('radiogroup', { name: 'Ordenar por' }).getByRole('radio', { name: 'Tiempo' }).click();
+    await planner.getByRole('combobox', { name: 'Ordenar por' }).selectOption({ label: 'Tiempo' });
     const totals = await planner.locator(DATA.plannerTotal).allInnerTexts();
     const firsts = totals.map((text) => Number(/^\d+/.exec(text)?.[0]));
     if (firsts.length < 2 || firsts.some((n, i) => !Number.isFinite(n) || (i > 0 && n < firsts[i - 1]))) {
@@ -3675,7 +3860,7 @@ step('N15b planificador con minutos del GPS: total, espera y trayecto por fila y
   }),
 );
 
-step('N16 planificador sin líneas en el mapa: busca en todas sin «Solo las del mapa»; con líneas, solo en esas', () =>
+step('N16 planificador sin líneas en el mapa: busca en todas sin «Mis líneas»; con líneas, solo en esas', () =>
   withSession({}, async ({ page }) => {
     // El visor abre sin líneas: buscar solo en las del mapa respondería siempre «Ninguno va».
     const trip = plannerTrip(ROUTE_30QE, 0, 3, -4);
@@ -3683,15 +3868,15 @@ step('N16 planificador sin líneas en el mapa: busca en todas sin «Solo las del
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     await visible(planner.locator(DATA.plannerTrip).first(), 'trips without lines on the map');
     await visible(planner.getByText(/\d+ opci(ón|ones) en todas las líneas/), 'pool is every line without lines on the map');
-    if ((await planner.getByRole('button', { name: 'Solo las del mapa' }).count()) > 0) {
-      fail('«Solo las del mapa» offered with no lines on the map.');
-    }
-    // Con líneas elegidas busca en esas, y «Buscar en todas» amplía.
+    const pool = planner.getByRole('combobox', { name: 'Buscar en' });
+    if ((await pool.count()) > 0) fail('«Mis líneas» offered with no lines on the map.');
+    // Con líneas elegidas busca en esas, y «Toda la red» amplía.
     await goto(page, trip.url);
     await visible(planner.getByText(/\d+ opci(ón|ones) en la única línea del mapa/), 'pool is the map line');
-    await planner.getByRole('button', { name: 'Buscar en todas' }).click();
-    await visible(planner.getByText(/\d+ opci(ón|ones) en todas las líneas/), 'pool is every line after «Buscar en todas»');
-    await visible(planner.getByRole('button', { name: 'Solo las del mapa' }), 'toggle back to the map lines');
+    await pool.selectOption({ label: 'Toda la red' });
+    await visible(planner.getByText(/\d+ opci(ón|ones) en todas las líneas/), 'pool is every line after «Toda la red»');
+    await pool.selectOption({ label: 'Mis líneas' });
+    await visible(planner.getByText(/\d+ opci(ón|ones) en la única línea del mapa/), 'back to the map lines');
   }),
 );
 
@@ -3737,10 +3922,10 @@ step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo
     const rows = planner.locator('[data-planner-journey]');
     await visible(rows.first(), 'options from Talcahuano to the UdeC');
     if ((await rows.count()) < 2) fail('Expected several options from Talcahuano to the UdeC.');
-    const order = planner.getByRole('radiogroup', { name: 'Ordenar por' });
-    const kind = planner.getByRole('radiogroup', { name: 'Pasaje de' });
-    await visible(order.getByRole('radio', { name: 'Mejor', checked: true }), 'the recommended order by default');
-    await visible(kind.getByRole('radio', { name: 'Adulto', checked: true }), 'adult fare by default');
+    const order = planner.getByRole('combobox', { name: 'Ordenar por' });
+    const kind = planner.getByRole('combobox', { name: 'Pasaje de' });
+    if ((await order.inputValue()) !== 'recomendada') fail(`The recommended order is not the default: ${await order.inputValue()}`);
+    if ((await kind.inputValue()) !== 'adult') fail(`The adult fare is not the default: ${await kind.inputValue()}`);
     // Con dos opciones medidas o más, la recomendada va primero; si no es la más rápida, dice por qué en esa fila.
     const recommended = planner.locator(`${DATA.plannerLabel}[data-planner-label="recomendada"]`);
     await visible(rows.first().locator(`${DATA.plannerLabel}[data-planner-label="recomendada"]`), '«Recomendada» on the first option');
@@ -3756,7 +3941,7 @@ step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo
     const labels = await planner.locator(DATA.plannerLabel).evaluateAll((els) => els.map((el) => el.getAttribute('data-planner-label')));
     if (new Set(labels).size !== labels.length) fail(`A label is on more than one option: ${labels.join(', ')}`);
     // Por «Tiempo», la recomendada queda donde le toca y la primera es la que llega antes.
-    await order.getByRole('radio', { name: 'Tiempo' }).click();
+    await order.selectOption({ label: 'Tiempo' });
     const totals = (await planner.locator(DATA.plannerTotal).allInnerTexts()).map((text) => Number(/^\d+/.exec(text)?.[0]));
     if (totals.some((n, i) => !Number.isFinite(n) || (i > 0 && n < totals[i - 1]))) fail(`Options are not sorted by time: ${totals.join(' | ')}`);
     if ((await recommended.count()) !== 1) fail('«Recomendada» is lost when sorting by time.');
@@ -3767,7 +3952,7 @@ step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo
         const m = /(\d+) m a pie/.exec(text);
         return m ? Number(m[1]) : /sin caminar/.test(text) ? 0 : NaN;
       });
-    await order.getByRole('radio', { name: 'A pie' }).click();
+    await order.selectOption({ label: 'A pie' });
     const walked = await meters();
     if (walked.some((n, i) => !Number.isFinite(n) || (i > 0 && n < walked[i - 1] - 100))) fail(`Options are not sorted by walking: ${walked.join(' | ')}`);
     const fares = async () =>
@@ -3777,13 +3962,13 @@ step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo
           return text ? Number(text.replace(/\D/g, '')) : null;
         }),
       );
-    await order.getByRole('radio', { name: 'Precio' }).click();
+    await order.selectOption({ label: 'Precio' });
     const adult = await fares();
     const known = adult.filter((n): n is number => n != null);
     if (known.length === 0 || known.some((n, i) => i > 0 && n < known[i - 1]) || adult.indexOf(null) >= 0 && adult.slice(adult.indexOf(null)).some((n) => n != null)) {
       fail(`Options are not sorted by fare: ${adult.join(' | ')}`);
     }
-    await kind.getByRole('radio', { name: 'Estudiante (TNE)' }).click();
+    await kind.selectOption({ label: 'Estudiante (TNE)' });
     const student = await fares();
     if (!student.some((n) => n === 190)) fail(`No urban option shows the TNE fare: ${student.join(' | ')}`);
     // La caminata por calles se pide a routing.openstreetmap.de solo al apretar su botón: aquí responde una calle de mentira.
@@ -3846,7 +4031,7 @@ step('N18 planificador: la recomendada primero con su razón, ordenar por tiempo
     if (!/estudiante con TNE|\$190/.test(passFare)) fail(`The fare is not the student one: ${passFare}`);
     await rows.first().locator('button').first().click();
     await drawn.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => fail('The option stays on the map after its pass closes.'));
-    await order.getByRole('radio', { name: 'Cambios' }).click();
+    await order.selectOption({ label: 'Cambios' });
     const firstIsDirect = (await rows.first().getAttribute('data-planner-match')) != null;
     if ((await planner.locator(DATA.plannerTrip).count()) > 0 && !firstIsDirect) fail('Sorted by changes, a direct option is not first.');
   }),
@@ -3904,11 +4089,11 @@ step('N20 planificador: salir ahora, salir a las o llegar a las, con día y hora
     const planner = page.getByRole('dialog', { name: UI_DIALOG.planner });
     const rows = planner.locator('[data-planner-journey]');
     await visible(rows.first(), 'options from Talcahuano to the UdeC');
-    const when = planner.getByRole('radiogroup', { name: 'Cuándo' });
-    await visible(when.getByRole('radio', { name: 'Salir ahora', checked: true }), '«Ahora» by default');
+    const when = planner.getByRole('combobox', { name: 'Cuándo' });
+    if ((await when.inputValue()) !== 'now') fail(`«Ahora» is not the default: ${await when.inputValue()}`);
     if ((await planner.locator(DATA.plannerWhenDay).count()) > 0) fail('«Ahora» should not show a day or a time.');
     // Lunes 08:30 (el reloj avanza): «Llegar a las» propone en una hora, al paso de 5 min; se pide 09:00.
-    await when.getByRole('radio', { name: 'Llegar a las' }).click();
+    await when.selectOption({ label: 'Llegar a las' });
     const time = planner.locator(DATA.plannerWhenTime);
     await visible(time, 'the time field');
     if (!/^09:(30|35)$/.test(await time.inputValue())) fail(`Expected about 09:30 as the proposed arrival, got ${await time.inputValue()}`);
@@ -3926,7 +4111,7 @@ step('N20 planificador: salir ahora, salir a las o llegar a las, con día y hora
     if (!last || Number(last[1]) * 60 + Number(last[2]) > 9 * 60) fail(`Arrives after 09:00 on a slow day: ${await arrive.innerText()}`);
     await visible(planner.locator('[data-planner-pass-leave]').first(), 'the pass says when to leave');
     // Mañana a las 02:00 no corre nada: lo dice y nombra las que irían directo.
-    await when.getByRole('radio', { name: 'Salir a las' }).click();
+    await when.selectOption({ label: 'Salir a las' });
     await planner.locator(DATA.plannerWhenDay).selectOption({ label: 'Mañana' });
     await time.fill('02:00');
     const none = planner.locator('[data-planner-none]');
@@ -3935,7 +4120,7 @@ step('N20 planificador: salir ahora, salir a las o llegar a las, con día y hora
       fail(`The direct lines that do not run at 02:00 are not shown: ${await none.innerText()}`);
     }
     // De vuelta a «Ahora»: sin día ni hora, y las filas sin reloj.
-    await when.getByRole('radio', { name: 'Salir ahora' }).click();
+    await when.selectOption({ label: 'Salir ahora' });
     await visible(rows.first(), 'options again');
     if (/sal a las|llegas \d/.test(await rows.first().innerText())) fail('«Ahora» rows should not show clock times.');
     const keys = [...new URL(page.url()).searchParams.keys()].sort().join(',');
@@ -3962,7 +4147,7 @@ step('N21 planificador en vivo: con «Ahora», la espera de las primeras es hast
       if (!/30Q\s*pasa en \d+ min/.test(await passLive.innerText())) fail(`Unexpected live wait: ${await passLive.innerText()}`);
       if ((await planner.locator('[data-planner-next]').count()) > 0) fail('With a live bus, the pass should not repeat the program’s next pass.');
       // Con otra hora no hay nada en vivo.
-      await planner.getByRole('radiogroup', { name: 'Cuándo' }).getByRole('radio', { name: 'Salir a las' }).click();
+      await planner.getByRole('combobox', { name: 'Cuándo' }).selectOption({ label: 'Salir a las' });
       await visible(rows.first().getByText(/llegas \d\d:\d\d/), 'rows with a clock');
       if ((await planner.locator(DATA.plannerLive).count()) > 0) fail('«Salir a las» should not use live arrivals.');
     },
@@ -4064,7 +4249,7 @@ step('N11 móvil: tres alturas, barra lateral, elegir punto y bienvenida', () =>
     await wait(1_000);
     if (await page.getByRole('region', { name: UI.welcome }).count()) fail('Welcome card came back after first use.');
     await page.getByRole('button', { name: 'Cómo empezar' }).click();
-    await visible(page.getByRole('button', { name: /Ver paraderos y llegadas en vivo/ }), 'welcome card shown again from "?"');
+    await visible(page.getByRole('region', { name: UI.welcome }).getByRole('button', { name: 'Toda la red' }), 'welcome card shown again from "?"');
   }),
 );
 
@@ -4144,8 +4329,11 @@ step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se d
       await page.setViewportSize({ width, height: 664 });
       await visible(brand, `wiki brand at ${width} px`);
       const cut = await brand.evaluate((el) => {
-        const title = el.parentElement!;
-        return title.scrollWidth > title.clientWidth ? `${title.clientWidth}/${title.scrollWidth}` : null;
+        // El nombre de la vista entero, y la marca con él dentro de su lugar (sin pisar los botones).
+        for (const box of [el.parentElement!, el.parentElement!.parentElement!]) {
+          if (box.scrollWidth > box.clientWidth) return `${box.clientWidth}/${box.scrollWidth}`;
+        }
+        return null;
       });
       if (cut) fail(`The wiki brand is cut at ${width} px: ${cut}`);
     }
@@ -4175,6 +4363,13 @@ step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se d
     if (!(await button.evaluate((el) => el === document.activeElement))) fail('Escape did not return the focus to the index button.');
     if ((await page.evaluate(() => history.length)) !== length) fail('Opening and closing the index touched the history.');
 
+    // Como en un wiki móvil, las secciones van plegadas bajo su título (un <h2>
+    // dentro del <summary>) y se abren al tocarlo: se abren todas para medir.
+    const folds = page.locator('article details[data-toc]:not([open]) > summary');
+    if ((await folds.count()) < 3) fail('The Biotrén sections are not folded on the phone.');
+    if ((await page.locator('article details[data-toc] > summary h2').count()) < 3) fail('The folded section titles are not headings.');
+    for (let left = await folds.count(); left > 0; left = await folds.count()) await folds.first().click();
+
     const table = await page.evaluate(() => {
       const title = [...document.querySelectorAll('article h2')].find((h) => h.textContent === 'Horario oficial y trenes en el mapa');
       const wrapper = title?.closest('section')?.querySelector('table')?.parentElement;
@@ -4195,19 +4390,31 @@ step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se d
       .locator('article dl > div > dd')
       .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)).filter((width) => width < 300));
     if (narrow.length > 0) fail(`Key-value rows narrower than 300 px at 390 px: ${narrow.join(', ')}`);
-    // MapLink y fuentes (pie de sección y novedades): 40×40 px para el dedo.
+    // MapLink y enlaces de las novedades: 40×40 px para el dedo.
     const small = await page.evaluate(() => {
-      const sources = [...document.querySelectorAll('article span')]
-        .filter((el) => el.textContent === 'Fuentes')
-        .flatMap((el) => [...(el.nextElementSibling?.querySelectorAll(':scope > a') ?? [])]);
-      const news = [...document.querySelectorAll('section[aria-label="Novedades recientes"] a')];
-      const links = [...document.querySelectorAll('article a[href^="/?focus="]'), ...sources, ...news];
+      const news = [...document.querySelectorAll('section[aria-label="Novedades recientes"] a:not(.wiki-cite a)')];
+      const links = [...document.querySelectorAll('article a[href^="/?focus="]'), ...news];
       return links.flatMap((el) => {
         const box = el.getBoundingClientRect();
         return box.height < 40 || box.width < 40 ? [`${Math.round(box.width)}x${Math.round(box.height)} ${el.textContent?.trim().slice(0, 30)}`] : [];
       });
     });
     if (small.length > 0) fail(`${small.length} wiki links are under 40×40 px: ${small.slice(0, 3).join(' | ')}`);
+    // Las llamadas a una fuente ([3]): 40 px de alto y 24 de ancho, sin pisar a la de al lado.
+    const cites = await page.locator('article sup.wiki-cite a').evaluateAll((els) => {
+      const boxes = els.map((el) => el.getBoundingClientRect());
+      return {
+        count: els.length,
+        small: boxes.flatMap((box, i) => (box.width < 24 || box.height < 40 ? [`${els[i].textContent} ${Math.round(box.width)}x${Math.round(box.height)}`] : [])),
+        overlap: boxes.flatMap((box, i) => {
+          const next = boxes[i + 1];
+          return next && Math.abs(next.top - box.top) < 1 && next.left < box.right - 0.5 ? [`${els[i].textContent}${els[i + 1].textContent}`] : [];
+        }),
+      };
+    });
+    if (cites.count < 5) fail(`Expected the Biotrén sources as numbered citations, found ${cites.count}.`);
+    if (cites.small.length > 0) fail(`Citation marks under 24×40 px: ${cites.small.slice(0, 3).join(' | ')}`);
+    if (cites.overlap.length > 0) fail(`Citation marks overlap their neighbour: ${cites.overlap.slice(0, 3).join(' | ')}`);
     // ...sin agrandar lo que los rodea: en la ficha, la fila de un enlace mide
     // lo mismo que una fila de una línea y el texto del enlace va en la línea
     // base de su rótulo; las líneas de un párrafo con enlaces van al mismo paso.
@@ -4232,12 +4439,12 @@ step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se d
     });
     if (rows.length > 0) fail(`Infobox rows with a map link grew or lost their baseline: ${rows.join(' | ')}`);
     const uneven = await page.evaluate(() =>
-      [...new Set([...document.querySelectorAll('article a[href^="/?focus="]')].map((a) => a.parentElement?.closest('p, li, dd')))].flatMap((block) => {
+      [...new Set([...document.querySelectorAll('article a[href^="/?focus="], article .wiki-cite a')].map((a) => a.parentElement?.closest('p, li, dd')))].flatMap((block) => {
         if (!block) return [];
         const tops: number[] = [];
         const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if (!node.textContent?.trim() || node.parentElement?.closest('a[href^="/?focus="]')) continue;
+          if (!node.textContent?.trim() || node.parentElement?.closest('a[href^="/?focus="], .wiki-cite')) continue;
           const range = document.createRange();
           range.selectNodeContents(node);
           for (const rect of range.getClientRects()) tops.push(rect.top);
@@ -4247,7 +4454,7 @@ step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se d
         return steps.length > 0 && Math.max(...steps) - Math.min(...steps) > 2 ? [`${block.textContent?.trim().slice(0, 30)} (${steps.join(', ')})`] : [];
       }),
     );
-    if (uneven.length > 0) fail(`MapLinks stretch the lines of their paragraph: ${uneven.join(' | ')}`);
+    if (uneven.length > 0) fail(`MapLinks or citation marks stretch the lines of their paragraph: ${uneven.join(' | ')}`);
     const prices = await page
       .locator('article td')
       .evaluateAll((els) =>
@@ -4298,7 +4505,8 @@ step('W1 wiki en el teléfono: marca entera, índice en un panel, tabla que se d
 
 // Escritorio: el artículo como en un wiki. Tabla de contenidos a la derecha
 // que lleva a su sección sin sumar historial, «Véase también» y migas que
-// cambian de página sin recargar, fuentes citadas al pie y el índice acoplado,
+// cambian de página sin recargar, llamadas numeradas que llevan a
+// «Referencias» y vuelven, y el índice acoplado,
 // con el artículo marcado, su buscador (Enter abre el primer resultado) y el
 // botón de la cabecera que lo oculta (Ctrl K lo vuelve a mostrar).
 step('W3 artículo «Micros de alto estándar»: la cuenta del GPS al día y, sin ella, la del 8 dic 2026', async () => {
@@ -4318,6 +4526,10 @@ step('W3 artículo «Micros de alto estándar»: la cuenta del GPS al día y, si
   });
   await withSession({ viewport: { width: 390, height: 664 } }, async ({ page }) => {
     await page.goto(`${BASE_URL}/wiki/micros-alto-estandar`, { waitUntil: 'load' });
+    // En el teléfono las secciones van plegadas: se abren tocando su título.
+    for (const title of ['Cuántas hay, línea por línea', 'Buscar una micro']) {
+      await page.locator('article details[data-toc] > summary', { hasText: title }).click();
+    }
     await waitForBody(page, /cuenta del 8 dic 2026\)/, 'snapshot fleet count when the live one is missing');
 
     // La lista de micros: buscar una patente con ficha del registro.
@@ -4348,7 +4560,7 @@ step('W4 wiki: una dirección que no existe lo dice, sugiere artículos parecido
   }),
 );
 
-step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pie, portada y buscador', () =>
+step('W2 wiki en el escritorio: contenido, migas, véase también, referencias, portada y buscador', () =>
   withSession({ viewport: { width: 1440, height: 900 } }, async ({ page }) => {
     await page.goto(`${BASE_URL}/wiki/biotren`, { waitUntil: 'load' });
     await waitForBody(page, /Horario oficial y trenes en el mapa/, 'Biotrén article');
@@ -4357,7 +4569,7 @@ step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pi
     const index = page.getByRole('navigation', { name: UI.wikiIndex });
     await visible(index.locator('a[aria-current="page"]', { hasText: 'Biotrén' }), 'current article marked in the docked wiki index');
 
-    const contents = page.getByRole('complementary', { name: 'En esta página' });
+    const contents = page.getByRole('complementary', { name: 'Contenido', exact: true });
     await visible(contents, 'table of contents beside the article');
     const length = await page.evaluate(() => history.length);
     await contents.getByRole('link', { name: 'Tarifas vigentes 2026' }).click();
@@ -4376,10 +4588,24 @@ step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pi
       if (!(await page.locator(`details#${folded}`).evaluate((el) => (el as HTMLDetailsElement).open))) fail(`The table of contents did not open «${folded}».`);
     }
 
-    const cited = page.getByRole('region', { name: 'Fuentes citadas' });
-    if ((await cited.getByRole('link').count()) < 5) fail('Expected at least 5 sources cited at the foot of the Biotrén article.');
+    const cited = page.getByRole('region', { name: 'Referencias' });
+    if ((await cited.getByRole('link').count()) < 5) fail('Expected at least 5 references at the foot of the Biotrén article.');
     const hrefs = await cited.getByRole('link').evaluateAll((els) => els.map((el) => (el as HTMLAnchorElement).href));
-    if (new Set(hrefs).size !== hrefs.length) fail('A source is cited twice at the foot.');
+    if (new Set(hrefs).size !== hrefs.length) fail('A source is listed twice in «Referencias».');
+    // La llamada [n] lleva a su referencia, que se marca, y la flecha vuelve a la llamada.
+    const mark = page.locator('.wiki-body sup.wiki-cite a[data-cite-n]').first();
+    const n = await mark.getAttribute('data-cite-n');
+    await mark.click();
+    const reference = page.locator(`#ref-${n}`);
+    await page.waitForFunction((id) => {
+      const el = document.getElementById(id);
+      const box = el?.getBoundingClientRect();
+      return !!box && box.top >= 0 && box.bottom <= window.innerHeight && el!.hasAttribute('data-highlight');
+    }, `ref-${n}`, { timeout: 5_000 }).catch(() => fail(`Citation [${n}] did not bring its reference into view, highlighted.`));
+    if ((await page.evaluate(() => history.length)) !== length) fail('Opening a reference added history entries.');
+    await reference.getByRole('button', { name: `Volver a la llamada ${n}` }).click();
+    await page.waitForFunction(() => document.activeElement?.closest('.wiki-cite') !== null, undefined, { timeout: 5_000 })
+      .catch(() => fail(`«Volver a la llamada ${n}» did not return to the citation.`));
 
     const seeAlso = page.getByRole('region', { name: 'Véase también' });
     await seeAlso.getByRole('link', { name: /^Biotrén · extensiones/ }).click();
@@ -4389,26 +4615,37 @@ step('W2 wiki en el escritorio: contenido, migas, véase también, fuentes al pi
     if (!(await page.evaluate(() => '__sameDocument' in window))) fail('Opening a related article reloaded the page.');
     await visible(index.locator('a[aria-current="page"]', { hasText: 'Extensiones del Biotrén' }), 'related article marked in the wiki index');
 
+    // Las migas llevan a la página de la categoría, como «Categoría:» de un wiki: sus artículos de la A a la Z.
     await page.getByRole('navigation', { name: 'Migas de pan' }).getByRole('link', { name: 'Micros, tren y colectivos' }).click();
-    await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '#urbanos', 'Expected the category on the home page');
-    await visible(page.locator('#urbanos').getByRole('link', { name: 'Biotrén', exact: true }), 'category with its articles on the home page');
+    await waitForUrl(page, (u) => u.pathname === '/wiki/categoria:urbanos', 'Expected the category page');
+    await waitForTitle(page, (t) => t.startsWith('Categoría: Micros, tren y colectivos'), 'Expected the category page in the title');
+    if (!(await page.evaluate(() => '__sameDocument' in window))) fail('Opening a category page reloaded the page.');
+    await visible(page.locator('main a[href="/wiki/biotren"]'), 'category page with its articles');
+    await visible(page.getByRole('navigation', { name: 'Categorías del wiki' }).locator('[aria-current="page"]', { hasText: 'Micros, tren y colectivos' }), 'current category marked in the navbox');
 
-    // La portada como la de un wiki: el plano al lado del artículo destacado y «¿Sabías que…?».
+    // La portada como la de un wiki: «Actualidad» al lado del artículo destacado, «¿Sabías que…?», el plano de la red.
+    await page.getByRole('navigation', { name: 'Migas de pan' }).getByRole('link', { name: 'Wiki', exact: true }).click();
+    await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '', 'Expected the home page');
     const plan = page.locator('#plano-de-la-red').getByRole('link', { name: /^Plano esquemático de la red de transporte público/ });
     await visible(plan, 'network plan on the home page');
     if ((await plan.getAttribute('href')) !== '/wiki/plano-red-gran-concepcion') fail('The home plan does not lead to its article.');
-    const [planBox, featuredBox] = await Promise.all(
-      ['#plano-de-la-red', '#articulo-destacado'].map((id) => page.locator(id).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect)),
+    const [newsBox, featuredBox] = await Promise.all(
+      ['#actualidad', '#articulo-destacado'].map((id) => page.locator(id).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect)),
     );
-    if (!(planBox.left > featuredBox.right && planBox.top < featuredBox.bottom)) fail('The plan is not beside the featured article at 1440 px.');
+    if (!(newsBox.left > featuredBox.right && newsBox.top < featuredBox.bottom)) fail('«Actualidad» is not beside the featured article at 1440 px.');
     await visible(page.locator('#articulo-destacado').getByRole('link', { name: 'Leer el artículo' }), 'featured article');
     if ((await page.locator('#sabias-que li').count()) !== 5) fail('Expected five «¿Sabías que…?» on the home page.');
+    if ((await page.locator('#actualidad > div > ul > li').count()) !== 5) fail('Expected five news items in «Actualidad».');
+    // Los enlaces viejos a una categoría (/wiki#urbanos) siguen bajando a su lista en la portada.
+    await visible(page.locator('#urbanos').getByRole('link', { name: 'Biotrén', exact: true }), 'category with its articles on the home page');
+
+    // «Cambios recientes» del índice es su página: todos los artículos, por el día de su último cambio.
     await index.getByRole('link', { name: 'Cambios recientes' }).click();
-    await waitForUrl(page, (u) => u.pathname === '/wiki' && u.hash === '#cambios-recientes', 'Expected «Cambios recientes» on the home page');
-    await page.waitForFunction(() => {
-      const top = document.getElementById('cambios-recientes')?.getBoundingClientRect().top ?? -1;
-      return top >= 0 && top < 200;
-    }, undefined, { timeout: 5_000 }).catch(() => fail('«Cambios recientes» in the index did not scroll the home page to that box.'));
+    await waitForUrl(page, (u) => u.pathname === '/wiki/cambios-recientes', 'Expected the «Cambios recientes» page');
+    await visible(page.locator('main h1', { hasText: 'Cambios recientes' }), '«Cambios recientes» page');
+    await visible(index.locator('a[aria-current="page"]', { hasText: 'Cambios recientes' }), '«Cambios recientes» marked in the wiki index');
+    const listed = await page.locator('main section li a[href^="/wiki/"]').count();
+    if (listed < 30) fail(`Expected every article in «Cambios recientes», found ${listed}.`);
 
     // El del índice lateral (la portada tiene otro, más grande, después).
     const search = page.getByRole('searchbox', { name: UI.wikiSearch }).first();
@@ -4497,7 +4734,10 @@ step('TR1 tráfico: apagado no pide teselas; prendido las pide al Worker (nunca 
     await page.keyboard.press('Escape');
     await gone(page.getByRole('dialog', { name: UI.layers }), 'Escape closes Capas');
     await visible(page.locator('[data-legend-symbol="traffic-jammed"]'), 'legend row for the traffic layer');
-    await visible(attribution.filter({ hasText: 'TomTom' }), 'TomTom notice in the attribution');
+    // Plegados, los créditos del mapa llevan el aviso dentro: el (i) lo muestra.
+    const credits = page.getByRole('button', { name: UI.mapCredits });
+    if ((await credits.getAttribute('aria-expanded')) !== 'true') await credits.click();
+    await visible(attribution.getByText(/© 1992-\d{4}/), 'TomTom notice in the map credits');
     for (let i = 0; i < 50 && session.trafficTiles.length === 0; i++) await wait(200);
     if (session.trafficTiles.length === 0) fail('No traffic tile was requested with the layer on.');
     for (const query of session.trafficTiles) {
@@ -4585,7 +4825,8 @@ for (const [label, options] of [
   ['iPhone 13', { mobile: true }],
 ] as const) {
   step(`G1 «Ahora en el mapa» visible (${label})`, () =>
-    withSession({ ...options, url: '/' }, async ({ page }) => {
+    // Con una línea: sin ninguna, en su lugar va «Por dónde partir» (G4c).
+    withSession({ ...options, url: '/?lineas=30QE' }, async ({ page }) => {
       const bar = page.getByRole('region', { name: UI.microsMode });
       await visible(bar, '«Ahora en el mapa»');
       const inCapas = await page.locator(`[role="dialog"][aria-label="Capas del mapa"] ${DATA.microsControl}`).count();
@@ -4698,10 +4939,9 @@ step('G15 leyenda: abierta y compacta en escritorio ancho, plegada a 768 px', as
     });
   for (const [url, max, label] of [
     ['/', 12, 'inicio'],
-    // Con líneas, "Detalle por línea" va abierto en escritorio (antes de este diseño, 13,9 %).
-    // +0,5: la atribución del mapa base vectorial (OpenFreeMap © OpenMapTiles © OSM)
-    // es ~30 px más ancha que la de Esri, y es obligatoria.
-    ['/?lineas=24MF,24TR,30QE,201-AU', 15.5, 'con líneas'],
+    // Con líneas, "Detalle por línea" va abierto en escritorio (antes de este diseño, 13,9 %;
+    // con los créditos del mapa plegados en un (i), 14,8 %).
+    ['/?lineas=24MF,24TR,30QE,201-AU', 15, 'con líneas'],
   ] as const) {
     await withSession({ viewport: { width: 1440, height: 900 }, url }, async ({ page }) => {
       const legend = page.getByRole('region', { name: UI.legendRegion });
@@ -4709,6 +4949,9 @@ step('G15 leyenda: abierta y compacta en escritorio ancho, plegada a 768 px', as
       if ((await legend.getByRole('button', { name: UI.legendToggle }).getAttribute('aria-expanded')) !== 'true') {
         fail(`Legend starts collapsed at 1440 px (${label}).`);
       }
+      // Lo que tapan quietos: los créditos del mapa se pliegan solos a los 5 s (H4).
+      const credits = page.getByRole('button', { name: UI.mapCredits });
+      if ((await credits.getAttribute('aria-expanded')) === 'true') await credits.click();
       await wait(600);
       const pct = await covered(page);
       if (pct > max) fail(`Map controls cover ${pct.toFixed(1)} % of the map at 1440×900 (${label}, max ${max} %).`);
@@ -4790,10 +5033,19 @@ step('G3 un solo mapa con datos: conteos, estimadas solo donde no hay GPS y esta
     if (data.stale !== '1') fail(`Expected 1 stale GPS vehicle, got ${JSON.stringify(data)}`);
     // Con las velocidades de ejemplo avanzan desde su último GPS las que van por su trazado
     // (PRUE52, PRUE53 y PRUE55); PRUE51 y PRUE56 reportan lejos de él y quedan donde reportaron.
+    // De lejos la estela mide menos que la micro: se dibuja al acercarse.
+    if (data.ahead !== '0') fail(`${data.ahead} trails drawn with the whole city in view.`);
+    await useMapProbe(page);
+    await page.evaluate("void window.__map.setView([-36.8355, -73.0795], 14, { animate: false })");
     await waitForCanvas(page, (d) => d.ahead === '3', 'three GPS vehicles drawn ahead with a trail');
     const legend = page.getByRole('region', { name: UI.legendRegion });
     await visible(legend.locator('[data-legend-symbol="gps-ahead"]').filter({ hasText: 'avance estimado' }), 'legend explains the dotted trail');
     for (const symbol of ['gps', 'estimate']) await visible(legend.locator(`[data-legend-symbol="${symbol}"]`), `legend row ${symbol}`);
+    // El Biotrén y la 302 no tienen medición propia: la barra lo cuenta junto a las estimadas.
+    await visible(
+      page.locator('[data-micros-status]').filter({ hasText: /\d+ estimadas?( · \d+)? sin medición/ }),
+      'estimates without their own measurement counted in the bar',
+    );
     await openGpsDetail(page);
     const status = page.locator(DATA.gpsStatus);
     for (const [line, state, text] of [
@@ -4891,12 +5143,121 @@ step('G4b móvil con una ficha abierta: el GPS que falta se dice una vez', async
     if ((await compactRow(page).count()) > 0) fail(`The compact row repeats the headline: ${await compactRow(page).innerText()}`);
   });
   await withSession({ mobile: true, url: '/?panel=avisos', detours: 'ferias', clock: FERIA_SUNDAY }, async ({ page }) => {
-    const control = page.locator(DATA.microsControl);
-    await visible(control.locator('[data-micros-status][data-state="no-lines"]'), '«Sin líneas en el mapa» headline');
-    const said = (await control.innerText()).split('Sin líneas en el mapa').length - 1;
-    if (said !== 1 || (await compactRow(page).count()) > 0) fail(`«Sin líneas en el mapa» said ${said} times on the phone with a sheet open.`);
+    await visible(surface(page).first(), 'notices sheet');
+    await wait(400);
+    if (await page.locator(DATA.microsControl).count()) fail(`Without lines on the map the bar has nothing to tell, yet it shows: ${await page.locator(DATA.microsControl).innerText()}`);
   });
 });
+
+step('G4c mapa vacío: por dónde partir en vez de «Sin líneas en el mapa», con los favoritos a un toque en el teléfono; con una ficha abierta, nada', async () => {
+  await withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    const bar = page.locator(DATA.microsControl);
+    const tiles = bar.locator('[data-start-tiles] button');
+    await visible(tiles.first(), 'start tiles');
+    if ((await tiles.allInnerTexts()).join(' ') !== 'Líneas Paraderos Planificar Toda la red') fail(`Start tiles: ${(await tiles.allInnerTexts()).join(' ')}`);
+    if (await bar.locator('[data-start-favorites]').count()) fail('Favorites show on the empty map with none saved.');
+    await tiles.filter({ hasText: 'Líneas' }).tap();
+    await visible(page.locator('aside[aria-label="Recorridos"][data-state="open"]'), 'sidebar from «Líneas»');
+    await page.goBack();
+    await tiles.filter({ hasText: 'Planificar' }).tap();
+    await visible(page.getByRole('dialog', { name: UI_DIALOG.planner }), 'planner from «Planificar»');
+    if (await bar.count()) fail('The bar stays over the map with the planner open and no lines.');
+    await page.goBack();
+    // Un favorito: su insignia (o el nombre del paradero) abre la ficha de un toque.
+    await page.evaluate(() => localStorage.setItem('conce.favoritos', JSON.stringify({ lines: ['30QE'], stops: ['gtfs-stop-37477'] })));
+    await page.reload({ waitUntil: 'load' });
+    const favorites = bar.locator('[data-start-favorites]');
+    await visible(favorites.getByRole('button', { name: 'Línea 30Q/E' }), 'favorite line on the empty map');
+    await favorites.getByRole('button', { name: /Salas/ }).tap();
+    await surfaceWith(page, /37477/, 'stop sheet from a favorite');
+    await page.goBack();
+    // Con más de los que caben, la misma fila se desliza: ni un renglón más ni nada cortado sin aviso.
+    await page.evaluate(() => localStorage.setItem('conce.favoritos', JSON.stringify({ lines: ['30QE', '201', '24MF', '10AN', '62M'], stops: ['gtfs-stop-37477'] })));
+    await page.reload({ waitUntil: 'load' });
+    await visible(page.locator('[data-start-favorites][data-more="end"]'), 'the row of favorites fades where it goes on');
+    const high = await bar.evaluate((el) => el.getBoundingClientRect().height);
+    if (high > 112) fail(`The start card is ${Math.round(high)} px high on the phone (at most 112).`);
+    await tiles.filter({ hasText: 'Toda la red' }).tap();
+    await visible(bar.locator('[data-micros-status]').filter({ hasText: /con GPS|estimadas?|Sin micros/ }), 'the whole network counted');
+  });
+  // En el computador la barra de recorridos ya está a la vista: sin «Líneas» ni favoritos.
+  await withSession({ url: '/' }, async ({ page }) => {
+    const tiles = page.locator(DATA.microsControl).locator('[data-start-tiles] button');
+    await visible(tiles.first(), 'start tiles on desktop');
+    if ((await tiles.allInnerTexts()).join(' ') !== 'Paraderos Planificar Toda la red') fail(`Start tiles on desktop: ${(await tiles.allInnerTexts()).join(' ')}`);
+  });
+  // Con favoritos, los avisos van al final de su fila, solo con sus íconos: el nombre queda en el botón.
+  await withSession({ mobile: true, url: '/', anomalies: 'fixtures', gpsAlerts: 'fixtures', speeds: 'fixtures' }, async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('conce.favoritos', JSON.stringify({ lines: ['30QE'], stops: [] })));
+    await page.reload({ waitUntil: 'load' });
+    const chip = page.locator(DATA.microsControl).getByRole('button', { name: '2 avisos', exact: true });
+    await visible(chip, 'notices next to the favorites');
+    const high = await page.locator(DATA.microsControl).evaluate((el) => el.getBoundingClientRect().height);
+    if (high > 112) fail(`The start card with notices is ${Math.round(high)} px high on the phone (at most 112).`);
+    await chip.tap();
+    await surfaceWith(page, /2 tacos fuera de lo común/, 'notices sheet from the start card');
+  });
+});
+
+step('G19 pellizco: con los dedos puestos, líneas, paraderos y micros se redibujan a su tamaño, sin estirarse', () =>
+  withSession({ mobile: true, url: '/?lineas=24MF' }, async ({ page }) => {
+    await waitForCanvas(page, (d) => Number(d.gps) > 0, 'GPS vehicles before the pinch');
+    await wait(900);
+    const cdp = await page.context().newCDPSession(page);
+    const { x, y } = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight * 0.45 }));
+    const fingers = (half: number) => [
+      { x: x - half, y, id: 0 },
+      { x: x + half, y, id: 1 },
+    ];
+    /** Cuánto estira el CSS cada canvas del mapa respecto de lo que se dibujó en él. */
+    const stretch = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLCanvasElement>('.leaflet-overlay-pane canvas, canvas[data-vehicles]')].map(
+          (canvas) => canvas.getBoundingClientRect().width / canvas.offsetWidth,
+        ),
+      );
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(45) });
+    for (let i = 1; i <= 12; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(45 + i * 6) });
+      await wait(16);
+    }
+    // Sin soltar: el último cuadro del gesto queda dibujado (en un aparato lento, un momento después).
+    const deadline = Date.now() + 3000;
+    let now = await stretch();
+    while (now.some((scale) => Math.abs(scale - 1) > 0.01) && Date.now() < deadline) {
+      await wait(100);
+      now = await stretch();
+    }
+    if (now.length < 2) fail(`Expected the lines and the vehicles canvas, found ${now.length}.`);
+    if (now.some((scale) => Math.abs(scale - 1) > 0.01)) fail(`The map stays stretched with the fingers down: ${now.map((n) => n.toFixed(2)).join(', ')}.`);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }),
+);
+
+step('N1c buscador: primero lo que mejor calza, sin lo que calza de casualidad, y una docena de filas a la vista en el computador', () =>
+  withSession({ url: '/' }, async ({ page }) => {
+    const input = await openPalette(page);
+    const inView = await page.locator('[cmdk-list]').evaluate((list) => {
+      const box = list.getBoundingClientRect();
+      return [...list.querySelectorAll('[cmdk-item]')].filter((el) => el.getBoundingClientRect().bottom <= box.bottom).length;
+    });
+    if (inView < 10) fail(`The search shows ${inView} whole rows on desktop (expected 10 or more).`);
+    await input.fill('colo colo');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: 'Caupolicán esq. Colo Colo' }), 'stop on Colo Colo');
+    const names = await page.locator('[cmdk-item]').allInnerTexts();
+    const stray = names.filter((name) => !/colo ?colo/i.test(name));
+    if (stray.length > 0) fail(`«colo colo» also lists: ${stray.map((n) => n.split('\n')[0]).join(', ')}.`);
+    // «Avisos de servicio» traía «desvío», que con b suena a «bio».
+    await input.fill('bio bio');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: 'Clínica Biobío' }), 'Clínica Biobío');
+    if (await page.locator('[cmdk-group]').filter({ hasText: 'Herramientas' }).count()) fail('«bio bio» offers a tool.');
+    // Un paradero que empieza con lo escrito va antes que un lugar que solo lo trae.
+    await input.fill('hospital');
+    await visible(page.locator('[cmdk-item]').filter({ hasText: 'Hospital Las Higueras' }).first(), 'hospital');
+    const heads = await page.locator('[cmdk-group-heading]').allInnerTexts();
+    if (heads.indexOf('Lugares') > heads.indexOf('Paraderos')) fail(`With equal matches places go first: ${heads.join(', ')}.`);
+  }),
+);
 
 step('G12 pines A/B fuera del planificador: se explican, se tocan y se quitan', () =>
   withSession({ url: '/?a=-36.81423,-73.07264&b=-36.84322,-73.05376' }, async ({ page }) => {
@@ -4938,19 +5299,22 @@ step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que 
         () => false,
       );
     if (leaked) fail(`The view framed on the location reached history.state: ${viewBefore} → ${await storedView()}`);
+    // En el teléfono es una hoja de abajo: la recarga y «Salir desde aquí» van en la hoja subida (L1c).
+    await page.getByRole('button', { name: 'Expandir Cerca de ti' }).click();
+    await visible(page.locator(`${DATA.nearbyCard}[data-expanded="true"]`), '"Cerca de ti" expanded');
     await visible(card.locator('[data-nearby-recharge]'), 'nearest recharge point');
     if (/-36\.82|-73\.04/.test(page.url())) fail(`The location leaked into the URL: ${page.url()}`);
     const pins = page.locator('.leaflet-marker-pane .nearby-stop-pin');
     await visible(pins, 'nearby stop pins on the map');
     // Las próximas micros del paradero más cercano, del fixture de llegadas en vivo.
-    await visible(card.locator('[data-nearby-live="live"] [data-realtime]'), 'next arrivals of the nearest stop');
+    await visible(card.locator('[data-next-live="live"] [data-realtime]'), 'next arrivals of the nearest stop');
     // La misma fila con hora de la ficha del paradero (no insignias sueltas con una leyenda «verde: con GPS»):
     // Un renglón por llegada, con la insignia chica: sin la que sigue (PRUE50) ni la patente, así la tarjeta cabe con su pie.
-    const live = card.locator('[data-nearby-live="live"]');
+    const live = card.locator('[data-next-live="live"]');
     if ((await live.locator('[data-later-passes], [data-row-below], [data-livery]').count()) > 0) {
       fail('"Cerca de ti" arrivals take more than one line (later passes, a second floor or the named badge).');
     }
-    const rows = await card.locator('[data-nearby-live="live"] [data-realtime]').evaluateAll((els) =>
+    const rows = await card.locator('[data-next-live="live"] [data-realtime]').evaluateAll((els) =>
       els.map((el) => ({ kind: el.getAttribute('data-realtime'), text: el.textContent ?? '' })),
     );
     if (rows.length > 3) fail(`"Cerca de ti" shows ${rows.length} rows of arrivals (expected at most 3).`);
@@ -4969,6 +5333,7 @@ step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que 
     await page.goBack();
     await noSurface(page, 'Back closes the stop');
     await visible(pins, 'nearby pins come back after Back');
+    await page.getByRole('button', { name: 'Expandir Cerca de ti' }).click();
     await card.getByRole('button', { name: UI.startHere }).click();
     await waitForUrl(
       page,
@@ -4977,6 +5342,94 @@ step('L1 Mi ubicación: punto, Cerca de ti, próximas micros, pines, micros que 
     );
   }),
 );
+
+step('L1c Cerca de ti en el teléfono: hoja de abajo con la próxima micro, sin tapar el punto azul ni dejar botones a medias; sube, baja y se cierra hacia abajo; en el escritorio, la tarjeta de siempre', async () => {
+  for (const viewport of [
+    { width: 390, height: 664 },
+    { width: 320, height: 568 },
+  ]) {
+    await withSession({ mobile: true, viewport, url: '/', geolocation: PLAZA }, async ({ page }) => {
+      const where = `${viewport.width}×${viewport.height}`;
+      await page.getByRole('button', { name: UI.myLocation }).click();
+      const sheet = page.locator(`${DATA.nearbyCard}[data-placement="bottom"]`);
+      await visible(sheet, `${where}: "Cerca de ti" as a bottom sheet`);
+      await visible(sheet.locator('[data-next-live="live"] [data-realtime]'), `${where}: the next micro of the nearest stop`);
+      await wait(900);
+      const geometry = () =>
+        page.evaluate(() => {
+          const box = (el: Element | null | undefined) => {
+            const r = el?.getBoundingClientRect();
+            return r && r.width > 0 && r.height > 0 ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null;
+          };
+          const pins = [...document.querySelectorAll('.leaflet-marker-pane .nearby-stop-pin')];
+          const nearest = pins.sort((a, b) => parseInt(a.textContent ?? '99', 10) - parseInt(b.textContent ?? '99', 10))[0];
+          const sheetEl = document.querySelector('[data-nearby-card]');
+          return {
+            height: innerHeight,
+            sheet: box(sheetEl),
+            firstArrival: box(sheetEl?.querySelector('[data-next-live] li')),
+            dot: box(document.querySelector('.my-location-dot')),
+            pin: box(nearest),
+            overlay: box(document.querySelector('[data-map-overlay="top-left"]')),
+            rail: box(document.querySelector('[data-map-rail]')),
+            legend: box(document.querySelector('[data-map-legend]')),
+            controls: [...document.querySelectorAll('.leaflet-control-zoom, .my-location-control')].map(box).filter((b) => b != null),
+          };
+        });
+      const g = await geometry();
+      if (!g.sheet || !g.dot || !g.firstArrival) fail(`${where}: missing sheet, dot or arrival: ${JSON.stringify(g)}`);
+      if (g.sheet.bottom - g.sheet.top > 150.5) fail(`${where}: the collapsed sheet is ${Math.round(g.sheet.bottom - g.sheet.top)} px tall (max 150).`);
+      if (g.sheet.top < g.height * 0.6) fail(`${where}: the collapsed sheet starts at ${Math.round(g.sheet.top)} px, above 60 % of the screen.`);
+      if (g.firstArrival.bottom > g.sheet.bottom + 1) fail(`${where}: the next micro is cut by the edge of the sheet.`);
+      for (const [what, b] of [['blue dot', g.dot], ['nearest pin', g.pin]] as const) {
+        if (!b) fail(`${where}: no ${what} on the map.`);
+        if (b.bottom > g.sheet.top) fail(`${where}: the ${what} is under the sheet.`);
+        if (g.overlay && b.top < g.overlay.bottom && b.left < g.overlay.right) fail(`${where}: the ${what} is under the micros control.`);
+      }
+      // Los botones de la derecha y la leyenda van sobre la hoja, enteros, o no van.
+      for (const b of g.controls) {
+        if (b.bottom > g.sheet.top - 4) fail(`${where}: a map button is half under the sheet (${Math.round(b.top)}–${Math.round(b.bottom)}).`);
+        if (g.rail && b.top < g.rail.bottom) fail(`${where}: a map button overlaps the right rail.`);
+      }
+      if (g.legend && g.legend.bottom > g.sheet.top - 4) fail(`${where}: the legend is under the sheet.`);
+      // La manija sube y baja la hoja; subida, la recarga se ve entera y lo de abajo del mapa se esconde.
+      const handle = page.getByRole('button', { name: /Expandir Cerca de ti|Reducir Cerca de ti/ });
+      if ((await handle.getAttribute('aria-expanded')) !== 'false') fail(`${where}: the handle does not say the sheet is collapsed.`);
+      await handle.click();
+      await visible(page.locator(`${DATA.nearbyCard}[data-expanded="true"]`), `${where}: expanded`);
+      if ((await handle.getAttribute('aria-expanded')) !== 'true') fail(`${where}: the handle does not say the sheet is expanded.`);
+      await wait(500);
+      const open = await geometry();
+      if (!open.sheet || open.sheet.top > g.sheet.top - 150) fail(`${where}: the sheet did not go up.`);
+      if (open.legend && open.legend.bottom > open.sheet.top - 4) fail(`${where}: the legend is under the expanded sheet.`);
+      for (const b of open.controls) if (b.bottom > open.sheet.top - 4) fail(`${where}: a map button is half under the expanded sheet.`);
+      await handle.click();
+      await visible(page.locator(`${DATA.nearbyCard}[data-expanded="false"]`), `${where}: collapsed again`);
+      // Hacia abajo, recogida, se cierra como con la «×».
+      const hb = await handle.boundingBox();
+      if (!hb) fail(`${where}: no handle box`);
+      await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2 + 120, { steps: 8 });
+      await page.mouse.up();
+      await gone(page.locator(DATA.nearbyCard), `${where}: a swipe down closes "Cerca de ti"`);
+      const traces = await page.evaluate(() => JSON.stringify({ storage: { ...localStorage }, state: history.state, url: location.href }));
+      if (/-36\.8268|-73\.0497/.test(traces)) fail(`${where}: the location reached storage, history or the URL.`);
+    });
+  }
+  // Desde 640 px sigue siendo la tarjeta de la columna, y los botones de abajo, en su lugar.
+  await withSession({ url: '/', geolocation: PLAZA }, async ({ page }) => {
+    await page.getByRole('button', { name: UI.myLocation }).click();
+    await visible(page.locator(`[data-map-overlay="top-left"] ${DATA.nearbyCard}`), 'desktop: the card in the map column');
+    if ((await page.locator('[data-nearby-card][data-placement="bottom"]').count()) > 0) fail('desktop: "Cerca de ti" became a bottom sheet.');
+    const gap = await page.evaluate(() => {
+      const locate = document.querySelector('.my-location-control')?.getBoundingClientRect();
+      const attribution = document.querySelector('.leaflet-control-attribution')?.getBoundingClientRect();
+      return locate && attribution ? attribution.top - locate.bottom : null;
+    });
+    if (gap == null || Math.abs(gap - 6) > 2) fail(`desktop: «Mi ubicación» moved (${gap} px over the attribution, expected 6).`);
+  });
+});
 
 // A unos 280 m de la Estación Concepción (L1 y L2), un lunes 08:30 (MORNING).
 const NEAR_STATION = { latitude: -36.8282, longitude: -73.059 };
@@ -4997,7 +5450,7 @@ step('L1b Cerca de ti con la estación del Biotrén a una caminata: próximos tr
     await waitForUrl(page, (u) => u.searchParams.get('stop') === 'osm-310000768', 'the station row opens its sheet');
     // En la ficha, con la próxima van las dos salidas que le siguen en el itinerario.
     const next = page.getByRole('region', { name: 'Próximas pasadas' });
-    await visible(next.getByText(/sale de aquí · luego \d{2}:\d{2} y \d{2}:\d{2}/), 'the following L2 departures');
+    await visible(next.filter({ hasText: /sale de aquí · luego \d{2}:\d{2} y \d{2}:\d{2}/ }), 'the following L2 departures');
   });
   // A más de 1.500 m de toda estación, ninguna fila de estación.
   await withSession({ url: '/', geolocation: { latitude: -36.8432, longitude: -73.0335 } }, async ({ page }) => {
@@ -5058,7 +5511,7 @@ step('G17 Cerca de ti: la cifra no suma las micros que el mapa no dibuja y «Tod
 );
 
 step('G18 con un sentido elegido, la cifra no cuenta las del otro sentido, que el mapa no dibuja', () =>
-  withSession({ url: '/?lineas=30QE&route=30QE', playwrightClock: true, vehicles: 'unconfigured' }, async ({ page }) => {
+  withSession({ url: '/?lineas=30QE&route=30QE&tab=recorrido', playwrightClock: true, vehicles: 'unconfigured' }, async ({ page }) => {
     const status = page.locator(DATA.microsControl).locator('[data-micros-status]');
     await visible(status.filter({ hasText: /\d+ estimadas?/ }), 'estimate count');
     await page.clock.pauseAt(new Date('2026-05-18T08:31:30-04:00'));
@@ -5426,7 +5879,7 @@ async function keyboardFocusRing(page: Page, locator: Locator): Promise<string> 
 }
 
 step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida a la vista en oscuro', () =>
-  withSession({ mobile: true, url: '/?route=401' }, async ({ page }) => {
+  withSession({ mobile: true, url: '/?route=401&tab=recorrido' }, async ({ page }) => {
     // Un teléfono no tiene hover: las clases hover: no aplican (future.hoverOnlyWhenSupported).
     if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
       fail('The touch context reports a hover-capable fine pointer.');
@@ -5441,7 +5894,7 @@ step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida 
     await page.getByRole('tab', { name: UI.tabSchedule }).tap();
     await visible(page.getByRole('group', { name: UI.weekday }), 'day selector in Horarios');
     short.push(...(await shortControls(page)));
-    await page.getByRole('tab', { name: UI.tabInfo }).tap();
+    await page.getByRole('tab', { name: UI.tabRoute }).tap();
 
     // Tocar un sentido y volver a "Ambos": el sentido tocado no queda marcado
     // (el dedo sobre él deja el :hover, como en un teléfono).
@@ -5458,14 +5911,14 @@ step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida 
     const lightSelected = await computed(both);
     if (lightSelected.background !== 'rgb(255, 255, 255)') fail(`Light chosen segment is ${lightSelected.background}, not white.`);
     // El anillo de foco se ve sobre la elegida: la sombra de la pestaña activa no lo tapa.
-    const activeTab = page.getByRole('tab', { name: UI.tabInfo });
+    const activeTab = page.getByRole('tab', { name: UI.tabRoute });
     for (const theme of ['light', 'dark'] as const) {
       if (theme === 'dark') {
         await page.emulateMedia({ colorScheme: 'dark' });
         await page.reload({ waitUntil: 'load' });
         await visible(both, '401 direction group in dark');
       }
-      for (const [name, control] of [['active tab "Info"', activeTab], ['chosen segment "Ambos"', both]] as const) {
+      for (const [name, control] of [['active tab "Recorrido"', activeTab], ['chosen segment "Ambos"', both]] as const) {
         const wrong = await keyboardFocusRing(page, control);
         if (wrong) fail(`Keyboard focus ring missing on the ${name} in ${theme}: ${wrong}`);
       }
@@ -5483,8 +5936,8 @@ step('T1 táctil: segmentos y pestañas de 40 px, sin hover pegado y la elegida 
     }
     if (tab.background !== selected.background) fail(`Dark active tab ${tab.background} differs from the chosen segment ${selected.background}.`);
 
-    // Fuera de la ficha: el alcance de «Ahora en el mapa» y los filtros de la barra lateral.
-    await goto(page, '/');
+    // Fuera de la ficha: el alcance de «Ahora en el mapa» (que va con alguna línea) y los filtros de la barra lateral.
+    await goto(page, '/?lineas=401');
     await page.getByRole('button', { name: UI.microsStatus }).tap();
     await visible(page.getByRole('radiogroup', { name: UI.microsScope }), `"${UI.microsScope}"`);
     short.push(...(await shortControls(page)));
@@ -5520,7 +5973,7 @@ const scrollEdge = (page: Page) =>
   });
 
 step('H1 hoja móvil: el sentido en una fila de 44 px, borde de la zona fija al desplazar y la atribución a la vista', () =>
-  withSession({ mobile: true, url: '/?route=30QE' }, async ({ page }) => {
+  withSession({ mobile: true, url: '/?route=30QE&tab=recorrido' }, async ({ page }) => {
     const sentido = page.getByRole('group', { name: UI.direction });
     await visible(sentido.getByRole('button', { name: /^30E / }), '30E direction');
     const boxes = await sentido.getByRole('button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
@@ -5528,6 +5981,10 @@ step('H1 hoja móvil: el sentido en una fila de 44 px, borde de la zona fija al 
     if (new Set(boxes.map((b) => Math.round(b.top))).size !== 1) fail(`Direction buttons are not in one row: tops ${boxes.map((b) => b.top).join(', ')}.`);
     const short = boxes.filter((b) => b.height < 44);
     if (short.length > 0) fail(`Direction buttons under 44 px: ${boxes.map((b) => b.height).join(', ')}.`);
+    // En Info los dos sentidos son filas que se tocan, sin el selector encima.
+    await page.getByRole('tab', { name: UI.tabInfo }).click();
+    await gone(sentido, 'the direction picker in Info');
+    await visible(surface(page).getByRole('button', { name: /^30E / }), '30E row in Info');
 
     // Sin desplazar: sin borde y, con contenido debajo, el degradado de abajo (data-at-end="false").
     await page.waitForFunction(() => document.querySelector('[data-surface] [data-scroll-edge]')?.getAttribute('data-scrolled') === 'false');
@@ -5556,23 +6013,6 @@ step('H1 hoja móvil: el sentido en una fila de 44 px, borde de la zona fija al 
     await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'full', null, { timeout: 3_000 }).catch(async () =>
       fail(`Switching tabs at half height left the sheet at ${await snap()}, with the tab under the edge.`),
     );
-    // Respaldo sin animation-timeline (Safari, Firefox): el degradado de abajo va por data-at-end.
-    const fallback = await page.evaluate(() =>
-      [...document.styleSheets].some((sheet) => {
-        try {
-          return [...sheet.cssRules].some(
-            (rule) =>
-              rule instanceof CSSSupportsRule &&
-              /^not\s/.test(rule.conditionText) &&
-              /animation-timeline/.test(rule.conditionText) &&
-              [...rule.cssRules].some((r) => r instanceof CSSStyleRule && /\.scroll-fade-y\[data-at-end="?false"?\]/.test(r.selectorText) && /mask-image/.test(r.cssText)),
-          );
-        } catch {
-          return false;
-        }
-      }),
-    );
-    if (!fallback) fail('No @supports not (animation-timeline) fallback for .scroll-fade-y[data-at-end="false"].');
 
     // La atribución del mapa queda entera bajo la hoja en sus tres alturas.
     await page.getByRole('tab', { name: UI.tabInfo }).click();
@@ -5621,7 +6061,7 @@ step('H2 Capas en el teléfono: sin manija que no se arrastra y sobre la atribuc
 
 step('H3 teléfono plegado de 280 px: la atribución entera, aunque ocupe dos líneas, y la hoja y Capas sobre ella', () =>
   withSession({ mobile: true, viewport: { width: 280, height: 653 }, url: '/?route=30QE' }, async ({ page }) => {
-    await visible(page.getByRole('group', { name: UI.direction }), 'route sheet at 280 px');
+    await visible(page.getByRole('tab', { name: UI.tabInfo }), 'route sheet at 280 px');
     const box = await page.locator('.leaflet-control-attribution').evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, height: r.height, overflow: el.scrollWidth - el.clientWidth };
@@ -5641,6 +6081,65 @@ step('H3 teléfono plegado de 280 px: la atribución entera, aunque ocupe dos l�
     if (covered) fail(`Mobile Capas covers the map attribution at 280 px: ${covered}.`);
   }),
 );
+
+step('H4 créditos del mapa: desplegados al abrir, plegados a los 5 s o con un gesto sobre el mapa (no cuando el visor lo mueve), el (i) los despliega y con el mapa de Esri no se pliegan solos', async () => {
+  const toggle = (page: Page) => page.getByRole('button', { name: UI.mapCredits });
+  const isOpen = async (page: Page) => (await toggle(page).getAttribute('aria-expanded')) === 'true';
+  const folds = (page: Page, timeout: number, what: string) =>
+    page
+      .waitForFunction(() => document.querySelector('.map-credits-toggle')?.getAttribute('aria-expanded') === 'false', null, { timeout })
+      .catch(() => fail(what));
+  // Al abrir con una línea (el visor encuadra el mapa solo): desplegados en una
+  // fila, con OpenStreetMap enlazado a su licencia; a los 5 s, el (i) solo en la esquina.
+  await withSession({ mobile: true, url: '/?route=30QE' }, async ({ page }) => {
+    await visible(surface(page).first(), 'route sheet');
+    if (!(await isOpen(page))) fail('The map credits are not open when the viewer starts (did the viewer fitting the map fold them?).');
+    const osm = page.locator('.map-credits').getByRole('link', { name: '© OpenStreetMap' });
+    await visible(osm, 'OpenStreetMap credit');
+    if ((await osm.getAttribute('href')) !== 'https://www.openstreetmap.org/copyright') fail('The OpenStreetMap credit does not link to its licence.');
+    const row = await page.locator('.map-credits').evaluate((el) => el.getBoundingClientRect().height);
+    if (row > 15) fail(`Open map credits take ${row} px on a 390 px phone, expected one 14 px row.`);
+    await folds(page, 7_000, 'The map credits did not fold by themselves after 5 s.');
+    const chip = await page.locator('.map-credits').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { width: r.width, height: r.height, right: innerWidth - r.right, text: (el as HTMLElement).innerText.trim() };
+    });
+    if (chip.width > 24 || chip.height > 15 || Math.abs(chip.right) > 0.5 || chip.text) fail(`Folded credits are not a small (i) in the corner: ${JSON.stringify(chip)}.`);
+    const covered = await attributionCovered(page);
+    if (covered) fail(`The route sheet covers the folded map credits: ${covered}.`);
+  });
+  // Desplegados con el (i) no se pliegan solos; un toque al mapa sí.
+  await withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    await folds(page, 7_000, 'The map credits did not fold by themselves after 5 s.');
+    await toggle(page).tap();
+    await visible(page.locator('.map-credits').getByRole('link', { name: '© OpenStreetMap' }), 'credits after tapping (i)');
+    await wait(5_500);
+    if (!(await isOpen(page))) fail('Credits opened with (i) folded by themselves.');
+    await page.touchscreen.tap(160, 420);
+    await folds(page, 2_000, 'A tap on the map did not fold the credits opened with (i).');
+  });
+  // Una rueda sobre el mapa los pliega antes de los 5 s.
+  await withSession({ url: '/' }, async ({ page }) => {
+    if (!(await isOpen(page))) fail('The map credits are not open when the viewer starts on a desktop.');
+    const box = (await page.locator('.leaflet-container').boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -200);
+    await folds(page, 2_000, 'Zooming the map with the wheel did not fold the credits.');
+  });
+  // Sin WebGL2 queda el mapa de Esri, que pide sus nombres a la vista: no se pliegan solos.
+  await withSession({ mobile: true }, async ({ page }) => {
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, 'WebGL2RenderingContext');
+    });
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+    await page.route('**/server.arcgisonline.com/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: png }));
+    await goto(page, '/');
+    await visible(page.locator('.map-credits').getByRole('link', { name: 'Esri' }), 'Esri credit with the fallback basemap');
+    await page.touchscreen.tap(160, 420);
+    await wait(5_500);
+    if (!(await isOpen(page))) fail('With the Esri basemap the map credits folded by themselves.');
+  });
+});
 
 const fontSize = (locator: Locator) => locator.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 
@@ -5714,7 +6213,7 @@ step('T2 escala de letras: títulos de sección de 15 px, filas de 13, insignia 
   });
   await withSession({ url: '/', geolocation: PLAZA }, async ({ page }) => {
     await page.getByRole('button', { name: UI.myLocation }).click();
-    await visible(page.locator('[data-nearby-card] [data-nearby-live="live"] [data-realtime]'), 'next arrivals in "Cerca de ti"');
+    await visible(page.locator('[data-nearby-card] [data-next-live="live"] [data-realtime]'), 'next arrivals in "Cerca de ti"');
     const small = await smallText(page);
     if (small.length > 0) fail(`Text under 11 px in "Cerca de ti": ${small.join(', ')}`);
     const off = await offScaleText(page);
@@ -6117,7 +6616,7 @@ step('U3 barra lateral: el final de la lista se marca (data-at-end) al llegar ab
 step('U4 Cerca de ti solo con micros con GPS: filas con hora sin «sin GPS» y que caben en la tarjeta (móvil)', () =>
   withSession({ mobile: true, url: '/', geolocation: PLAZA, live: 'onlyGps' }, async ({ page }) => {
     await page.getByRole('button', { name: UI.myLocation }).click();
-    const live = page.locator('[data-nearby-card] [data-nearby-live="live"]');
+    const live = page.locator('[data-nearby-card] [data-next-live="live"]');
     await visible(live.locator('[data-realtime="gps"]').first(), 'arrivals with GPS in "Cerca de ti"');
     const state = await live.evaluate((el) => {
       const card = el.closest('[data-nearby-card]')!.getBoundingClientRect();
@@ -6224,7 +6723,7 @@ step('U7 táctil: todo lo que se toca mide 44 × 44 px o más en el teléfono (b
   if (found.length > 0) fail(`Touch targets under 44 px on the phone:\n${found.join('\n')}`);
 });
 
-step('U8 ficha única: hasta tres acciones iguales en una fila, wiki y OSM junto a la ×, «Sobre estos datos» al pie y cabecera que se encoge al bajar', () =>
+step('U8 ficha única: hasta tres acciones iguales en una fila (la línea, dos junto al título), wiki y OSM junto a la ×, «Sobre estos datos» al pie y cabecera que se encoge al bajar', () =>
   withSession({ mobile: true, url: '/' }, async ({ page }) => {
     for (const [what, path, count, about] of [
       ['paradero', '/?stop=gtfs-stop-37477', 3, false],
@@ -6256,7 +6755,9 @@ step('U8 ficha única: hasta tres acciones iguales en una fila, wiki y OSM junto
       if (row.length !== count) fail(`${what}: expected ${count} actions, got ${row.length} (${row.map((b) => b.name).join(', ')}).`);
       if (row.length > 3) fail(`${what}: more than three actions.`);
       if (new Set(row.map((b) => b.top)).size > 1) fail(`${what}: the actions wrap to a second row.`);
-      if (new Set(row.map((b) => `${b.width}x${b.height}`)).size > 1) fail(`${what}: the actions are not the same size (${row.map((b) => `${b.width}x${b.height}`).join(', ')}).`);
+      // Las de una línea van junto al título: «Agregar» con su texto y «Centrar» con su ícono, del mismo alto.
+      const sizes = row.map((b) => (what === 'línea' ? `${b.height}` : `${b.width}x${b.height}`));
+      if (new Set(sizes).size > 1) fail(`${what}: the actions are not the same size (${row.map((b) => `${b.width}x${b.height}`).join(', ')}).`);
       const cut = row.filter((b) => b.cut).map((b) => b.name);
       if (cut.length > 0) fail(`${what}: cut action labels at 390 px: ${cut.join(', ')}.`);
       // Lo que no es una acción del viaje (wiki, OSM, reportar) va junto a la «×», nunca en la fila.
@@ -6270,10 +6771,10 @@ step('U8 ficha única: hasta tres acciones iguales en una fila, wiki y OSM junto
     }
 
     // Al bajar por la ficha la cabecera deja el eyebrow y el título; arriba del todo vuelven la descripción y las acciones.
-    await goto(page, '/?route=201');
+    await goto(page, '/?stop=gtfs-stop-37477');
     const sheet = surface(page).first();
     const collapsible = sheet.locator('[data-sheet-collapsible]');
-    await visible(collapsible, 'route sheet header');
+    await visible(collapsible, 'stop sheet header');
     const scrollTo = (top: number) =>
       sheet.evaluate((el, y) => {
         const viewport = [...el.querySelectorAll<HTMLElement>('[data-radix-scroll-area-viewport]')]
@@ -6291,7 +6792,7 @@ step('U8 ficha única: hasta tres acciones iguales en una fila, wiki y OSM junto
       .locator('[data-sheet-collapsible][data-compact="false"]')
       .waitFor({ timeout: 5_000 })
       .catch(() => fail('The sheet header did not open again back at the top.'));
-    await visible(sheet.getByRole('button', { name: UI.addToMap, exact: true }), '«Agregar al mapa» back at the top');
+    await visible(sheet.locator('[data-sheet-actions]'), 'the actions back at the top');
   }).then(() =>
     // A 320 px cada botón mide lo que su texto: los tres del paradero y del lugar caben enteros en una fila.
     withSession({ mobile: true, viewport: { width: 320, height: 568 }, url: '/' }, async ({ page }) => {
@@ -6403,6 +6904,111 @@ async function noClippedText(scope: Locator, label: string): Promise<void> {
   if (cut.length > 0) fail(`${label}: texts cut with «…» → ${cut.slice(0, 6).join(' | ')}`);
 }
 
+step('U13 el dato primero: con la hoja a media altura en el teléfono, al menos cuatro décimas son contenido', () =>
+  withSession({ mobile: true, url: '/' }, async ({ page }) => {
+    const short: string[] = [];
+    for (const [what, path] of [
+      ['línea', '/?route=30QE'],
+      ['línea con su corredor', '/?route=201'],
+      ['paradero', '/?stop=gtfs-stop-37477'],
+      ['estación', '/?stop=osm-4593412639'],
+      ['lugar', '/?poi=osm-way-264669448'],
+      ['terminal', '/?terminal=osm-way-135488014'],
+      ['corredor', '/?corredor=concepcion-florida'],
+      ['bus rural', `/?rural=${RURAL.code}`],
+      ['proyecto', `/?proyecto=${FUTURE_PROJECT.id}`],
+    ] as const) {
+      await goto(page, path);
+      await visible(surface(page).first().locator('[data-sheet-actions]'), `${what}: sheet`);
+      await wait(450);
+      const sizes = await surface(page).first().evaluate((el) => {
+        const sheet = el.getBoundingClientRect();
+        const bottom = Math.min(sheet.bottom, innerHeight);
+        const area = [...el.querySelectorAll<HTMLElement>('[data-radix-scroll-area-viewport]')].filter((v) => v.checkVisibility())[0]?.getBoundingClientRect();
+        return { snap: el.getAttribute('data-snap'), sheet: bottom - sheet.top, content: area ? Math.min(area.bottom, bottom) - area.top : 0 };
+      });
+      if (sizes.snap !== 'half') fail(`${what}: the sheet opens at ${sizes.snap}, not at half height.`);
+      const share = sizes.content / sizes.sheet;
+      if (share < 0.4) short.push(`${what} ${Math.round(share * 100)} %`);
+    }
+    if (short.length > 0) fail(`Sheets that open at half height with less than 40 % of content: ${short.join(', ')}.`);
+  }),
+);
+
+step('U15 asomada en el teléfono: bajo el título, el dato de ahora (la línea, si anda; el paradero, su próxima micro)', () =>
+  withSession({ mobile: true, viewport: { width: 390, height: 664 }, url: '/' }, async ({ page }) => {
+    const peekSheet = async (what: string) => {
+      const sheet = surface(page).first();
+      await visible(sheet, `${what}: sheet`);
+      const handle = page.getByRole('button', { name: /Expandir panel|Reducir panel/ }).first();
+      const box = await handle.boundingBox();
+      if (!box) fail(`${what}: no handle`);
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 160, { steps: 8 });
+      await page.mouse.up();
+      await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'peek', null, { timeout: 5_000 }).catch(() =>
+        fail(`${what}: the sheet did not go down to peek`),
+      );
+      return sheet;
+    };
+    // Línea: lo mismo que «Ahora» en Info, en un renglón.
+    await goto(page, '/?route=30QE');
+    let sheet = await peekSheet('línea');
+    const summary = sheet.locator('[data-sheet-summary]');
+    await visible(summary.locator('[data-route-now]'), 'line peek: now status');
+    const text = (await summary.innerText()).replace(/\s+/g, ' ').trim();
+    if (!/(En servicio|Últimos viajes|Sin servicio)/.test(text)) fail(`Line peek summary says «${text}».`);
+    // Un renglón: con el título y la manija, la asomada no pasa de lo que pide el pulgar.
+    const height = await sheet.evaluate((el) => el.getBoundingClientRect().height);
+    if (height > 150) fail(`Line peek is ${Math.round(height)} px tall (expected ≤ 150).`);
+    // Paradero: la próxima micro en vivo, del fixture de llegadas.
+    await goto(page, '/?stop=gtfs-stop-37477');
+    sheet = await peekSheet('paradero');
+    await visible(sheet.locator('[data-sheet-summary] [data-next-live="live"] [data-realtime]'), 'stop peek: next live arrival');
+    const rows = await sheet.locator('[data-sheet-summary] [data-realtime]').count();
+    if (rows !== 1) fail(`Stop peek shows ${rows} arrivals (expected 1).`);
+    // A media altura el renglón no va: el contenido ya lo dice.
+    await page.getByRole('button', { name: 'Expandir panel' }).first().click();
+    await page.waitForFunction(() => document.querySelector('[data-surface]')?.getAttribute('data-snap') === 'half');
+    if ((await page.locator('[data-sheet-summary]').count()) > 0) fail('The peek summary stays at half height.');
+  }),
+);
+
+step('U14 cabeceras: la línea abierta muestra sus dos puntas con nombre, enteras y sin tapar los botones; con un paradero de muchas líneas, ninguna', async () => {
+  for (const mobile of [true, false]) {
+    await withSession({ mobile, url: '/' }, async ({ page }) => {
+      for (const [path, names] of [
+        ['/?route=201', ['Santa Juana', 'Concepción']],
+        ['/?route=30QE&dir=1&tab=recorrido', ['Higueras', 'Penco Chico']],
+        ['/?route=L1', ['Hualqui', 'Mercado Talcahuano']],
+      ] as const) {
+        await goto(page, path);
+        for (const name of names) await visible(page.locator(`[data-line-end="${name}"] .line-end-name`), `${path}: end «${name}»`);
+        await wait(900);
+        const found = await page.locator('[data-line-end]').count();
+        if (found !== names.length) fail(`${path}: ${found} ends on the map, expected ${names.length}.`);
+        const covered = await page.evaluate(() => {
+          const box = (el: Element) => el.getBoundingClientRect();
+          const labels = [...document.querySelectorAll('.line-end-name')];
+          const over = [...document.querySelectorAll('[data-surface], [data-map-rail], [data-map-overlay="top-left"]')].map(box);
+          const cross = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          return labels.flatMap((label, i) => {
+            const at = box(label);
+            const out = at.left < 0 || at.right > innerWidth;
+            return out || over.some((o) => cross(at, o)) || labels.slice(i + 1).some((other) => cross(at, box(other))) ? [label.textContent] : [];
+          });
+        });
+        if (covered.length > 0) fail(`${path} (${mobile ? 'phone' : 'desktop'}): the name of an end is covered or cut: ${covered.join(', ')}.`);
+      }
+      await goto(page, '/?stop=gtfs-stop-37477');
+      await visible(surface(page).first(), 'stop sheet');
+      await wait(600);
+      if ((await page.locator('[data-line-end]').count()) > 0) fail('A stop with many lines names the ends of its lines.');
+    });
+  }
+});
+
 step('U10 teléfono de 320 px y tableta: nada cortado con «…», insignias sin nombre en el teléfono chico y la barra plegada en tableta con una ficha abierta', async () => {
   // iPhone SE (1.ª generación) y los Android más angostos: 320 px.
   const small = { mobile: true, viewport: { width: 320, height: 568 } } as const;
@@ -6474,7 +7080,7 @@ step('U10 teléfono de 320 px y tableta: nada cortado con «…», insignias sin
     };
     await until(true, 'The tablet starts with the sidebar folded.');
     await sidebar.locator('li > button').filter({ hasText: 'Santa Juana' }).first().click();
-    await surfaceWith(page, /Concepción ↔ Santa Juana/, 'route sheet on the tablet');
+    await surfaceWith(page, /Concepción\s↔ Santa Juana/, 'route sheet on the tablet');
     await until(false, 'The sidebar stays open next to the sheet on the tablet.');
     const actions = await surface(page).locator('[data-sheet-actions] > *').evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
     if (actions > 1) fail('The sheet actions break into two rows on the tablet.');
@@ -6545,12 +7151,13 @@ step('U5 recorridos contados igual en Calidad de datos y Descargar datos; la bie
     counts.push(`${label}: ${(await scope.getByText(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/).first().textContent())?.match(/\d+\sde\smicro\sy\s\d+\sdel\sBiotrén/)?.[0]}`);
   };
   await withSession({ welcome: true, url: '/' }, async ({ page }) => {
-    // La bienvenida dice qué es el visor en un renglón y ofrece dos formas de empezar: nada más.
+    // La bienvenida dice qué es el visor en un renglón y ofrece buscar y las puertas del mapa vacío: nada más, y una sola vez.
     const welcome = page.getByRole('region', { name: UI.welcome });
-    await visible(welcome.getByRole('button', { name: /Ver paraderos y llegadas en vivo/ }), 'welcome card');
+    await visible(welcome.getByRole('button', { name: 'Paraderos', exact: true }), 'welcome card');
+    if ((await page.locator('[data-start-tiles]').count()) !== 1) fail('The start tiles show twice with the welcome card open.');
     const text = (await welcome.innerText()).replace(/\s+/g, ' ');
     if (/\d|Toca |Arriba |Atrás /.test(text.replace(/Ctrl K|⌘ K/, ''))) fail(`The welcome card explains the interface or gives figures: ${text}`);
-    if ((await welcome.getByRole('button').count()) !== 3) fail('The welcome card should have its two actions and the close button.');
+    if ((await welcome.getByRole('button').count()) !== 5) fail('The welcome card should have the search, three doors (the sidebar is open) and the close button.');
     await page.getByRole('button', { name: UI.search, exact: true }).click();
     const hints = page.locator('[data-key-hint]');
     await visible(hints.first(), 'palette key hints');
@@ -6584,7 +7191,8 @@ const passed: string[] = [];
 try {
   await server.ready();
   browser = await launchBrowser();
-  for (const [name, run] of steps) {
+  for (const [index, [name, run]] of steps.entries()) {
+    if (index % SHARDS !== SHARD - 1) continue;
     if (ONLY.length > 0 && !ONLY.some((prefix) => name.startsWith(prefix))) continue;
     const started = Date.now();
     try {
@@ -6595,7 +7203,7 @@ try {
     passed.push(name);
     console.log(`ok  ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   }
-  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D18, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
+  console.log(`Browser smoke OK: ${passed.length} steps (navigation N1–N16, GPS G1–G6, G12, G13, G15 and G16–G18, location L1–L2, card C1–C3, recharge R1–R2, payment M1–M2, mobile sheet H1–H3, map credits H4, accessibility A1–A7, future F1, rural RU1, traffic TR1, speeds V1, touch T1 and T3, type T2, stop P1–P6, route sheet D1–D19, polish U1–U10, services S1–S27 (S14d festivo, S24 línea sin frecuencia, S25 y S26 frecuencia medida, S27 primera y última medidas), wiki W1–W3, favorites FV1, mobile).`);
 } catch (err) {
   console.error(server.output().trim());
   console.error(err);

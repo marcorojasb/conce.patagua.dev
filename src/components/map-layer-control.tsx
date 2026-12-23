@@ -10,31 +10,23 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
-  CarFront,
   CircleHelp,
-  Construction,
   CreditCard,
   Download,
   Ellipsis,
   Gauge,
-  GraduationCap,
-  HeartPulse,
   ImageDown,
-  Landmark,
   Layers2,
   Loader2,
   Route as RouteIcon,
   RotateCcw,
   Scan,
-  Store,
-  Timer,
-  Trees,
-  Wind,
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Pictogram } from '@/components/brand/pictogram';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { LayerSwatch } from '@/components/map/layer-swatches';
+import { BareSwatches } from '@/components/map/map-swatches';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -120,28 +112,6 @@ function loadState(layer: MapLayerDef, status: MapLayerControlProps['status']): 
   return status[layer.load];
 }
 
-// Ícono de cada capa en el panel: el pictograma propio si es de transporte
-// (paradero, terminal, bus interurbano, a pie, recarga, bicicleta) y el mismo
-// Lucide del pin del mapa para lugares y servicios (Salud, Educación…).
-const LAYER_ICON: Record<MapLayerDef['key'], ReactNode> = {
-  paraderos: <Pictogram kind="paradero" />,
-  terminals: <Pictogram kind="terminal" />,
-  corridors: <Pictogram kind="interurbano" />,
-  rural: <Pictogram kind="interurbano" />,
-  future: <Construction />,
-  speeds: <Timer />,
-  traffic: <CarFront />,
-  ferias: <Store />,
-  airQuality: <Wind />,
-  coverage: <Pictogram kind="peaton" />,
-  recharge: <Pictogram kind="recarga" />,
-  cycleways: <Pictogram kind="bicicleta" />,
-  health: <HeartPulse />,
-  pois: <Landmark />,
-  schools: <GraduationCap />,
-  greenspace: <Trees />,
-};
-
 function LayerRow({
   layer,
   layers,
@@ -158,9 +128,7 @@ function LayerRow({
   return (
     <div data-layer={layer.key}>
       <label className="flex min-h-12 cursor-pointer items-center gap-3 px-2 py-2 text-cuerpo leading-5 transition-colors hover:bg-accent/50">
-        <span aria-hidden className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">
-          {LAYER_ICON[layer.key]}
-        </span>
+        <LayerSwatch layer={layer.key} />
         <span className="min-w-0 flex-1">
           <span className="block text-balance font-medium leading-tight">{layer.label}</span>
           <span className="block text-nota leading-snug text-muted-foreground">{detail}</span>
@@ -200,18 +168,21 @@ function LayerRow({
 /** Las capas por grupo (map-layers.ts), cada grupo con su título. */
 function LayersPopover(props: Pick<MapLayerControlProps, 'layers' | 'onLayersChange' | 'status' | 'onRetry'>) {
   return (
-    <div className="px-3 pb-2">
-      {SHOWN_GROUPS.map((group) => (
-        <div key={group.id} role="group" aria-label={group.title} data-layer-group={group.id}>
-          <SectionLabel className="mb-0 px-2 pb-1 pt-4">{group.title}</SectionLabel>
-          <div className="divide-y">
-            {group.layers.map((layer) => (
-              <LayerRow key={layer.key} layer={layer} {...props} />
-            ))}
+    // Las muestras, directo sobre el panel como en la leyenda, sin su fondo de mapa.
+    <BareSwatches>
+      <div className="px-3 pb-2">
+        {SHOWN_GROUPS.map((group) => (
+          <div key={group.id} role="group" aria-label={group.title} data-layer-group={group.id}>
+            <SectionLabel className="mb-0 px-2 pb-1 pt-4">{group.title}</SectionLabel>
+            <div className="divide-y">
+              {group.layers.map((layer) => (
+                <LayerRow key={layer.key} layer={layer} {...props} />
+              ))}
+            </div>
           </div>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+    </BareSwatches>
   );
 }
 
@@ -530,7 +501,7 @@ export function MapLayerControl({
                 <Layers2 aria-hidden />
                 Mapa
               </div>
-              <h2 className="text-titulo font-semibold leading-tight tracking-tight text-foreground">Capas</h2>
+              <h2 className="font-display text-titulo font-bold leading-tight text-foreground">Capas</h2>
             </div>
             {enabledCount > 1 && (
               <Button

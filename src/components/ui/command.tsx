@@ -77,6 +77,17 @@ export const CommandInput = React.forwardRef<
 ));
 CommandInput.displayName = CommandPrimitive.Input.displayName;
 
+/**
+ * El tamaño de una búsqueda que recorre todo el visor (el buscador y el del
+ * origen o destino): desde 640 px, hasta 40 rem de alto o lo que dé la
+ * pantalla, unas quince filas a la vista. En un teléfono tapa la pantalla
+ * entera para que la lista use el alto que deja el teclado. El flex en
+ * columna le pasa ese alto a la lista (`SEARCH_LIST`).
+ */
+export const SEARCH_DIALOG =
+  'flex max-h-[min(40rem,calc(90dvh-0.5rem))] flex-col sm:top-[10%] [&>[cmdk-root]]:min-h-0 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none max-sm:border-0 max-sm:[&>[cmdk-root]]:flex-1';
+export const SEARCH_LIST = 'max-h-none min-h-0 max-sm:flex-1';
+
 export const CommandList = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.List>
@@ -125,7 +136,7 @@ export const CommandItem = React.forwardRef<
   <CommandPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex min-h-10 cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-cuerpo leading-5 outline-none md:min-h-8',
+      'relative flex min-h-10 cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-cuerpo leading-5 outline-none md:min-h-8 md:coarse:min-h-10',
       'data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground',
       // El gris de los detalles no llega a 4,5:1 sobre el fondo de la opción elegida.
       '[&_.text-muted-foreground]:data-[selected=true]:text-accent-foreground/70',

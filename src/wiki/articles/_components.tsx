@@ -6,64 +6,94 @@
 //
 // Mantener la API estable: el 201 sigue importando los mismos nombres.
 
-import { createContext, Fragment, use, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, CircleCheck } from 'lucide-react';
+import { Children, cloneElement, createContext, Fragment, isValidElement, use, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { AlertTriangle, ChevronDown, CircleCheck } from 'lucide-react';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
 import { Notice } from '@/components/ui/notice';
 import { StatusChip } from '@/components/ui/status-chip';
 import { curatedRouteColor } from '@/data/route-identity';
 import { cn } from '@/lib/utils';
-import { anchorId, ArticleTitle, readableDate } from '@/wiki/article-context';
+import { ArticleTitle, readableDate } from '@/wiki/article-context';
+import { CiteMark, CiteMarks, sourcesIn } from '@/wiki/citations';
 import { PrintEdition } from '@/wiki/print-edition';
+import { FoldSection, SectionHeading, useFoldedSections } from '@/wiki/wiki-section';
+
+export { SectionHeading };
 
 // Título de la sección que envuelve a una tabla: nombra su zona de desplazamiento.
 const SectionTitle = createContext<string | null>(null);
 
 /**
- * Título de sección del artículo, con filete abajo como en un wiki. Con
- * `data-toc` entra a la tabla de contenidos (src/wiki/article-page.tsx) y su
- * ancla es el título: /wiki/biotren#tarifas-vigentes-2026.
+ * Las fuentes de una sección (<Sources>) van como llamadas numeradas pegadas
+ * al párrafo o a la lista que las precede, como en un wiki («…en 2026.[3][4]»).
+ * Si lo de antes es una tabla, una ficha o un aviso, van en su propio renglón.
  */
-export function SectionHeading({ title, className }: { title: string; className?: string }) {
-  return (
-    <h2
-      id={anchorId(title)}
-      data-toc={title}
-      className={cn(
-        'scroll-mt-4 border-b pb-1.5 text-[19px] font-semibold leading-snug tracking-tight md:text-[20px]',
-        className,
-      )}
-    >
-      {title}
-    </h2>
-  );
+function withCitations(children: ReactNode, sectionTitle: string): ReactNode {
+  // En «Fuentes» o «Bibliografía» las fuentes son el contenido: van como lista.
+  if (BIBLIOGRAPHY.test(sectionTitle)) return children;
+  const out: ReactNode[] = [];
+  for (const item of Children.toArray(children)) {
+    if (isValidElement<{ children?: ReactNode }>(item) && item.type === Sources) {
+      const sources = sourcesIn(item.props.children);
+      const marks = <CiteMarks key={`citas-${String(item.key)}`} sources={sources} />;
+      const prev = out[out.length - 1];
+      if (isValidElement<{ children?: ReactNode }>(prev) && prev.type === 'p') {
+        out[out.length - 1] = cloneElement(prev, undefined, ...Children.toArray(prev.props.children), marks);
+        continue;
+      }
+      if (isValidElement<{ children?: ReactNode }>(prev) && (prev.type === 'ul' || prev.type === 'ol')) {
+        const items = Children.toArray(prev.props.children);
+        const last = items[items.length - 1];
+        if (isValidElement<{ children?: ReactNode }>(last) && last.type === 'li') {
+          items[items.length - 1] = cloneElement(last, undefined, ...Children.toArray(last.props.children), marks);
+          out[out.length - 1] = cloneElement(prev, undefined, ...items);
+          continue;
+        }
+      }
+    }
+    out.push(item);
+  }
+  return out;
 }
 
+const BIBLIOGRAPHY = /^(fuentes|bibliograf)/i;
+
 export function Section({ title, children }: { title: string; children: ReactNode }) {
+  const folded = useFoldedSections();
+  const body = <SectionTitle value={title}>{withCitations(children, title)}</SectionTitle>;
+  if (folded) return <FoldSection title={title}>{body}</FoldSection>;
   return (
     <section className="space-y-3 pt-4">
       <SectionHeading title={title} />
-      <div className="space-y-3">
-        <SectionTitle value={title}>{children}</SectionTitle>
-      </div>
+      <div className="space-y-3">{body}</div>
     </section>
   );
 }
 
+/**
+ * Nota al inicio de un artículo que se confunde con otro de nombre parecido:
+ * de qué trata este y dónde está el otro. Una línea gris, sin caja ni ícono,
+ * antes de los avisos.
+ */
+export function Hatnote({ children }: { children: ReactNode }) {
+  return <p className="text-[13px] leading-snug text-muted-foreground">{children}</p>;
+}
+
 export function KeyValueList({ items }: { items: Array<[string, ReactNode]> }) {
   return (
-    <dl className="overflow-hidden rounded-md border">
+    <dl className="overflow-hidden border border-[hsl(var(--wiki-border))]">
       {items.map(([key, value], i) => (
         // En el teléfono la etiqueta va encima, como sobretítulo: en dos
         // columnas de 140 px el valor quedaba en la mitad del ancho.
         <div
           key={key}
-          className={cn('grid grid-cols-1 gap-0.5 px-3 py-2 text-[14px] leading-normal sm:grid-cols-[150px_1fr] sm:gap-3', i > 0 && 'border-t')}
+          className={cn(
+            'grid grid-cols-1 gap-0.5 px-3 py-2 text-[14px] leading-normal sm:grid-cols-[150px_1fr] sm:gap-3',
+            i > 0 && 'border-t border-[hsl(var(--wiki-border)/0.6)]',
+          )}
         >
-          <dt className="text-[13px] text-muted-foreground">
-            {key}
-          </dt>
+          <dt className="text-[13px] font-semibold">{key}</dt>
           <dd>{value}</dd>
         </div>
       ))}
@@ -71,38 +101,34 @@ export function KeyValueList({ items }: { items: Array<[string, ReactNode]> }) {
   );
 }
 
-/** Enlace a una fuente: además de citarse donde va, entra a «Fuentes citadas» al pie del artículo. */
+/**
+ * Enlace a una fuente. Suelto en el texto es un enlace más y entra a
+ * «Enlaces externos» al pie; dentro de <Sources> es una llamada numerada que
+ * entra a «Referencias» (src/wiki/citations.tsx).
+ */
 export function SourceLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-source=""
-      className="rounded-sm underline underline-offset-2 focus-ring hover:text-foreground"
-    >
+    <a href={href} target="_blank" rel="noopener noreferrer" data-source={href} className="rounded-sm focus-ring">
       {children}
     </a>
   );
 }
 
-// Fuentes una por línea (al pie de la sección y en NewsPulse): en el teléfono
-// cada enlace es una fila de 40 px, para el dedo. Al ir solas en su línea no
-// cambian el ritmo del texto; el margen negativo de abajo descuenta el relleno
-// de la última fila.
-const SOURCE_ROWS = 'flex flex-col items-start max-md:-mb-2 max-md:[&>a]:min-h-10 max-md:[&>a]:py-[11px]';
-
-// Nota al pie de sección, no un landmark de página: un artículo encadena hasta
-// 12 <Sources> y como <aside> producía 12 landmarks "Fuentes citadas" iguales,
-// que en el listado de landmarks de un lector de pantalla no aportan nada.
-// Sin caja: una nota chica bajo un filete corto, para que no compita con el
-// texto. La lista completa, numerada, va al pie del artículo.
+/**
+ * Las fuentes de una sección. Dentro de una sección van como llamadas
+ * numeradas (ver `withCitations`); sueltas, en su renglón. En una sección
+ * «Fuentes» o «Bibliografía», como una lista de enlaces.
+ */
 export function Sources({ children }: { children: ReactNode }) {
+  const sectionTitle = use(SectionTitle);
+  if (sectionTitle && BIBLIOGRAPHY.test(sectionTitle)) {
+    return <div className="flex flex-col items-start gap-1 text-[14px] max-md:[&>a]:py-1.5">{children}</div>;
+  }
   return (
-    <div className="mt-3 border-l-2 pl-3 text-[12px] leading-relaxed text-muted-foreground">
-      <span className="font-medium text-foreground">Fuentes</span>
-      <div className={cn(SOURCE_ROWS, 'mt-0.5 gap-0.5 max-md:mt-0 max-md:gap-0')}>{children}</div>
-    </div>
+    <p className="text-[13px] text-muted-foreground">
+      Fuentes
+      <CiteMarks sources={sourcesIn(children)} />
+    </p>
   );
 }
 
@@ -112,24 +138,17 @@ export function Timeline({
   items: Array<{ date: string; event: ReactNode; source?: { href: string; label: string } }>;
 }) {
   return (
-    <ol className="space-y-2 border-l border-muted pl-4">
+    <ol className="space-y-2 border-l-2 border-[hsl(var(--wiki-border)/0.6)] pl-4">
       {items.map((item) => (
         <li key={`${item.date}-${item.source?.href ?? item.source?.label ?? ''}`} className="relative">
           <span
             aria-hidden
-            className="absolute -left-[18px] mt-1 inline-block size-2 rounded-full bg-muted-foreground"
+            className="absolute -left-[21px] mt-1.5 inline-block size-2 rounded-full bg-[hsl(var(--wiki-border))]"
           />
-          <div className="text-[12px] font-medium text-muted-foreground tabular-nums">
-            {item.date}
-          </div>
+          <div className="text-[13px] font-semibold tabular-nums">{item.date}</div>
           <div className="text-[14px] leading-normal">
             {item.event}
-            {item.source && (
-              <>
-                {' '}
-                <SourceLink href={item.source.href}>({item.source.label})</SourceLink>
-              </>
-            )}
+            {item.source && <CiteMark href={item.source.href} label={item.source.label} />}
           </div>
         </li>
       ))}
@@ -137,16 +156,46 @@ export function Timeline({
   );
 }
 
-// Banners verificación / pendiente. Se usan al tope de un artículo o sección
-// para marcar el estatus editorial del bloque que sigue. Son el mismo Notice
-// de las fichas del visor (tokens --live / --stale), no colores propios.
+// Avisos al tope de un artículo o de una sección, con la caja de aviso del
+// sitio (Notice): verde lo verificado (--live), ámbar lo pendiente o un
+// problema conocido (--stale).
 
+function Ambox({ tone, icon, children }: { tone: 'ok' | 'warning'; icon: ReactNode; children: ReactNode }) {
+  return (
+    <Notice tone={tone === 'ok' ? 'success' : 'warning'} icon={icon} className="text-[13px]">
+      {children}
+    </Notice>
+  );
+}
+
+/**
+ * Estado de verificación del artículo. En el teléfono, como en un wiki
+ * móvil, se ve su primera frase (la que va en negrita) y el detalle se abre
+ * al tocarla: así la entrada del artículo queda en la primera pantalla.
+ */
 export function VerifiedBanner({ children }: { children: ReactNode }) {
+  const folded = useFoldedSections();
+  const parts = Children.toArray(children);
+  const head = parts[0];
+  if (folded && isValidElement<{ children?: ReactNode }>(head) && head.type === 'strong') {
+    return (
+      <aside aria-label="Bloque verificado">
+        <details className="group rounded-md border border-live/30 bg-live/10 text-[13px] leading-snug">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 px-3 py-2 focus-ring marker:content-none [&::-webkit-details-marker]:hidden">
+            <CircleCheck aria-hidden className="size-4 shrink-0 text-live" />
+            <strong className="min-w-0 flex-1 font-semibold">{head.props.children}</strong>
+            <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="px-3 pb-2 pl-[2.375rem]">{parts.slice(1)}</div>
+        </details>
+      </aside>
+    );
+  }
   return (
     <aside aria-label="Bloque verificado">
-      <Notice tone="success" icon={<CircleCheck />}>
+      <Ambox tone="ok" icon={<CircleCheck />}>
         {children}
-      </Notice>
+      </Ambox>
     </aside>
   );
 }
@@ -154,16 +203,20 @@ export function VerifiedBanner({ children }: { children: ReactNode }) {
 // Igual que Sources: aviso dentro del flujo de la sección. Marcarlo como
 // landmark repetía el mismo nombre accesible varias veces por artículo.
 export function PendingBanner({ children }: { children: ReactNode }) {
-  return <Notice tone="warning" icon={<AlertTriangle />}>{children}</Notice>;
+  return (
+    <Ambox tone="warning" icon={<AlertTriangle />}>
+      {children}
+    </Ambox>
+  );
 }
 
-/** Problema o crítica conocida ("Issues conocidos"): título y detalle, con sus fuentes. */
+/** Problema o crítica conocida: título y detalle, con sus fuentes. */
 export function IssueNotice({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
-    <Notice tone="warning" icon={<AlertTriangle />}>
-      <div className="font-medium">{title}</div>
+    <Ambox tone="warning" icon={<AlertTriangle />}>
+      <div className="font-semibold">{title}</div>
       <div className="mt-1">{children}</div>
-    </Notice>
+    </Ambox>
   );
 }
 
@@ -192,49 +245,58 @@ export function ServiceSign({ code, destination }: { code: string; destination: 
   );
 }
 
-// --- Capas de lectura (fichas legibles en 60 s) -----------------------------
-// Plantilla canónica de artículo:
-//   banners → FactStrip (la ficha) → ArticleSummary → NewsPulse → secciones
-//   clave → CollapsibleSection(historia | pendientes | bibliografía)
-// La cabecera, la tabla de contenidos, «Véase también» y «Fuentes citadas»
-// los pone el wiki (src/wiki/article-page.tsx): un artículo no los repite.
+// --- Capas de lectura ------------------------------------------------------
+// Plantilla de artículo, como la de un wiki:
+//   aviso (VerifiedBanner) → Lead (entrada en prosa, con la ficha FactStrip a
+//   su lado) → NewsPulse → secciones → CollapsibleSection (historia larga,
+//   pendientes)
+// La cabecera, la tabla de contenidos, «Véase también», «Referencias»,
+// «Enlaces externos» y la tarjeta de la categoría los pone el wiki
+// (src/wiki/article-page.tsx): un artículo no los repite.
 
 export type FactItem = { label: string; value: ReactNode };
 
 /**
- * Ficha del artículo, como la de un wiki: una tabla de hechos vigentes
- * (operador, tarifa, flota, desde cuándo…) encabezada por el título del
- * artículo. En pantallas anchas va a la derecha y el texto la rodea
- * (.wiki-infobox en index.css); en el teléfono y en papel, a todo el ancho.
+ * Ficha del artículo, como la de un wiki: el título del artículo arriba, una
+ * imagen si la hay (el plano, un trazado) y una tabla de hechos vigentes
+ * (operador, tarifa, flota, desde cuándo…). En pantallas anchas va a la
+ * derecha y el texto la rodea (.wiki-infobox en index.css); en el teléfono,
+ * después de la entrada, a todo el ancho.
  */
 export function FactStrip({
   items,
   snapshot,
+  image,
+  note,
 }: {
   items: FactItem[];
   /** Fecha ISO o legible del último cotejo de hechos vigentes. */
   snapshot?: string;
+  /** Imagen de la ficha, con su pie (DiagramThumb, un trazado). */
+  image?: ReactNode;
+  /** Nota al pie de la ficha (lo que explica un asterisco de sus filas). */
+  note?: ReactNode;
 }) {
   const title = use(ArticleTitle);
   return (
-    <aside aria-label="Ficha" className="wiki-infobox overflow-hidden rounded-md border bg-card text-[13px] leading-snug">
+    <aside aria-label="Ficha" className="wiki-infobox wiki-box overflow-hidden text-[13px] leading-snug">
+      <div className="wiki-heading px-3 py-2 text-[17px] leading-snug">{title ?? 'Ficha'}</div>
+      {image && <div className="border-t border-[hsl(var(--wiki-border)/0.6)] p-2">{image}</div>}
       <table className="w-full border-collapse">
-        <caption className="bg-muted/60 px-3 py-2 text-left text-[14px] font-semibold leading-snug">
-          {title ?? 'Ficha'}
-        </caption>
         <tbody>
           {items.map((item) => (
-            <tr key={item.label} className="border-t align-baseline">
+            <tr key={item.label} className="border-t border-[hsl(var(--wiki-border)/0.6)] align-baseline">
               <th scope="row" className="w-[42%] py-1.5 pl-3 pr-2 text-left font-normal text-muted-foreground">
                 {item.label}
               </th>
-              <td className="py-1.5 pr-3 font-medium">{item.value}</td>
+              <td className="py-1.5 pr-3">{item.value}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      {note && <p className="border-t border-[hsl(var(--wiki-border)/0.6)] px-3 py-1.5 text-[11px] text-muted-foreground">{note}</p>}
       {snapshot && (
-        <p className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">
+        <p className="border-t border-[hsl(var(--wiki-border)/0.6)] px-3 py-1.5 text-[11px] text-muted-foreground">
           Datos cotejados el <span className="whitespace-nowrap">{readableDate(snapshot)}</span>
         </p>
       )}
@@ -242,24 +304,18 @@ export function FactStrip({
   );
 }
 
-/** Lista corta “qué saber hoy” (4–6 bullets). */
-export function ArticleSummary({
-  bullets,
-  title = 'En resumen',
-}: {
-  bullets: ReactNode[];
-  title?: string;
-}) {
+/**
+ * Entrada del artículo, como la de un wiki: uno o dos párrafos en prosa que
+ * dicen qué es (el tema en negrita en la primera oración) y lo que hay que
+ * saber hoy, sin título. La ficha va a su lado desde lg y, en el teléfono,
+ * después de la entrada, como en la versión móvil de un wiki.
+ */
+export function Lead({ children, infobox }: { children: ReactNode; infobox?: ReactNode }) {
   return (
-    <section className="space-y-2" aria-label={title}>
-      <SectionHeading title={title} />
-      <ul className="ml-5 list-disc space-y-1.5 marker:text-muted-foreground">
-        {bullets.map((b, i) => (
-          // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- Lista corta y estática por artículo: los bullets son ReactNode sin id y el orden nunca cambia ni se filtra.
-          <li key={i}>{b}</li>
-        ))}
-      </ul>
-    </section>
+    <div data-lead className="flex flex-col gap-5 lg:block">
+      {infobox && <div className="order-2">{infobox}</div>}
+      <div className="order-1 space-y-3">{children}</div>
+    </div>
   );
 }
 
@@ -272,7 +328,8 @@ export type PulseItem = {
 
 /**
  * 0–3 novedades estructurales recientes. No renderiza si la lista está vacía.
- * Cada ítem exige SourceLink a primaria o prensa nombrada (no solo X).
+ * Cada ítem exige una fuente primaria o prensa nombrada (no solo X), que va
+ * como llamada numerada.
  */
 export function NewsPulse({
   items,
@@ -281,36 +338,36 @@ export function NewsPulse({
   items: PulseItem[];
   title?: string;
 }) {
+  const folded = useFoldedSections();
   if (items.length === 0) return null;
+  // Filas separadas por líneas, no una tarjeta por novedad.
+  const list = (
+    <ul className="divide-y divide-[hsl(var(--wiki-border)/0.6)]">
+      {items.map((item) => (
+        <li key={`${item.date}-${item.title}`} className="py-2.5">
+          <div className="text-[13px] font-semibold">{item.date}</div>
+          <div className="text-[15px] font-medium leading-snug">{item.title}</div>
+          <p className="mt-0.5 text-[14px] leading-normal">
+            {item.detail}
+            <CiteMark href={item.source.href} label={item.source.label} />
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+  if (folded) return <FoldSection title={title}>{list}</FoldSection>;
   return (
     <section className="space-y-2 pt-2" aria-label={title}>
       <SectionHeading title={title} />
-      {/* Filas separadas por líneas, no una tarjeta por novedad. */}
-      <ul className="divide-y">
-        {items.map((item) => (
-          <li key={`${item.date}-${item.title}`} className="py-2.5">
-            <div className="text-[12px] text-muted-foreground">
-              {item.date}
-            </div>
-            <div className="text-[15px] font-medium leading-snug">{item.title}</div>
-            {item.detail && (
-              <p className="mt-0.5 text-[13px] leading-normal text-muted-foreground">
-                {item.detail}
-              </p>
-            )}
-            <div className={cn(SOURCE_ROWS, 'mt-1 text-[11px] text-muted-foreground max-md:mt-0')}>
-              <SourceLink href={item.source.href}>{item.source.label}</SourceLink>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {list}
     </section>
   );
 }
 
 /**
- * Sección colapsable (nativo &lt;details&gt;). Para historia larga,
- * pendientes y bibliografía sin borrar contenido.
+ * Sección plegada también en el escritorio (nativo &lt;details&gt;). Para
+ * historia larga, pendientes y bibliografía sin borrar contenido. En la
+ * edición impresa va abierta, como una sección más.
  */
 export function CollapsibleSection({
   title,
@@ -325,34 +382,11 @@ export function CollapsibleSection({
   printable?: boolean;
 }) {
   const printing = use(PrintEdition);
-  // Controlled open: React's DetailsHTMLAttributes has `open` but not
-  // `defaultOpen` in this TS lib version.
-  const [open, setOpen] = useState(defaultOpen);
   if (printing) return printable ? <Section title={title}>{children}</Section> : null;
-  // Una sección más del artículo, plegada: el mismo título con filete, con
-  // una flecha que dice que se abre. Entra a la tabla de contenidos, que la
-  // abre al elegirla.
   return (
-    <details
-      id={anchorId(title)}
-      data-toc={title}
-      className="group scroll-mt-4 pt-2"
-      open={open}
-      onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
-    >
-      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-sm border-b pb-1.5 text-[17px] font-semibold leading-snug tracking-tight focus-ring marker:content-none hover:text-foreground/80 md:text-[18px] [&::-webkit-details-marker]:hidden">
-        <span
-          aria-hidden
-          className={cn('inline-block w-3 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}
-        >
-          ›
-        </span>
-        {title}
-      </summary>
-      <div className="space-y-3 pt-3">
-        <SectionTitle value={title}>{children}</SectionTitle>
-      </div>
-    </details>
+    <FoldSection title={title} defaultOpen={defaultOpen} className="pt-2">
+      <SectionTitle value={title}>{withCitations(children, title)}</SectionTitle>
+    </FoldSection>
   );
 }
 
@@ -379,7 +413,7 @@ const SCROLL_SHADOWS: CSSProperties = {
 export function DataTable({
   columns,
   children,
-  bodyClassName = 'divide-y align-top',
+  bodyClassName = 'divide-y divide-[hsl(var(--wiki-border)/0.6)] align-top',
   fitsPhone = false,
 }: {
   columns: DataColumn[];
@@ -409,17 +443,17 @@ export function DataTable({
     // zona que se desplaza) y lleva nombre; si cabe, no es una parada más.
     <div
       ref={wrapperRef}
-      className="overflow-x-auto rounded-md border focus-ring"
+      className="overflow-x-auto border border-[hsl(var(--wiki-border))] focus-ring"
       style={SCROLL_SHADOWS}
       {...(scrolls && { tabIndex: 0, role: 'region', 'aria-label': sectionTitle ? `Tabla: ${sectionTitle}` : 'Tabla' })}
     >
       <table className={cn('w-full text-[13px]', !fitsPhone && 'min-w-[560px]')}>
         <thead>
-          <tr className="border-b bg-muted/40 text-left text-[12px] text-muted-foreground">
+          <tr className="border-b border-[hsl(var(--wiki-border))] bg-[hsl(var(--wiki-band))] text-left text-[12px]">
             {columns.map((column) => {
               const label = typeof column === 'string' ? column : column.label;
               return (
-                <th key={label} className={cn('px-3 py-2 font-medium', typeof column !== 'string' && 'text-right')}>
+                <th key={label} className={cn('px-3 py-2 font-semibold', typeof column !== 'string' && 'text-right')}>
                   {label}
                 </th>
               );
@@ -485,7 +519,7 @@ export interface ServiceRowProps {
 
 export function ServiceRow({ code, title, notes, slug, verified, extra }: ServiceRowProps) {
   return (
-    <div className="rounded-md border bg-card p-3">
+    <div className="wiki-box p-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {/* "201 · 201-AU": una insignia por código, como en el visor; el "·" queda para lectores de pantalla. */}
         <span className="flex flex-wrap gap-1">
@@ -507,10 +541,7 @@ export function ServiceRow({ code, title, notes, slug, verified, extra }: Servic
       {(slug || extra) && (
         <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px]">
           {slug && (
-            <a
-              href={`/wiki/${slug}`}
-              className="underline underline-offset-2 hover:text-foreground"
-            >
+            <a href={`/wiki/${slug}`}>
               Ver artículo →
             </a>
           )}

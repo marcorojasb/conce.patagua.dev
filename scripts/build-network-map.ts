@@ -10,10 +10,10 @@
 // Con --svg solo escribe los datos y el SVG.
 
 import { register } from 'node:module';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { posterFontFaces } from './lib/poster-fonts.ts';
 
 register(
   `data:text/javascript,${encodeURIComponent(`
@@ -31,13 +31,16 @@ const { SHARE_GEOGRAPHY } = await import('../src/data/share-geography.generated.
 const { NETWORK_MAP_ROADS, NETWORK_MAP_CENTRO_STREETS } = await import('../src/data/network-map-roads.generated.ts');
 const { MAP_SIZE } = await import('../src/data/network-map-layout.ts');
 const { networkMapParts } = await import('../src/lib/network-map-parts.ts');
+const { BIOBIO_BRIDGES } = await import('../src/data/biobio-bridges.ts');
+const { bridgeRouteCodes } = await import('../src/lib/bridge-crossings.ts');
 const { networkMapFiles, networkMapSvg } = await import('../src/brand/network-map.ts');
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUT_DATA = resolve(__dirname, '../src/data/network-map.generated.ts');
 const publicPath = (path: string) => resolve(__dirname, '../public', path.slice(1));
 
-const parts = networkMapParts(GTFS_BUS_ROUTES.map((r) => ({ code: r.ref, network: r.network, directions: r.directions ?? [] })));
+const routes = GTFS_BUS_ROUTES.map((r) => ({ code: r.ref, network: r.network, directions: r.directions ?? [] }));
+const parts = networkMapParts(routes);
 const station = (s: { name: string; lat: number; lng: number }) => ({ name: s.name, at: [s.lat, s.lng] as [number, number] });
 const data = {
   source: {
@@ -54,6 +57,7 @@ const data = {
     L2: [...BIOTREN_L2_STOPS].reverse().map(station),
     track: { L1: BIOTREN_L1_TRACK, L2: BIOTREN_L2_TRACK },
   },
+  bridges: BIOBIO_BRIDGES.map((b) => ({ id: b.id, codes: b.axis ? bridgeRouteCodes(routes, b.axis) : [] })),
 };
 
 writeFileSync(
@@ -82,21 +86,7 @@ const svgs = THEMES.map((theme) => {
 });
 
 if (!process.argv.includes('--svg')) {
-  const require = createRequire(import.meta.url);
-  const FONTS: Array<[family: string, weight: number, style: 'normal' | 'italic', file: string]> = [
-    ['Inter', 400, 'normal', 'inter-ui/web/Inter-Regular.woff2'],
-    ['Inter', 400, 'italic', 'inter-ui/web/Inter-Italic.woff2'],
-    ['Inter', 500, 'normal', 'inter-ui/web/Inter-Medium.woff2'],
-    ['Inter', 500, 'italic', 'inter-ui/web/Inter-MediumItalic.woff2'],
-    ['Inter', 600, 'normal', 'inter-ui/web/Inter-SemiBold.woff2'],
-    ['Inter', 700, 'normal', 'inter-ui/web/Inter-Bold.woff2'],
-    ['JetBrains Mono', 500, 'normal', '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2'],
-  ];
-  const fontFaces = FONTS.map(
-    ([family, weight, style, file]) =>
-      `@font-face{font-family:'${family}';font-weight:${weight};font-style:${style};font-display:block;` +
-      `src:url(data:font/woff2;base64,${readFileSync(require.resolve(file)).toString('base64')}) format('woff2')}`,
-  ).join('');
+  const fontFaces = posterFontFaces();
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
   try {

@@ -19,7 +19,7 @@ import { DTPR_TENDERS_URL, RURAL_SERVICES } from '@/data/rural-services';
 import { FERIAS, FERIAS_SOURCE } from '@/data/ferias.generated';
 import { FERIA_BEFORE_MIN, FERIA_NEAR_M, FERIA_POINT_NEAR_M, FERIA_START_AFTER_MIN } from '@/lib/ferias';
 import { CORTE_ALONG_M, CORTE_POINT_M, CORTE_STREET_M, OFFICIAL_AFTER_MIN, OFFICIAL_BEFORE_MIN, OFFICIAL_NEAR_M } from '@/lib/official-notices';
-import { OFFICIAL_NOTICE_PAGE } from '@/realtime/official-notices';
+import { OFFICIAL_NOTICE_PAGE, X_NOTICE_ACCOUNTS, X_POST_PAGE } from '@/realtime/official-notices';
 import { TERMINALS } from '@/data/terminals.generated';
 import { chileDate, formatIsoDate } from '@/lib/chile-time';
 import { CONTACT_EMAIL, contactMailto } from '@/lib/contact';
@@ -145,7 +145,7 @@ function buildSources(): Source[] {
             { key: 'vieja', value: '2 min', label: 'ya es vieja' },
           ]}
         />,
-        'En la ficha del paradero, los minutos y la distancia de cada micro que el GPS ve venir los calcula el visor con ese GPS y la velocidad medida en la última hora. La que no está en la lista de la app va marcada «no la anuncia la app».',
+        'En la ficha del paradero, los minutos y la distancia de cada micro que el GPS ve venir los calcula el visor con ese GPS y la velocidad medida en la última hora. La que no está en la lista de la app lleva una campana tachada («sin anunciar» en el título de la lista).',
         'Sin velocidad medida, la de la lista queda con los minutos de la app, corregidos con lo que la app suele errar a esa hora, en esa línea y en ese paradero; la que no está en la lista, con su distancia.',
         'El GPS llega con casi un minuto de atraso: cada micro avanza desde donde reportó a la velocidad medida de sus tramos, con una estela de guiones desde el reporte, y su globo dice que la posición es estimada. Una micro que no reportó no aparece.',
         '«Ninguna micro con GPS ahora», en la ficha de una línea: la app avisa en casi todos los paraderos de un sentido que no envía información en tiempo real y no anuncia ninguna micro suya con GPS. El servicio de medición junta esos avisos cada 5 min.',
@@ -153,11 +153,11 @@ function buildSources(): Source[] {
       license: ['no oficial', 'sin licencia publicada'],
     },
     {
-      title: 'Micros estimadas · según la frecuencia medida o el programa',
+      title: 'Micros estimadas · según la frecuencia medida o el programa corregido',
       gives: ['Micros estimadas en el mapa'],
       facts: [
         { text: 'frecuencia medida', tone: 'live' },
-        { text: 'sin medición: programa de la DTPR' },
+        { text: 'sin medición: programa corregido' },
         { text: 'sin atrasos, cancelaciones ni desvíos', tone: 'dashed' },
       ],
       detail: [
@@ -165,18 +165,22 @@ function buildSources(): Source[] {
           Donde el GPS no está, y en el Biotrén, <Line code="302" /> y <Line code="304" />, el visor estima dónde iría cada
           micro o tren.
         </>,
-        'Donde el GPS midió cada cuánto pasan en los días del mismo tipo, salen a ese intervalo en cada hora, con la duración del viaje del programa, y su globo dice «Estimada con la frecuencia medida».',
+        'Donde el GPS midió cada cuánto pasan en los días del mismo tipo, van tantas como suelen andar a la vez a esa hora, con lo que dura el viaje según el GPS, y su globo dice «Estimada con la frecuencia medida». Fuera de las horas en que el GPS las ve correr, no hay estimadas.',
+        'Entre la salida y la llegada, las micros avanzan tramo a tramo al ritmo que midió el GPS en la última hora: más lentas en el centro, más rápidas en la carretera.',
         <>
-          Sin medición, salen con la frecuencia del programa de la DTPR dentro del horario de servicio de Transapp; las
-          líneas sin programa no aparecen. El Biotrén va con el itinerario de EFE y la <Line code="201" />, con la lista de
-          venta del operador.
+          Sin medición, el programa de la DTPR va corregido con lo que el GPS mide en el resto de la red: más espaciado y
+          con la duración real. Su globo dice «Estimada con el programa corregido» y la barra las cuenta «sin medición». Las
+          líneas sin programa no aparecen.
+        </>,
+        <>
+          El Biotrén va con el itinerario de EFE y la <Line code="201" />, con la lista de venta del operador.
         </>,
         `Con el programa puede haber otra cantidad de micros en la calle, casi siempre menos: de día, con toda la red, pone más micros urbanas que las ${count(URBAN_PERIMETER_FLEET.buses)} inscritas.`,
         <>
           Con flota oficial conocida no se dibujan más micros que buses: <Line code="201" />, Tomé, <Line code="11" />,{' '}
           <Line code="63" /> y <Line code="80" />.
         </>,
-        'Las estimadas van redondas, con aro blanco; las que tienen GPS, cuadradas con anillo verde. Un sentido nunca lleva de las dos a la vez.',
+        'Las que tienen GPS van llenas y las estimadas, huecas. Un sentido nunca lleva de las dos a la vez.',
       ],
       license: ['derivado: Transapp, DTPR, EFE, kupos.cl y el GPS'],
     },
@@ -410,6 +414,21 @@ function buildSources(): Source[] {
         />,
       ],
       link: { href: OFFICIAL_NOTICE_PAGE, label: 'Transporte Informa Biobío · Estado de la movilidad' },
+      license: ['información pública', 'sin licencia declarada', 'calles de OpenStreetMap · ODbL'],
+    },
+    {
+      title: '@TTIBiobio y @MTTBiobio en X · avisos al momento',
+      gives: ['Cortes avisados de hoy', 'Etiqueta de desvíos y tacos'],
+      facts: [
+        { text: 'se revisa cada 5 min', icon: 'cadence' },
+        { text: 'lugar aproximado', tone: 'dashed' },
+      ],
+      detail: [
+        'Los avisos de la UOCT y de la Seremi de Transportes en X: choques, cortes, semáforos, trabajos, eventos y cambios de recorrido.',
+        'Su lugar sale del puente o las esquinas que nombra el post. Si no dice hasta cuándo, la etiqueta dice desde cuándo.',
+        'Junto a un desvío o un taco valen como los de Transporte Informa. Solo los que cortan una calle salen solos entre los cortes de hoy.',
+      ],
+      link: { href: `${X_POST_PAGE}${X_NOTICE_ACCOUNTS[0]}`, label: `@${X_NOTICE_ACCOUNTS[0]} en X` },
       license: ['información pública', 'sin licencia declarada', 'calles de OpenStreetMap · ODbL'],
     },
     {

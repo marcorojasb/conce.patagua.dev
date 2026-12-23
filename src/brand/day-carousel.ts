@@ -13,7 +13,7 @@
 // El día de la pieza va en el verde del GPS y el otro en un gris que se
 // distingue de ese verde también con daltonismo (DAY_CAROUSEL_COLORS); los
 // textos van en tinta, nunca en el color de un día, y cada lámina con dos días
-// lleva su leyenda. Las micros, como en el video: cuadrados con borde blanco
+// lleva su leyenda. Las micros, como en el video: puntos con borde blanco
 // (paintDayDots de day-video.ts).
 //
 // Qué dice cada lámina lo arma src/lib/day-compare.ts y lo dibuja
@@ -66,7 +66,7 @@ export const DAY_CAROUSEL_COLORS = {
 const C = DAY_CAROUSEL_COLORS;
 
 /**
- * Lado del cuadrado de cada micro, en px: en la portada, el del video con la
+ * Diámetro del punto de cada micro, en px: en la portada, el del video con la
  * ciudad entera; en los dos mapas, de la mitad del ancho, más chico (con el
  * de la portada, el centro de un día hábil era una mancha).
  */
@@ -110,7 +110,7 @@ const count = (n: number) => Math.round(n).toLocaleString('es-CL');
 export interface DayCarouselMap {
   base?: CanvasImageSource | null;
   dots: ReadonlyArray<DayVideoDot>;
-  /** Lado del cuadrado de cada micro, en px (DAY_CAROUSEL_DOT si no se dice). */
+  /** Diámetro del punto de cada micro, en px (DAY_CAROUSEL_DOT si no se dice). */
   dotSide?: number;
   labels?: ReadonlyArray<DayVideoLabel>;
 }
@@ -182,7 +182,7 @@ function roundRect(ctx: Ctx, r: Rect, radius: number): void {
   ctx.closePath();
 }
 
-/** Un mapa en su recuadro: el mapa base (o la tierra lisa), las micros en `color` (de lado `side`, si el mapa no dice otro) y los nombres encima, con esquinas redondas. */
+/** Un mapa en su recuadro: el mapa base (o la tierra lisa), las micros en `color` (de diámetro `side`, si el mapa no dice otro) y los nombres encima, con esquinas redondas. */
 function paintMap(ctx: Ctx, rect: Rect, map: DayCarouselMap | undefined, color: string, side: number): void {
   ctx.save();
   roundRect(ctx, rect, MAP_RADIUS);

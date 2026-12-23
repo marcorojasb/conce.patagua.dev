@@ -27,6 +27,7 @@ import {
   stopsNoun,
   windowsOfDay,
   type DirectionView,
+  type NowStatus,
   type MeasuredDepartures,
   type RouteScheduleData,
 } from '@/components/route-detail/schedule-data';
@@ -40,7 +41,6 @@ import { formatServiceClock } from '@/lib/stop-services';
 import { isRouteOperatingAt } from '@/lib/operating-hours';
 import { directionKey, headwayRange, keysMeasuredAt, measuredHours, serviceMinute, waitRange } from '@/lib/measured-frequency';
 import { summarizeDay, summarizeProgramDay, summarizeToday } from '@/lib/route-schedule-summary';
-import { routeLiveryName } from '@/lib/route-labels';
 import { cn } from '@/lib/utils';
 import { serviceMoment, useMeasuredFrequency, type MeasuredFrequency } from '@/realtime/frequency';
 import { useGpsFleet } from '@/realtime/gps-fleet';
@@ -84,6 +84,8 @@ export function InfoTab({
       <StatTile label="Recorrido" value={formatKm(routeKm)} detail="sin paraderos" />
     );
   const fleetTiles = <FleetTiles route={route} />;
+  // Cada sentido con su propio letrero («30Q» y «30E»), o los dos con el de la línea («201»).
+  const ownCodes = new Set(directions.map((direction) => direction.code)).size > 1;
   // Info habla de hoy: en un feriado, la 201 con la lista de los festivos.
   const data = schedule.status === 'ready' ? schedule.today : null;
   const holidayToday = schedule.status === 'ready' && schedule.holidayToday;
@@ -209,8 +211,12 @@ export function InfoTab({
                     aria-current={active ? 'true' : undefined}
                     className="group flex w-full items-center gap-2 py-2.5 text-left focus-ring"
                   >
-                    {/* La insignia con el nombre de la línea a la izquierda, a la altura de las dos líneas. */}
-                    <RouteBadge code={direction.code} color={route.color} livery={routeLiveryName(route)} />{' '}
+                    {/* Solo el letrero, y solo si distingue los sentidos («30Q» y «30E»): la línea y su nombre ya van en la cabecera. */}
+                    {ownCodes && (
+                      <>
+                        <RouteBadge code={direction.code} color={route.color} />{' '}
+                      </>
+                    )}
                     <div className="min-w-0 flex-1">
                       <ToDestination
                         destination={direction.destination}
@@ -256,6 +262,51 @@ export function InfoTab({
 }
 
 /**
+ * Lo de hoy de una línea sin frecuencia (NoFrequencyCards): sus ventanas, con
+ * la primera y la última salida que midió el GPS si las tiene, y qué dice «Ahora».
+ */
+export function noFrequencyFacts({
+  route,
+  directions,
+  holidayToday,
+  now,
+  departures,
+}: {
+  route: Route;
+  directions: DirectionView[];
+  holidayToday: boolean;
+  now: Date;
+  departures: ReadonlyMap<string, MeasuredDepartures>;
+}) {
+  const { day, minutes } = chileClock(now);
+  const programDay = programDayOf(route, day, holidayToday);
+  // Con la primera y la última salida que midió el GPS en cada sentido que sale hoy, esas; si no, las ventanas.
+  const measured = measuredRouteDepartures(
+    directions.filter((direction) => (direction.serviceWindows?.[programDay].length ?? 0) > 0).map((direction) => direction.key),
+    departures,
+  );
+  // Los dos sentidos juntos: la línea sale de alguna cabecera en estas ventanas
+  // (en festivo, las del domingo).
+  const windows = measured
+    ? [[measured.first, measured.last] as [number, number]]
+    : mergeWindows(windowsOfDay(directions, programDay));
+  const first = windows[0]?.[0] ?? null;
+  const last = windows[windows.length - 1]?.[1] ?? null;
+  // Pausas entre ventanas ("sin salidas de 09:00 a 16:00").
+  const gaps = windows.slice(1).map(([start], i) => `${formatServiceClock(windows[i][1])} a ${formatServiceClock(start)}`);
+  // Operando ahora: lo mismo que la barra lateral (salidas más el viaje estimado).
+  const operatingNow = isRouteOperatingAt(route, now);
+  const at = measured ? serviceMinute(minutes) : minutes;
+  const current = windows.find(([start, end]) => start <= at && at <= end);
+  const nextStart = windows.find(([start]) => start > at)?.[0];
+  let status: NowStatus;
+  if (operatingNow && current) status = { value: 'En servicio', detail: `sale hasta las ${formatServiceClock(current[1])}` };
+  else if (operatingNow) status = { value: 'Últimos viajes', detail: 'ya no sale de la cabecera' };
+  else status = { value: 'Sin servicio', detail: nextStart !== undefined ? `vuelve ${formatServiceClock(nextStart)}` : 'sin más salidas hoy' };
+  return { windows, first, last, gaps, measured, operatingNow, status };
+}
+
+/**
  * Línea sin frecuencia (nueva de 2026): a qué horas sale de su cabecera según
  * Transapp y si anda ahora, sin salidas ni frecuencia inventadas. Que no se
  * sabe cada cuánto pasa lo dice el tile «Frecuencia: Sin dato»; el porqué va
@@ -284,31 +335,8 @@ function NoFrequencyCards({
   routeCard: ReactNode;
   fleetTiles: ReactNode;
 }) {
-  const { day, minutes } = chileClock(now);
-  const programDay = programDayOf(route, day, holidayToday);
-  // Con la primera y la última salida que midió el GPS en cada sentido que sale hoy, esas; si no, las ventanas.
-  const measured = measuredRouteDepartures(
-    directions.filter((direction) => (direction.serviceWindows?.[programDay].length ?? 0) > 0).map((direction) => direction.key),
-    departures,
-  );
-  // Los dos sentidos juntos: la línea sale de alguna cabecera en estas ventanas
-  // (en festivo, las del domingo).
-  const windows = measured
-    ? [[measured.first, measured.last] as [number, number]]
-    : mergeWindows(windowsOfDay(directions, programDay));
-  const first = windows[0]?.[0] ?? null;
-  const last = windows[windows.length - 1]?.[1] ?? null;
-  // Pausas entre ventanas ("sin salidas de 09:00 a 16:00").
-  const gaps = windows.slice(1).map(([start], i) => `${formatServiceClock(windows[i][1])} a ${formatServiceClock(start)}`);
-  // Operando ahora: lo mismo que la barra lateral (salidas más el viaje estimado).
-  const operatingNow = isRouteOperatingAt(route, now);
-  const at = measured ? serviceMinute(minutes) : minutes;
-  const current = windows.find(([start, end]) => start <= at && at <= end);
-  const nextStart = windows.find(([start]) => start > at)?.[0];
-  let status: { value: string; detail: string };
-  if (operatingNow && current) status = { value: 'En servicio', detail: `sale hasta las ${formatServiceClock(current[1])}` };
-  else if (operatingNow) status = { value: 'Últimos viajes', detail: 'ya no sale de la cabecera' };
-  else status = { value: 'Sin servicio', detail: nextStart !== undefined ? `vuelve ${formatServiceClock(nextStart)}` : 'sin más salidas hoy' };
+  const { windows, first, last, gaps, measured, operatingNow, status } = noFrequencyFacts({ route, directions, holidayToday, now, departures });
+  const { day } = chileClock(now);
   return (
     <div className="grid grid-cols-2 gap-2" data-no-frequency>
       <StatTile
@@ -333,6 +361,92 @@ function NoFrequencyCards({
       {fleetTiles}
     </div>
   );
+}
+
+/**
+ * Lo de hoy de una línea con salidas o programa (TodayCards): el resumen del
+ * día, si rige la lista del operador, si anda ahora, el programa, lo que midió
+ * el GPS, el horario y qué dice «Ahora».
+ */
+export function todayFacts({
+  route,
+  data,
+  holidayToday,
+  now,
+  departures,
+}: {
+  route: Route;
+  data: RouteScheduleData;
+  holidayToday: boolean;
+  now: Date;
+  departures: ReadonlyMap<string, MeasuredDepartures>;
+}) {
+  const summary = summarizeToday(data.all, now);
+  const operatorToday = data.operatorTimetables.some((t) =>
+    operatorListRuns(t, groupOfDay(summary.day), holidayToday),
+  );
+  // Misma regla que el punto "operando ahora" de la barra lateral y la ficha
+  // de paradero (los tramos ya siguen la lista del operador los días que la
+  // hay, y en feriado la de los festivos o el programa); sin tramos calculados
+  // se usa el viaje en curso del horario.
+  const operatingNow = route.serviceSpans ? isRouteOperatingAt(route, now) : summary.operatingNow;
+  const program = summarizeProgramDay([...data.byDirection.values()], summary.day);
+  // La primera y la última salida que midió el GPS, si las tiene cada sentido que sale hoy: mandan sobre el programa.
+  const measured = program
+    ? measuredRouteDepartures(
+        [...data.byDirection].filter(([, schedules]) => summarizeDay(schedules, summary.day).first != null).map(([key]) => key),
+        departures,
+      )
+    : null;
+  const range = measured
+    ? formatRange(measured.first, measured.last)
+    : program
+      ? formatRange(program.first, program.last)
+      : formatRange(summary.first, summary.last);
+  // Pasada la última salida medida, lo que queda en la calle son los últimos viajes.
+  const pastMeasuredLast = measured != null && serviceMinute(chileClock(now).minutes) > measured.last;
+  const status = nowStatus({
+    operatingNow,
+    listed: !program && (operatorToday || (PATTERNS_BY_ROUTE.has(route.id) && !data.estimated)),
+    last: measured ? measured.last : program ? program.last : summary.last,
+    next: pastMeasuredLast ? null : summary.nextDeparture,
+    today: summary.day,
+  });
+
+  return { summary, operatorToday, operatingNow, program, measured, range, status };
+}
+
+/**
+ * Qué dice «Ahora» en Info: lo mismo, fuera de la pestaña (la ficha asomada en
+ * el teléfono). Null mientras carga el horario, sin horario o con error.
+ */
+export function routeNowStatus({
+  route,
+  directions,
+  schedule,
+  now,
+  departures,
+}: {
+  route: Route;
+  directions: DirectionView[];
+  schedule: ScheduleState;
+  now: Date;
+  departures: ReadonlyMap<string, MeasuredDepartures>;
+}): NowStatus | null {
+  if (schedule.status !== 'ready') return null;
+  const { holidayToday } = schedule;
+  if (schedule.today) return todayFacts({ route, data: schedule.today, holidayToday, now, departures }).status;
+  if (directions.some((direction) => direction.serviceWindows)) {
+    return noFrequencyFacts({ route, directions, holidayToday, now, departures }).status;
+  }
+  return null;
+}
+
+/** «Ahora» de la línea con la frecuencia y las salidas que midió el GPS, como en Info. */
+export function useRouteNowStatus(route: Route, directions: DirectionView[], schedule: ScheduleState, now: Date): NowStatus | null {
+  const frequency = useMeasuredFrequency(route.id.startsWith('gtfs-route-') ? serviceMoment(now).dayType : null);
+  const departures = measuredDeparturesOf(route, directions, frequency);
+  return routeNowStatus({ route, directions, schedule, now, departures });
 }
 
 function TodayCards({
@@ -360,38 +474,8 @@ function TodayCards({
   routeCard: ReactNode;
   fleetTiles: ReactNode;
 }) {
-  const summary = summarizeToday(data.all, now);
-  const operatorToday = data.operatorTimetables.some((t) =>
-    operatorListRuns(t, groupOfDay(summary.day), holidayToday),
-  );
-  // Misma regla que el punto "operando ahora" de la barra lateral y la ficha
-  // de paradero (los tramos ya siguen la lista del operador los días que la
-  // hay, y en feriado la de los festivos o el programa); sin tramos calculados
-  // se usa el viaje en curso del horario.
-  const operatingNow = route.serviceSpans ? isRouteOperatingAt(route, now) : summary.operatingNow;
-  const program = summarizeProgramDay([...data.byDirection.values()], summary.day);
-  // La primera y la última salida que midió el GPS, si las tiene cada sentido que sale hoy: mandan sobre el programa.
-  const measured = program
-    ? measuredRouteDepartures(
-        [...data.byDirection].filter(([, schedules]) => summarizeDay(schedules, summary.day).first != null).map(([key]) => key),
-        departures,
-      )
-    : null;
-  const range = measured
-    ? formatRange(measured.first, measured.last)
-    : program
-      ? formatRange(program.first, program.last)
-      : formatRange(summary.first, summary.last);
+  const { summary, operatorToday, operatingNow, program, measured, range, status } = todayFacts({ route, data, holidayToday, now, departures });
   const bothWays = data.byDirection.size > 1;
-  // Pasada la última salida medida, lo que queda en la calle son los últimos viajes.
-  const pastMeasuredLast = measured != null && serviceMinute(chileClock(now).minutes) > measured.last;
-  const status = nowStatus({
-    operatingNow,
-    listed: !program && (operatorToday || (PATTERNS_BY_ROUTE.has(route.id) && !data.estimated)),
-    last: measured ? measured.last : program ? program.last : summary.last,
-    next: pastMeasuredLast ? null : summary.nextDeparture,
-    today: summary.day,
-  });
 
   // El estado lo dice el valor («En servicio», «Sin servicio»): sin punto de color al lado.
   const nowTile = <StatTile label="Ahora" value={status.value} detail={status.detail} />;

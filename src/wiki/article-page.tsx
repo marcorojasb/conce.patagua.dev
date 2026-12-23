@@ -1,21 +1,27 @@
-// Página de un artículo del wiki: migas, título, tabla de contenidos, el
-// artículo y su pie (véase también, más de la categoría, fuentes citadas).
+// Página de un artículo del wiki: las migas (wiki › categoría), el título en
+// la letra angosta de la marca, una línea con la fecha, «Editar» e
+// «Historial», el artículo, y al pie «Véase también», «Referencias»,
+// «Enlaces externos» y la caja de su categoría. La tabla de contenidos
+// («Contenido») va a la derecha desde xl.
 //
-// La tabla de contenidos y las fuentes del pie se leen del artículo ya
-// dibujado: cada título de sección lleva `data-toc` (Section, ArticleSummary,
-// NewsPulse, CollapsibleSection) y cada fuente `data-source` (SourceLink). Así
-// un artículo nuevo las tiene sin escribir nada aparte.
+// La tabla de contenidos y las citas se leen del artículo ya dibujado: cada
+// título de sección lleva `data-toc` (Section, NewsPulse, CollapsibleSection)
+// y cada fuente `data-source` (SourceLink, y la llamada numerada de Sources).
+// Así un artículo nuevo las tiene sin escribir nada aparte.
 
-import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, History, Pencil } from 'lucide-react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ArrowUp, ChevronRight, History, Pencil } from 'lucide-react';
 import { Pictogram } from '@/components/brand/pictogram';
+import { PlacePair } from '@/components/place-pair';
 import { Notice } from '@/components/ui/notice';
 import { cn } from '@/lib/utils';
 import { ArticleTitle, readableDate } from './article-context';
 import { ARTICLE_PICTOGRAM } from './article-pictograms';
-import { SECTION_LABELS, type ArticleMeta } from './articles';
-import { followArticleLinks, followWikiLink, navigateTo, replaceHash, wikiPath } from './navigation';
-import { relatedArticles, sameSectionArticles } from './related';
+import { articlesIn, SECTION_LABELS, SECTIONS, type ArticleMeta } from './articles';
+import { Citations, readCitations, type CitationIndex, type CitedSource } from './citations';
+import { categorySlug, followArticleLinks, followWikiLink, navigateTo, replaceHash, wikiPath } from './navigation';
+import { relatedArticles } from './related';
+import { FooterSection } from './wiki-section';
 
 export const REPO_BASE = 'https://github.com/marcorojasb/conce.patagua.dev';
 
@@ -24,23 +30,20 @@ interface OutlineItem {
   title: string;
 }
 
-interface CitedSource {
-  href: string;
-  label: string;
-  host: string;
-}
-
 const SEE_ALSO_ID = 'vease-tambien';
-const CITED_ID = 'fuentes-citadas';
+const REFERENCES_ID = 'referencias';
+const EXTERNAL_ID = 'enlaces-externos';
 
 const LINK = 'rounded-sm underline-offset-2 focus-ring hover:underline';
 
 export function ArticlePage({ article, scroller }: { article: ArticleMeta; scroller: () => HTMLElement | null }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const [outline, setOutline] = useState<OutlineItem[]>([]);
-  const [sources, setSources] = useState<CitedSource[]>([]);
+  const [cited, setCited] = useState<CitedSource[]>([]);
+  const [external, setExternal] = useState<CitedSource[]>([]);
   const related = relatedArticles(article.slug);
-  const siblings = sameSectionArticles(article, related);
+  // La llamada que se tocó, para volver a ella desde su referencia.
+  const lastCite = useRef<HTMLElement | null>(null);
 
   // El artículo terminó de cargar (su chunk llega aparte): leer secciones y fuentes.
   const onContentReady = useCallback(() => {
@@ -54,26 +57,51 @@ export function ArticlePage({ article, scroller }: { article: ArticleMeta; scrol
       items.push({ id: el.id, title: el.dataset.toc ?? el.textContent ?? '' });
     }
     setOutline(items);
-    setSources(citedSources(body));
+    const sources = readCitations(body);
+    setCited(sources.cited);
+    setExternal(sources.external);
     // Un enlace con ancla (/wiki/biotren#tarifas-vigentes-2026) baja a esa sección.
     const hash = decodeURIComponent(window.location.hash.slice(1));
     if (hash) requestAnimationFrame(() => goToSection(hash));
   }, []);
 
+  const citations = useMemo<CitationIndex>(() => {
+    const numbers = new Map(cited.map((source, i) => [source.href, i + 1]));
+    return {
+      numberOf: (href) => numbers.get(absoluteHref(href)) ?? null,
+      open: (n, from) => {
+        lastCite.current = from;
+        flashTo(`ref-${n}`, 'center');
+      },
+    };
+  }, [cited]);
+
+  const backToCite = useCallback((n: number) => {
+    const from = lastCite.current;
+    const target = from?.isConnected && from.dataset.citeN === String(n) ? from : document.querySelector<HTMLElement>(`[data-cite-n="${n}"]`);
+    if (!target) return;
+    target.closest('details')?.setAttribute('open', '');
+    requestAnimationFrame(() => {
+      target.scrollIntoView({ block: 'center', behavior: smoothness() });
+      target.focus({ preventScroll: true });
+    });
+  }, []);
+
   const fullOutline = [
     ...outline,
     ...(related.length > 0 ? [{ id: SEE_ALSO_ID, title: 'Véase también' }] : []),
-    ...(sources.length > 0 ? [{ id: CITED_ID, title: 'Fuentes citadas' }] : []),
+    ...(cited.length > 0 ? [{ id: REFERENCES_ID, title: 'Referencias' }] : []),
+    ...(external.length > 0 ? [{ id: EXTERNAL_ID, title: 'Enlaces externos' }] : []),
   ];
   const active = useActiveSection(fullOutline, scroller);
 
   return (
     <div
       className={cn(
-        'mx-auto w-full max-w-[1120px] px-4 pb-16 pt-5 md:px-8 md:pt-8',
+        'mx-auto w-full max-w-[1140px] px-4 pb-16 pt-4 md:px-8 md:pt-6',
         article.wide
-          ? '2xl:grid 2xl:grid-cols-[minmax(0,1fr)_220px] 2xl:gap-12'
-          : 'xl:grid xl:grid-cols-[minmax(0,1fr)_220px] xl:gap-12',
+          ? '2xl:grid 2xl:grid-cols-[minmax(0,1fr)_220px] 2xl:gap-10'
+          : 'xl:grid xl:grid-cols-[minmax(0,1fr)_220px] xl:gap-10',
       )}
     >
       {/* Un clic en un enlace a otro artículo cambia de artículo sin recargar
@@ -85,18 +113,20 @@ export function ArticlePage({ article, scroller }: { article: ArticleMeta; scrol
         )}
         <div ref={bodyRef} className="wiki-body">
           <ArticleTitle value={article.title}>
-            <Suspense fallback={<Notice>Cargando contenido…</Notice>}>
-              <article.Component />
-              <ContentReady onReady={onContentReady} />
-            </Suspense>
+            <Citations value={citations}>
+              <Suspense fallback={<Notice>Cargando contenido…</Notice>}>
+                <article.Component />
+                <ContentReady onReady={onContentReady} />
+              </Suspense>
+            </Citations>
           </ArticleTitle>
         </div>
-        <ArticleFooter article={article} related={related} siblings={siblings} sources={sources} />
+        <ArticleFooter article={article} related={related} cited={cited} external={external} onBack={backToCite} />
       </article>
       {fullOutline.length > 2 && (
-        <aside aria-label="En esta página" className={cn('hidden', article.wide ? '2xl:block' : 'xl:block')}>
-          <div className="sticky top-8 max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain pb-4">
-            <div className="mb-2 text-[13px] font-semibold">En esta página</div>
+        <aside aria-label="Contenido" className={cn('hidden', article.wide ? '2xl:block' : 'xl:block')}>
+          <div className="sticky top-6 max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain pb-4">
+            <div className="mb-2 text-[13px] font-semibold text-muted-foreground">Contenido</div>
             <ContentsList items={fullOutline} active={active} onPick={(id) => goToSection(id)} />
           </div>
         </aside>
@@ -115,21 +145,28 @@ function ContentReady({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-function citedSources(body: HTMLElement): CitedSource[] {
-  const out = new Map<string, CitedSource>();
-  for (const a of body.querySelectorAll<HTMLAnchorElement>('a[data-source]')) {
-    if (out.has(a.href)) continue;
-    // Las de la cronología van entre paréntesis: «(BioBioChile)».
-    const label = (a.textContent ?? '').trim().replace(/^\((.*)\)$/, '$1');
-    let host = '';
-    try {
-      host = new URL(a.href).hostname.replace(/^www\./, '');
-    } catch {
-      continue;
-    }
-    out.set(a.href, { href: a.href, label: label || host, host });
+function absoluteHref(href: string): string {
+  try {
+    return new URL(href, window.location.href).href;
+  } catch {
+    return href;
   }
-  return [...out.values()];
+}
+
+function smoothness(): ScrollBehavior {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
+
+/** Lleva a un elemento (abriendo la sección plegada que lo tiene) y lo marca un momento. */
+function flashTo(id: string, block: ScrollLogicalPosition): void {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.closest('details')?.setAttribute('open', '');
+  requestAnimationFrame(() => {
+    el.scrollIntoView({ block, behavior: smoothness() });
+    el.setAttribute('data-highlight', '');
+    window.setTimeout(() => el.removeAttribute('data-highlight'), 1600);
+  });
 }
 
 /** Abre la sección (si está plegada), la lleva arriba y deja su ancla en la dirección. */
@@ -137,8 +174,8 @@ export function goToSection(id: string): void {
   const el = document.getElementById(id);
   if (!el) return;
   if (el instanceof HTMLDetailsElement) el.open = true;
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+  else el.closest('details')?.setAttribute('open', '');
+  el.scrollIntoView({ block: 'start', behavior: smoothness() });
   replaceHash(id);
 }
 
@@ -184,7 +221,7 @@ function ContentsList({
   onPick: (id: string) => void;
 }) {
   return (
-    <ol className="space-y-0.5 border-l text-[13px] leading-snug">
+    <ol className="space-y-0.5 text-[13px] leading-snug">
       {items.map((item) => (
         <li key={item.id}>
           <a
@@ -192,10 +229,10 @@ function ContentsList({
             onClick={(event) => followWikiLink(event, () => onPick(item.id))}
             aria-current={item.id === active ? 'location' : undefined}
             className={cn(
-              '-ml-px block border-l-2 border-transparent py-1.5 pl-3 pr-1 focus-ring max-md:py-2.5',
+              '-ml-px block border-l-2 py-1 pl-2.5 pr-1 focus-ring max-md:py-2.5',
               item.id === active
-                ? 'border-foreground font-medium text-foreground'
-                : 'text-muted-foreground hover:text-foreground',
+                ? 'border-foreground font-semibold text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >
             {item.title}
@@ -206,7 +243,11 @@ function ContentsList({
   );
 }
 
-/** Bajo xl (2xl en un artículo ancho) no hay columna para la tabla: va plegada, bajo el título. */
+/**
+ * Entre md y xl (2xl en un artículo ancho) no hay columna para la tabla: va
+ * plegada, bajo el título. En el teléfono no va: cada sección ya está plegada
+ * bajo su título, como en la versión móvil de un wiki.
+ */
 function InlineContents({
   items,
   active,
@@ -219,13 +260,13 @@ function InlineContents({
   onPick: (id: string) => void;
 }) {
   return (
-    <details className={cn('group mb-6 rounded-md border bg-card', wide ? '2xl:hidden' : 'xl:hidden')}>
-      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-[14px] font-semibold focus-ring marker:content-none [&::-webkit-details-marker]:hidden">
+    <details className={cn('wiki-box group mb-6 hidden md:block', wide ? '2xl:hidden' : 'xl:hidden')}>
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-[14px] font-semibold focus-ring marker:content-none [&::-webkit-details-marker]:hidden">
         <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
         Contenido
         <span className="font-normal text-muted-foreground">· {items.length} secciones</span>
       </summary>
-      <nav aria-label="Contenido del artículo" className="border-t px-3 py-2">
+      <nav aria-label="Contenido del artículo" className="border-t border-[hsl(var(--wiki-border)/0.6)] px-3 py-2">
         <ContentsList items={items} active={active} onPick={onPick} />
       </nav>
     </details>
@@ -233,10 +274,11 @@ function InlineContents({
 }
 
 function ArticleHeader({ article }: { article: ArticleMeta }) {
+  const category = categorySlug(article.section);
   return (
     <header className="mb-6">
-      <nav aria-label="Migas de pan" className="mb-2 text-[13px] text-muted-foreground">
-        <ol className="flex flex-wrap items-center gap-x-1">
+      <nav aria-label="Migas de pan" className="text-[13px] text-muted-foreground">
+        <ol className="flex flex-wrap items-center gap-x-1.5">
           <li>
             <CrumbLink href="/wiki" onGo={() => navigateTo(null)}>
               Wiki
@@ -246,26 +288,34 @@ function ArticleHeader({ article }: { article: ArticleMeta }) {
             ›
           </li>
           <li>
-            <CrumbLink href={`/wiki#${article.section}`} onGo={() => navigateTo(null, `#${article.section}`)}>
+            <CrumbLink href={wikiPath(category)} onGo={() => navigateTo(category)}>
               {SECTION_LABELS[article.section]}
             </CrumbLink>
           </li>
         </ol>
       </nav>
-      <h1 className="text-[28px] font-bold leading-[1.15] tracking-tight md:text-[34px]">{article.title}</h1>
-      <p className="mt-2 text-[16px] leading-normal text-muted-foreground md:text-[17px]">{article.summary}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 text-[12px] text-muted-foreground">
+      <h1 className="wiki-title mt-1">
+        <PlacePair>{article.title}</PlacePair>
+      </h1>
+      {/* La fecha y lo que se hace con la página, en una fila (dos renglones si no cabe). */}
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
         <span className="whitespace-nowrap">Actualizado el {readableDate(article.updated)}</span>
-        <span aria-hidden>·</span>
-        <EditLink slug={article.slug} />
-        <span aria-hidden>·</span>
+        <a
+          href={`${REPO_BASE}/edit/main/src/wiki/articles/${article.slug}.tsx`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={PAGE_TOOL}
+        >
+          <Pencil className="size-3.5" aria-hidden />
+          Editar
+        </a>
         <a
           href={`${REPO_BASE}/commits/main/src/wiki/articles/${article.slug}.tsx`}
           target="_blank"
           rel="noopener noreferrer"
-          className={cn(LINK, 'inline-flex min-h-10 items-center gap-1 hover:text-foreground md:min-h-0')}
+          className={PAGE_TOOL}
         >
-          <History className="size-3" aria-hidden />
+          <History className="size-3.5" aria-hidden />
           Historial
         </a>
       </div>
@@ -273,125 +323,197 @@ function ArticleHeader({ article }: { article: ArticleMeta }) {
   );
 }
 
-function CrumbLink({ href, onGo, children }: { href: string; onGo: () => void; children: ReactNode }) {
+/** «Editar» e «Historial» junto a la fecha: texto gris con su ícono, como las herramientas de una ficha. */
+const PAGE_TOOL = 'inline-flex min-h-10 items-center gap-1 rounded-sm hover:text-foreground focus-ring md:min-h-0';
+
+/** Un paso de las migas: gris, subrayado al pasar encima. */
+export function CrumbLink({ href, onGo, children }: { href: string; onGo: () => void; children: ReactNode }) {
   return (
     <a
       href={href}
       onClick={(event) => followWikiLink(event, onGo)}
-      className={cn(LINK, 'inline-flex min-h-10 items-center hover:text-foreground md:min-h-0')}
+      className="inline-flex min-h-10 items-center rounded-sm underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0"
     >
       {children}
     </a>
-  );
-}
-
-function EditLink({ slug }: { slug: string }) {
-  return (
-    <a
-      href={`${REPO_BASE}/edit/main/src/wiki/articles/${slug}.tsx`}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={cn(LINK, 'inline-flex min-h-10 items-center gap-1 hover:text-foreground md:min-h-0')}
-    >
-      <Pencil className="size-3" aria-hidden />
-      Editar en GitHub
-    </a>
-  );
-}
-
-function FooterHeading({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <h2 id={id} className="mb-3 scroll-mt-4 border-b pb-1.5 text-[19px] font-semibold leading-snug tracking-tight md:text-[20px]">
-      {children}
-    </h2>
   );
 }
 
 function ArticleFooter({
   article,
   related,
-  siblings,
-  sources,
+  cited,
+  external,
+  onBack,
 }: {
   article: ArticleMeta;
   related: ArticleMeta[];
-  siblings: ArticleMeta[];
-  sources: CitedSource[];
+  cited: CitedSource[];
+  external: CitedSource[];
+  onBack: (n: number) => void;
 }) {
   return (
-    <footer className="clear-both mt-12 space-y-10">
+    <footer className="wiki-footer clear-both mt-10 space-y-8">
       {related.length > 0 && (
-        <section aria-labelledby={SEE_ALSO_ID}>
-          <FooterHeading id={SEE_ALSO_ID}>Véase también</FooterHeading>
-          <ul className="grid gap-x-6 sm:grid-cols-2">
+        <FooterSection id={SEE_ALSO_ID} title="Véase también">
+          <ul className="ml-5 list-disc gap-x-8 marker:text-muted-foreground sm:columns-2">
             {related.map((a) => (
-              <li key={a.slug} className="border-b">
-                <ArticleLink article={a} withSummary />
+              <li key={a.slug} className="break-inside-avoid py-0.5 coarse:py-1.5">
+                <InlineLink href={wikiPath(a.slug)} onGo={() => navigateTo(a.slug)}>
+                  {a.title}
+                </InlineLink>
               </li>
             ))}
           </ul>
-        </section>
+        </FooterSection>
       )}
 
-      {sources.length > 0 && (
-        <section aria-labelledby={CITED_ID}>
-          <FooterHeading id={CITED_ID}>Fuentes citadas</FooterHeading>
-          <ol className="ml-6 list-decimal space-y-1 text-[13px] leading-snug marker:text-muted-foreground">
-            {sources.map((source) => (
-              <li key={source.href} className="pl-1">
-                <a
-                  href={source.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline rounded-sm underline underline-offset-2 focus-ring hover:text-foreground max-md:inline-block max-md:min-h-10 max-md:py-2.5"
+      {cited.length > 0 && (
+        <FooterSection id={REFERENCES_ID} title="Referencias">
+          <ol className={cn('ml-7 list-decimal gap-x-8 text-[13px] leading-snug marker:text-muted-foreground', cited.length > 8 && 'lg:columns-2')}>
+            {cited.map((source, i) => (
+              <li key={source.href} id={`ref-${i + 1}`} className="wiki-ref break-inside-avoid scroll-mt-4 py-0.5 pl-1 coarse:py-1.5">
+                <button
+                  type="button"
+                  onClick={() => onBack(i + 1)}
+                  aria-label={`Volver a la llamada ${i + 1}`}
+                  className="wiki-link mr-1 inline-flex size-5 items-center justify-center rounded-sm align-[-0.2em] focus-ring"
                 >
-                  {source.label}
-                </a>{' '}
-                {!source.label.toLowerCase().includes(source.host.split('.')[0]) && (
-                  <span className="text-muted-foreground max-md:hidden">· {source.host}</span>
-                )}
+                  <ArrowUp className="size-3" aria-hidden />
+                </button>
+                <SourceEntry source={source} />
               </li>
             ))}
           </ol>
-        </section>
+        </FooterSection>
       )}
 
-      <div className="space-y-3 rounded-md border bg-muted/40 px-4 py-3 text-[13px]">
-        <div>
-          <span className="text-muted-foreground">Categoría: </span>
-          <CrumbLink href={`/wiki#${article.section}`} onGo={() => navigateTo(null, `#${article.section}`)}>
-            <span className="font-medium underline">{SECTION_LABELS[article.section]}</span>
-          </CrumbLink>
-        </div>
-        {siblings.length > 0 && (
-          <div>
-            <div className="text-muted-foreground">Más en esta categoría</div>
-            <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
-              {siblings.map((a) => (
-                <li key={a.slug}>
-                  <CrumbLink href={wikiPath(a.slug)} onGo={() => navigateTo(a.slug)}>
-                    <span className="underline">{a.title}</span>
-                  </CrumbLink>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-x-3 border-t pt-2 text-[12px] text-muted-foreground">
-          <span>
-            Wiki contribuido, no oficial. Actualizado el{' '}
-            <span className="whitespace-nowrap">{readableDate(article.updated)}</span>.
-          </span>
-          <CrumbLink href={`${wikiPath('contacto')}#licencia`} onGo={() => navigateTo('contacto', '#licencia')}>
-            <span className="underline">Texto CC BY 4.0</span>
-          </CrumbLink>
-          <CrumbLink href={wikiPath('contacto')} onGo={() => navigateTo('contacto')}>
-            <span className="underline">Contacto</span>
-          </CrumbLink>
-          <EditLink slug={article.slug} />
-        </div>
-      </div>
+      {external.length > 0 && (
+        <FooterSection id={EXTERNAL_ID} title="Enlaces externos">
+          <ul className="ml-5 list-disc text-[13px] leading-snug marker:text-muted-foreground">
+            {external.map((source) => (
+              <li key={source.href} className="py-0.5 coarse:py-1.5">
+                <SourceEntry source={source} />
+              </li>
+            ))}
+          </ul>
+        </FooterSection>
+      )}
+
+      <CategoryNavbox article={article} />
+
+      <p className="text-[12px] leading-relaxed text-muted-foreground">
+        Esta página se editó por última vez el <span className="whitespace-nowrap">{readableDate(article.updated)}</span>. El texto
+        está disponible bajo la licencia{' '}
+        <InlineLink href={`${wikiPath('contacto')}#licencia`} onGo={() => navigateTo('contacto', '#licencia')}>
+          CC BY 4.0
+        </InlineLink>
+        ; wiki contribuido, no oficial.{' '}
+        <InlineLink href={wikiPath('contacto')} onGo={() => navigateTo('contacto')}>
+          Contacto
+        </InlineLink>
+        {' · '}
+        <a
+          href={`${REPO_BASE}/edit/main/src/wiki/articles/${article.slug}.tsx`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(LINK, 'wiki-link')}
+        >
+          Editar en GitHub
+        </a>
+      </p>
     </footer>
+  );
+}
+
+/** Enlace a una página del wiki dentro de un texto (tarjeta de la categoría, «Véase también», pie). */
+export function InlineLink({ href, onGo, children }: { href: string; onGo: () => void; children: ReactNode }) {
+  return (
+    <a href={href} onClick={(event) => followWikiLink(event, onGo)} className={cn(LINK, 'wiki-link')}>
+      {children}
+    </a>
+  );
+}
+
+/** Una fuente al pie: su nombre como enlace y, si el nombre no lo dice, el sitio. */
+function SourceEntry({ source }: { source: CitedSource }) {
+  return (
+    <>
+      <a
+        href={source.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="wiki-link inline rounded-sm focus-ring max-md:inline-block max-md:min-h-10 max-md:py-2.5"
+      >
+        {source.label}
+      </a>{' '}
+      {!source.label.toLowerCase().includes(source.host.split('.')[0]) && (
+        <span className="text-muted-foreground max-md:hidden">· {source.host}</span>
+      )}
+    </>
+  );
+}
+
+/**
+ * La caja de la categoría al pie, una tarjeta como las del sitio: el nombre
+ * de la categoría (lleva a su página), sus artículos en una fila (el que se
+ * lee, sin enlace y en negrita) y las demás categorías debajo.
+ */
+function CategoryNavbox({ article }: { article: ArticleMeta }) {
+  const siblings = articlesIn(article.section);
+  const category = categorySlug(article.section);
+  return (
+    <nav aria-label={`Artículos de ${SECTION_LABELS[article.section]}`} className="wiki-box overflow-hidden text-[13px]">
+      <p className="wiki-heading border-b px-3 py-2 text-[16px]">
+        <InlineLink href={wikiPath(category)} onGo={() => navigateTo(category)}>
+          {SECTION_LABELS[article.section]}
+        </InlineLink>
+      </p>
+      <NavboxRow label="Artículos">
+        {siblings.map((a, i) => (
+          <span key={a.slug}>
+            {i > 0 && <NavboxDot />}
+            {a.slug === article.slug ? (
+              <strong className="font-semibold" aria-current="page">
+                {a.navTitle ?? a.title}
+              </strong>
+            ) : (
+              <InlineLink href={wikiPath(a.slug)} onGo={() => navigateTo(a.slug)}>
+                {a.navTitle ?? a.title}
+              </InlineLink>
+            )}
+          </span>
+        ))}
+      </NavboxRow>
+      <NavboxRow label="Otras categorías">
+        {SECTIONS.filter((s) => s.id !== article.section).map((s, i) => (
+          <span key={s.id}>
+            {i > 0 && <NavboxDot />}
+            <InlineLink href={wikiPath(categorySlug(s.id))} onGo={() => navigateTo(categorySlug(s.id))}>
+              {s.label}
+            </InlineLink>
+          </span>
+        ))}
+      </NavboxRow>
+    </nav>
+  );
+}
+
+export function NavboxDot() {
+  return (
+    <span aria-hidden className="px-1.5 text-muted-foreground">
+      ·
+    </span>
+  );
+}
+
+/** Una fila de la caja: el rótulo en gris y los enlaces en un párrafo (enlaces de texto, sin la zona de 44 px). */
+export function NavboxRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-x-4 px-3 py-2 sm:grid-cols-[8.5rem_1fr] [&+&]:border-t">
+      <div className="font-medium text-muted-foreground">{label}</div>
+      <p className="leading-relaxed">{children}</p>
+    </div>
   );
 }
 

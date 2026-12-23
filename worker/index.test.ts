@@ -44,11 +44,25 @@ describe('worker', () => {
     ]);
   });
 
-  it('entrega al build estático lo que no es /api/', async () => {
+  it('una ruta de la wiki recibe index.html', async () => {
+    const assets = { fetch: vi.fn(async (_request: Request) => new Response('<!doctype html>')) };
+    for (const path of ['/wiki', '/wiki/biotren', '/wiki/sistema-grafico/imprimir']) {
+      const res = await worker.fetch(new Request(`https://conce.patagua.dev${path}`), { ASSETS: assets }, context());
+      expect(res.status, path).toBe(200);
+      expect(await res.text()).toBe('<!doctype html>');
+    }
+    expect(assets.fetch.mock.calls.map(([request]) => new URL(request.url).pathname)).toEqual(['/', '/', '/']);
+  });
+
+  it('un archivo que falta es un 404 que no se guarda, nunca la página', async () => {
     const assets = { fetch: vi.fn(async () => new Response('<!doctype html>')) };
-    const res = await worker.fetch(new Request('https://conce.patagua.dev/wiki/biotren'), { ASSETS: assets }, context());
-    expect(assets.fetch).toHaveBeenCalledOnce();
-    expect(await res.text()).toBe('<!doctype html>');
+    for (const path of ['/assets/App-Cl_-ymZx.js', '/assets/sin-extension', '/og/linea-999.png', '/data/nada.json']) {
+      const res = await worker.fetch(new Request(`https://conce.patagua.dev${path}`), { ASSETS: assets }, context());
+      expect(res.status, path).toBe(404);
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+      expect(await res.text()).toBe('');
+    }
+    expect(assets.fetch).not.toHaveBeenCalled();
   });
 
   it('en la portada con ?route= pone la vista previa de la línea (worker/link-preview.ts)', async () => {
@@ -198,6 +212,8 @@ describe('contador de llamadas (Analytics Engine)', () => {
     expect(useRoute(url('/?route=201&stop=gtfs-stop-1'), API_ROUTES)).toBe('/?route=');
     expect(useRoute(url('/api/hola-soy-un-texto'), API_ROUTES)).toBe('/api/otra');
     expect(useRoute(url('/api/__proto__'), API_ROUTES)).toBe('/api/otra');
+    expect(useRoute(url('/wiki/biotren'), API_ROUTES)).toBe('/wiki');
+    expect(useRoute(url('/assets/hola-soy-un-texto.js'), API_ROUTES)).toBe('/otra');
   });
 
   it('un punto por llamada: ruta, caché, código y milisegundos, sin IP ni navegador', async () => {
@@ -220,7 +236,7 @@ describe('contador de llamadas (Analytics Engine)', () => {
     expect(JSON.stringify(point)).not.toMatch(/38520|200\.1\.2\.3|Prueba|a=b/);
   });
 
-  it('cuenta la portada y los 404, y nada de lo que sirve el build sin el Worker', async () => {
+  it('cuenta la portada, la wiki y los 404', async () => {
     const uso = dataset();
     const assets = { fetch: vi.fn(async () => new Response('<!doctype html>')) };
     await worker.fetch(new Request('https://conce.patagua.dev/'), { ASSETS: assets, USO: uso }, context());
@@ -229,6 +245,7 @@ describe('contador de llamadas (Analytics Engine)', () => {
     expect(uso.points.map((p) => p.blobs)).toEqual([
       ['/', 'none', '200'],
       ['/api/otra', 'none', '404'],
+      ['/wiki', 'none', '200'],
     ]);
   });
 

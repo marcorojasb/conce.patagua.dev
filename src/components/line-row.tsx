@@ -5,6 +5,7 @@
 // recorrido, el buscador, el planificador, la ficha de un lugar y el wiki.
 
 import type { MouseEvent, ReactNode } from 'react';
+import { PlacePair } from '@/components/place-pair';
 import { RouteBadge } from '@/components/route-badge';
 import { ToDestination } from '@/components/to-destination';
 import { ListRow, ListRowText, useInLineList } from '@/components/ui/list';
@@ -99,7 +100,9 @@ function lineTitle({ destination, name, ends }: Pick<LineIdentity, 'destination'
     );
   if (name != null)
     return (
-      <span className={fit}>{name}</span>
+      <span className={fit}>
+        <PlacePair>{name}</PlacePair>
+      </span>
     );
   return null;
 }
@@ -314,8 +317,8 @@ function TimedLineRowContent({
       </span>
       {detail != null && (
         <div className={TIMED_ROW_BELOW} data-row-below>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">{detail}</span>
-          {timeNote != null && <span className="ml-auto text-right">{timeNote}</span>}
+          <span className={cn('flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5', timeNote != null && 'flex-[1_1_9rem]')}>{detail}</span>
+          {timeNote != null && <span className="ml-auto shrink-0 text-right">{timeNote}</span>}
         </div>
       )}
     </>
@@ -324,7 +327,12 @@ function TimedLineRowContent({
 
 const TIME_NOTE = 'text-detalle leading-4 tabular-nums text-muted-foreground';
 
-/** El piso de abajo de una fila con hora: el detalle y, si no cabe junto a él, lo que sigue a la hora en su propio renglón. */
+/**
+ * El piso de abajo de una fila con hora: el detalle y, bajo la hora, lo que la
+ * sigue. Un detalle largo («sale de Concepción 08:19 · luego 08:48 y 08:59»)
+ * pasa de renglón en su columna; solo si le quedan menos de 9 rem, lo de la
+ * derecha baja a su propio renglón.
+ */
 const TIMED_ROW_BELOW =
   'col-span-full mt-1 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-detalle leading-4 tabular-nums text-muted-foreground';
 
@@ -345,7 +353,7 @@ export function LineRow({ onClick, className, ...props }: LineRowProps) {
   const inLineList = useInLineList();
   const timed = arrival != null || time != null;
   return (
-    <ListRow onClick={onClick} className={cn(timed && !inLineList && TIMED_ROW, className)} {...data}>
+    <ListRow onClick={onClick} className={cn(timed && !inLineList && TIMED_ROW, className)} floors={timed && detail != null ? 2 : 1} {...data}>
       <LineRowContent
         code={code}
         color={color}

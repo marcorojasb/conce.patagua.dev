@@ -22,7 +22,7 @@ import { useAppNotices } from '@/hooks/use-app-notices';
 import { useClock } from '@/hooks/use-clock';
 import { useMapLayerStatuses } from '@/hooks/use-map-layer-statuses';
 import { useIsDesktop, useMediaQuery } from '@/hooks/use-media-query';
-import { LG_QUERY } from '@/lib/breakpoints';
+import { LG_QUERY, SM_QUERY } from '@/lib/breakpoints';
 import { usePlannerState } from '@/hooks/use-planner-state';
 import { useTheme } from '@/hooks/use-theme';
 import { useVehicleSources } from '@/hooks/use-vehicle-sources';
@@ -58,6 +58,7 @@ import type {
   SimulationScope,
   SurfaceChrome,
   ToolId,
+  StartActions,
 } from '@/types/ui-contracts';
 
 const EMPTY_IDS = new Set<string>();
@@ -74,6 +75,12 @@ export default function App() {
   const isDesktop = useIsDesktop();
   const [dockedOpen, setDockedOpen] = useState(true);
   const [commandOpen, setCommandOpen] = useState(false);
+  // «+N paraderos» de la barra abre el buscador con lo escrito allá.
+  const [commandSeed, setCommandSeed] = useState<{ query: string } | null>(null);
+  const onSearchAll = useCallback((query: string) => {
+    setCommandSeed({ query });
+    setCommandOpen(true);
+  }, []);
   const welcome = useWelcomeCard();
   const hideWelcome = welcome.hide;
   const notices = useAppNotices(nav.invalid, hideWelcome);
@@ -323,19 +330,16 @@ export default function App() {
       run: () => restoreFavorites(before),
     });
   }, [pushNotice]);
-  const onShowOperatorRoutes = useCallback(
-    (operator: string) => {
+  const onSetOperatorVisible = useCallback(
+    (operator: string, visible: boolean) => {
       const before = getNavState().prefs.lines;
       const current = new Set(resolveLines(before, LINES_CATALOG).ids);
       const ids = ROUTES.filter((r) => r.operator === operator).map((r) => r.id);
-      const added = ids.filter((id) => !current.has(id)).length;
-      if (added === 0) {
-        pushNotice('Esos recorridos ya están en el mapa');
-        return;
-      }
+      const changed = ids.filter((id) => current.has(id) !== visible).length;
+      if (changed === 0) return;
       hideWelcome();
-      setPrefs({ lines: setLinesVisible(before, ids, true, LINES_CATALOG) });
-      pushNotice(`Agregados ${added} ${added === 1 ? 'recorrido' : 'recorridos'}`, {
+      setPrefs({ lines: setLinesVisible(before, ids, visible, LINES_CATALOG) });
+      pushNotice(`${visible ? 'Agregados' : 'Quitados'} ${changed} ${changed === 1 ? 'recorrido' : 'recorridos'}`, {
         label: 'Deshacer',
         run: () => setPrefs({ lines: before }),
       });
@@ -391,12 +395,15 @@ export default function App() {
   // teléfono, y vuelve sola al cerrarla. Abierta a mano sobre una ficha, se
   // queda hasta que se abre otra.
   const isLarge = useMediaQuery(LG_QUERY, true);
+  const smUp = useMediaQuery(SM_QUERY, true);
   const surfaceKey = panel ? `panel:${panel}` : shownSelection ? `${shownSelection.kind}:${shownSelection.id}` : null;
   const [sidebarOverSurface, setSidebarOverSurface] = useState<string | null>(null);
   // Al cerrar la ficha se olvida: la misma ficha abierta otra vez vuelve a plegarla.
   if (surfaceKey == null && sidebarOverSurface != null) setSidebarOverSurface(null);
   const foldedForSurface = isDesktop && !isLarge && surfaceKey != null && sidebarOverSurface !== surfaceKey;
   const sidebarOpen = isDesktop ? dockedOpen && !foldedForSurface : overlay === 'sidebar';
+  // En el teléfono la barra es un diálogo: cabecera, mapa y fichas quedan inertes detrás.
+  const sidebarModal = !isDesktop && sidebarOpen;
   const onToggleSidebar = useCallback(() => {
     if (isDesktop && foldedForSurface) {
       setDockedOpen(true);
@@ -456,6 +463,22 @@ export default function App() {
   // Sola aparece sin nada abierto; pedida con "?" aparece igual sobre una ficha.
   // Con "Cerca de ti" ya hay una tarjeta abierta: sola, no se suma la de inicio.
   const showWelcome = welcome.visible && !overlay && (welcome.requested || (!surfaceOpen && !locationOn));
+  const start = useMemo<StartActions>(() => {
+    // Cada puerta deja atrás la tarjeta de inicio, como elegir algo.
+    const then = (action: () => void) => () => {
+      hideWelcome();
+      action();
+    };
+    return {
+      // Con la barra a la vista, sus líneas y favoritos ya están al lado.
+      onOpenLines: sidebarOpen ? undefined : then(onOpenLines),
+      onShowStops,
+      onOpenPlanner: then(onOpenPlanner),
+      onShowAll: prefs.scope === 'all' ? undefined : then(() => setPrefs({ scope: 'all', micros: 'on' })),
+      onSelectRoute: onSelectRouteFromList,
+      onSelectStop: onSelectStopFromList,
+    };
+  }, [hideWelcome, sidebarOpen, onOpenLines, onShowStops, onOpenPlanner, prefs.scope, setPrefs, onSelectRouteFromList, onSelectStopFromList]);
   // El detalle GPS por línea (largo) se pliega si debajo hay avisos o la
   // tarjeta de inicio, o si una ficha ocupa la derecha: taparía lo encuadrado.
   const gpsDetailCollapsed =
@@ -466,6 +489,12 @@ export default function App() {
     !!pickHint ||
     !!operatingHint ||
     !!plannerPointsHint;
+  // Desde 640 px, una tarjeta de la columna; en el teléfono, una hoja de abajo
+  // (NearbyCard decide su forma con el mismo corte).
+  const nearbyCard =
+    surfaceOpen && !isDesktop ? null : (
+      <NearbyCard live={live} onSelectStop={onSelectStopFromList} onShowRecharge={onShowRechargePoint} onPlanFrom={planner.onPlanFrom} />
+    );
 
   return (
     <div className="flex h-full w-full flex-col bg-background text-foreground">
@@ -473,6 +502,7 @@ export default function App() {
           el primer Tab ofrece saltarla (estudio de usuarios, 7-dic-2026). */}
       <a
         href="#mapa"
+        inert={sidebarModal}
         data-skip-link
         className="sr-only z-50 rounded-md bg-background px-3 py-2 text-cuerpo leading-5 font-medium shadow-md focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus-ring"
       >
@@ -487,11 +517,14 @@ export default function App() {
         onSelectPlace={onSelectPlaceFromList}
         commandOpen={commandOpen}
         onCommandOpenChange={setCommandOpen}
+        commandSeed={commandSeed}
+        inert={sidebarModal}
       />
 
       <div className="relative flex min-h-0 flex-1">
         <Sidebar
           open={sidebarOpen}
+          modal={!isDesktop}
           onClose={onCloseSidebar}
           routes={ROUTES}
           visibleRouteIds={visibleIds}
@@ -503,13 +536,14 @@ export default function App() {
           selectedRouteId={selectedRouteId}
           onSelectRoute={onSelectRouteFromList}
           onSelectStop={onSelectStopFromList}
+          onSearchAll={onSearchAll}
           onlyOperatingNow={prefs.onlyOperating}
           onToggleOnlyOperatingNow={onToggleOnlyOperating}
           onOpenPlanner={onOpenPlanner}
           onOpenSources={onOpenSources}
         />
 
-        <main id="mapa" tabIndex={-1} className="relative flex-1 outline-none">
+        <main id="mapa" tabIndex={-1} inert={sidebarModal} className="relative flex-1 outline-none">
           <h1 className="sr-only">Mapa del transporte público del Gran Concepción</h1>
           <ConceMap
             theme={theme}
@@ -572,7 +606,8 @@ export default function App() {
                 routes={gpsRoutes}
                 selectedRouteId={selectedRouteId}
                 stopLive={liveSource ? live : null}
-                onOpenLines={onOpenLines}
+                // Con una ficha abierta o la tarjeta de inicio (que trae las mismas puertas), sin líneas la barra no va.
+                start={surfaceOpen || showWelcome ? undefined : start}
                 compact={surfaceOpen && !isDesktop}
                 detailCollapsed={gpsDetailCollapsed}
                 onRetrySchedule={onRetrySchedule}
@@ -591,26 +626,20 @@ export default function App() {
               />
             </OverlayItem>
             {/* En el teléfono con una ficha abierta queda poco mapa: "Cerca de ti" vuelve al cerrarla. */}
-            {!(surfaceOpen && !isDesktop) && (
-              <OverlayItem>
-                <NearbyCard
-                  live={live}
-                  onSelectStop={onSelectStopFromList}
-                  onShowRecharge={onShowRechargePoint}
-                  onPlanFrom={planner.onPlanFrom}
-                />
-              </OverlayItem>
-            )}
+            {nearbyCard && smUp && <OverlayItem>{nearbyCard}</OverlayItem>}
             {showWelcome && (
               <OverlayItem className="animate-fade-in">
                 <WelcomeCard
                   onSearch={onSearch}
-                  onShowStops={onShowStops}
+                  start={start}
                   onDismiss={hideWelcome}
                 />
               </OverlayItem>
             )}
           </MapOverlayColumn>
+
+          {/* En el teléfono, "Cerca de ti" es una hoja de abajo, fuera de la columna. */}
+          {!smUp && nearbyCard}
 
           <MapLayerControl
             layers={prefs.layers}
@@ -626,31 +655,34 @@ export default function App() {
         </main>
       </div>
 
-      <SurfaceHost
-        selection={selection}
-        panel={panel}
-        chrome={chrome}
-        theme={theme}
-        prefs={prefs}
-        visibleRouteIds={visibleIds}
-        live={live}
-        planner={planner.panel}
-        onSelect={selectAndHideWelcome}
-        onRefineRoute={refineRoute}
-        onSetLineVisible={onSetLineVisible}
-        onShowOperatorRoutes={onShowOperatorRoutes}
-        onShowMicros={onShowMicros}
-        onShowRecharge={onShowRecharge}
-        onPlanFrom={planner.onPlanFrom}
-        onPlanTo={planner.onPlanTo}
-        onError={onSurfaceError}
-        futureTraceError={layers.futureTraceError}
-        onRetryFutureTrace={layers.onRetryFutureTrace}
-        ruralTraceError={layers.ruralTraceError}
-        onRetryRuralTrace={layers.onRetryRuralTrace}
-        corridorTraceError={layers.corridorTraceError}
-        onRetryCorridorTrace={layers.onRetryCorridorTrace}
-      />
+      {/* Sin caja propia: las fichas se ubican igual; solo quedan inertes detrás de la barra en el teléfono. */}
+      <div className="contents" inert={sidebarModal}>
+        <SurfaceHost
+          selection={selection}
+          panel={panel}
+          chrome={chrome}
+          theme={theme}
+          prefs={prefs}
+          visibleRouteIds={visibleIds}
+          live={live}
+          planner={planner.panel}
+          onSelect={selectAndHideWelcome}
+          onRefineRoute={refineRoute}
+          onSetLineVisible={onSetLineVisible}
+          onSetOperatorVisible={onSetOperatorVisible}
+          onShowMicros={onShowMicros}
+          onShowRecharge={onShowRecharge}
+          onPlanFrom={planner.onPlanFrom}
+          onPlanTo={planner.onPlanTo}
+          onError={onSurfaceError}
+          futureTraceError={layers.futureTraceError}
+          onRetryFutureTrace={layers.onRetryFutureTrace}
+          ruralTraceError={layers.ruralTraceError}
+          onRetryRuralTrace={layers.onRetryRuralTrace}
+          corridorTraceError={layers.corridorTraceError}
+          onRetryCorridorTrace={layers.onRetryCorridorTrace}
+        />
+      </div>
     </div>
   );
 }

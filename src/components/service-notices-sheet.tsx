@@ -15,6 +15,7 @@ import { AlertTriangle } from 'lucide-react';
 import { AnomalyRows, anomalyRowCount, OutageNotice } from '@/components/anomaly-notice';
 import { OfficialChip } from '@/components/detour-parts';
 import { FloatingInfoPanel } from '@/components/floating-info-panel';
+import type { SelectRoute } from '@/components/line-badges';
 import {
   CLOCK_MS,
   CortesDetails,
@@ -28,16 +29,15 @@ import {
   GpsDetourDetails,
   gpsSummary,
   GpsSummaryCauses,
+  NoticeKindIcon,
   NoticeSummary,
   OFFICIAL_ID,
   subscribeDismissed,
   useActiveNotices,
-  type SelectRoute,
 } from '@/components/service-notice';
 import { Button } from '@/components/ui/button';
 import { useClock } from '@/hooks/use-clock';
 import { noticeWhenLabel } from '@/lib/service-notices';
-import { ANOMALIES_REFRESH_MS } from '@/realtime/anomalies';
 import type { SurfaceChrome } from '@/types/ui-contracts';
 
 export function ServiceNoticesSheet({
@@ -51,7 +51,7 @@ export function ServiceNoticesSheet({
 }) {
   const now = useClock(CLOCK_MS);
   const closed = useSyncExternalStore(subscribeDismissed, getDismissed, getDismissed);
-  const { notices, cortes, gps, anomalies, ids } = useActiveNotices(now, ANOMALIES_REFRESH_MS);
+  const { notices, cortes, gps, anomalies, ids } = useActiveNotices(now);
   // Con un solo aviso, abierto: no hay lista que recorrer. Los desvíos del GPS que terminaron también son una fila.
   const rows = notices.length + (cortes.length > 0 ? 1 : 0) + (gps.length > 0 ? 1 : 0) + anomalyRowCount(anomalies);
   const single = rows === 1;
@@ -73,19 +73,21 @@ export function ServiceNoticesSheet({
     >
       <OutageNotice anomalies={anomalies} className="mb-3" />
       {rows > 0 && (
-        <div className="divide-y border-y" data-service-notices>
+        <div className="divide-y border-b [&>:first-child]:pt-0" data-service-notices>
           {notices.map((notice) => (
             <details key={notice.id} className="group py-2" open={single} data-service-notice={notice.id}>
-              <NoticeSummary title={notice.title} lead={`${noticeWhenLabel(notice, now)}.`} detail={notice.summary} />
+              <NoticeSummary icon={<NoticeKindIcon kind={GPS_ID} />} title={notice.title} lead={`${noticeWhenLabel(notice, now)}.`} detail={notice.summary} />
               <DetourDetails notice={notice} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
             </details>
           ))}
           {cortes.length > 0 && (
             <details className="group py-2" open={single} data-service-notice={OFFICIAL_ID}>
               <NoticeSummary
+                icon={<NoticeKindIcon kind={OFFICIAL_ID} />}
                 title={cortesTitle(cortes.length)}
                 lead={cortesLead(cortes)}
                 causes={cortes.length === 1 ? <OfficialChip notice={cortes[0].notice} now={now} /> : undefined}
+                causesInDetails
               />
               <CortesDetails cortes={cortes} now={now} onSelectRoute={onSelectRoute} />
             </details>
@@ -93,10 +95,12 @@ export function ServiceNoticesSheet({
           {summary && (
             <details className="group py-2" open={single} data-service-notice={GPS_ID}>
               <NoticeSummary
+                icon={<NoticeKindIcon kind={GPS_ID} />}
                 title={GPS_TITLE}
                 lead={summary.lead}
                 detail={summary.detail}
                 causes={summary.causes.length > 0 ? <GpsSummaryCauses causes={summary.causes} now={now} /> : undefined}
+                causesInDetails={summary.causes[0]?.section != null}
               />
               <GpsDetourDetails sections={gps} now={now} onSelectRoute={onSelectRoute} onSelectStop={onSelectStop} />
             </details>

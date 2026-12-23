@@ -17,9 +17,10 @@
 //                            cortes y eventos que avisan la Seremi de
 //                            Transportes y la UOCT en Transporte Informa
 //                            Biobío (lib/official-notices.ts del recolector,
-//                            que mira el sitio cada hora): título, tipo,
-//                            comuna, calles, desde y hasta, dónde y el
-//                            enlace a su ficha
+//                            que mira el sitio cada hora) y en X, @MTTBiobio
+//                            y @TTIBiobio (lib/x-posts.ts, cada 5 min):
+//                            título, tipo, comuna, calles, desde y hasta,
+//                            dónde y el enlace a su ficha o a su post
 //   GET /api/fleet           micros vistas en 14 días por línea y recorrido,
 //                            y cuántas con acceso universal o eléctricas
 //                            (lib/fleet.ts del recolector, rehecha una vez al
@@ -50,6 +51,12 @@
 //                            pasan porque el GPS las ve ir por otra calle varios
 //                            días (lib/bypass.ts del recolector, rehecha una vez
 //                            al día): solo cuántos días y cuántas micros
+//   GET /api/network-vehicles
+//                            la foto de toda la red: las micros con GPS de
+//                            cada sentido que el recolector consultó en los
+//                            últimos 3 min (lib/live-gps.ts del recolector),
+//                            con la forma y las validaciones de
+//                            /api/route-vehicles (readNetworkVehicles)
 //   GET /api/app-error       cuánto se equivocan los minutos que anuncia la
 //                            app contra el paso real de cada micro según su
 //                            GPS (lib/app-error.ts del recolector, rehecho una
@@ -59,10 +66,12 @@
 // De lo que responde el recolector salen solo esos campos, validados: nunca
 // posiciones, y ninguna patente salvo las de las micros eléctricas de
 // /api/fleet (van pintadas en la micro, el visor ya las muestra en su globo y
-// la lista no dice dónde ni cuándo anduvieron). Sin el binding (npm run dev,
+// la lista no dice dónde ni cuándo anduvieron) y /api/network-vehicles, que
+// da lo mismo que /api/route-vehicles da de la fuente. Sin el binding (npm run dev,
 // pruebas) es 503.
 
 import { sourceId } from '../api/_transapp.js';
+import { readNetworkVehicles } from '../api/route-vehicles.js';
 import { decodePolyline } from '../src/lib/bus-speeds.js';
 import { chileDate, shiftIsoDate } from '../src/lib/chile-time.js';
 import { UNIVERSAL_ACCESS_SERVICE } from '../src/realtime/source-names.js';
@@ -96,8 +105,8 @@ const MAX_GAP_MINUTES = 6 * 60;
 // Sentido como lo nombra la fuente en el recolector ("10B:I", "201AUR:R").
 const SOURCE_SERVICE = /^([0-9A-Z-]{1,12}):([IR])$/;
 const SEGMENTS_SECONDS = 86_400;
-/** El recolector rehace los desvíos una vez por hora, después de guardar en su base. */
-const DETOURS_SECONDS = 300;
+/** El recolector rehace los desvíos cada 5 min, con la foto del mapa (desde el 23-12-2026; antes, al cerrar cada ciclo de 15). */
+const DETOURS_SECONDS = 60;
 /** Una lista sin rehacer en este tiempo se da por vencida: el recolector dejó de guardar. */
 const DETOURS_STALE_MS = 3 * 3_600_000;
 /** El recolector rehace la lista de paraderos por donde las micros van por otra calle una vez al día. */
@@ -167,6 +176,8 @@ const MAX_SERVICE_MINUTE = 1_440 + 4 * 60;
 const MAX_FREQUENCY_DAYS = 60;
 /** Intervalos medidos de un sentido en una hora, sumando los días (28 días de una línea cada 2 min ≈ 840). */
 const MAX_FREQUENCY_INTERVALS = 100_000;
+/** Un viaje de punta a punta, como mucho (el recolector no cuenta los de más de 4 h). */
+const MAX_TRIP_SECONDS = 4 * 3_600;
 // Operador como sale del letrero del sentido ("Nueva Llacolén", "Vía Láctea").
 const OPERATOR = /^[\p{L}\p{N} .'’&-]{1,48}$/u;
 // Código de una línea en el GTFS ("14ZU", "201", "B02").
@@ -645,7 +656,7 @@ export const OFFICIAL_NOTICE_PAGE = 'https://biobio.transporteinforma.cl/estado-
 /** El final de la dirección de una ficha, como lo arma WordPress. */
 const OFFICIAL_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_OFFICIAL_SLUG = 240;
-/** El recolector mira el sitio una vez por hora; un aviso nuevo no tiene apuro de minutos. */
+/** El recolector mira el sitio una vez por hora y X cada 5 min. */
 const OFFICIAL_NOTICES_SECONDS = 300;
 /** Lo que se guarda de la lista: el recolector manda las de 14 días, unas pocas por semana. */
 const MAX_OFFICIAL_NOTICES = 100;
@@ -658,9 +669,16 @@ const MAX_NOTICE_SPAN_MS = 32 * 86_400_000;
 const OFFICIAL_ENDED_KEEP_MS = 86_400_000;
 
 export interface OfficialNoticeBody {
-  /** El final de su dirección en Transporte Informa, único. */
+  /**
+   * El final de su dirección en Transporte Informa, único; los de X, «x-» y
+   * el id de su primer post.
+   */
   id: string;
-  /** Su ficha, armada aquí con el id: nunca otra dirección. */
+  /** De dónde sale: la ficha de Transporte Informa o un post de @TTIBiobio o @MTTBiobio en X. */
+  source: 'transporte-informa' | 'x';
+  /** Quién escribió el post de X (sin «@»), para su dirección; null en los de Transporte Informa. */
+  author: string | null;
+  /** Su ficha o su post, armada aquí con el id (y la cuenta): nunca otra dirección. */
   url: string;
   title: string;
   /** Como lo clasifica la fuente («Evento», «Trabajos»); vacío si no lo dice. */
@@ -672,9 +690,17 @@ export interface OfficialNoticeBody {
   modifiedAt: string;
   /** Si corta o cambia el tránsito; false si avisa que vuelve a la normalidad. */
   closes: boolean;
+  /**
+   * Si corta una calle: sale solo, aunque el GPS no vea nada, entre los cortes
+   * de hoy. Un choque o semáforos apagados de X cambian el tránsito, pero solo
+   * se muestran junto a un desvío o un taco del GPS.
+   */
+  blocks: boolean;
   /** Desde y hasta, según su texto; null si el recolector no lo entendió. */
   from: string | null;
   to: string | null;
+  /** Si el fin es lo que suele durar algo así (un choque, unas 2 h), porque nadie lo dijo: solo en los de X. */
+  estimatedEnd: boolean;
   /** Dónde: puntos [lat, lng] y líneas, del mapa de la ficha o, sin mapa, de las esquinas que nombra (`placed`). */
   points: [number, number][];
   lines: [number, number][][];
@@ -683,8 +709,10 @@ export interface OfficialNoticeBody {
 }
 
 export interface OfficialNoticesBody {
-  /** Cuándo miró el recolector el sitio por última vez con éxito; null si nunca. */
+  /** Cuándo miró el recolector el sitio por última vez con éxito; null si nunca (o si esta vez no respondió). */
   fetchedAt: string | null;
+  /** Cuándo leyó por última vez las cuentas de X; null si nunca o si no respondió. */
+  xFetchedAt: string | null;
   notices: OfficialNoticeBody[];
 }
 
@@ -733,6 +761,8 @@ function readOfficialNotice(raw: unknown): OfficialNoticeBody | null {
   const somewhere = points.length > 0 || lines.length > 0;
   return {
     id: raw.id,
+    source: 'transporte-informa',
+    author: null,
     url: `${OFFICIAL_NOTICE_PAGE}${raw.id}/`,
     title,
     kind: plainText(raw.kind, 40) ?? '',
@@ -741,8 +771,10 @@ function readOfficialNotice(raw: unknown): OfficialNoticeBody | null {
     publishedAt,
     modifiedAt: isoOrNull(raw.modifiedAt) ?? publishedAt,
     closes: raw.closes,
+    blocks: raw.closes,
     from,
     to,
+    estimatedEnd: false,
     points,
     lines,
     // Sin la marca (el recolector de antes): con puntos, del mapa de la ficha.
@@ -756,7 +788,7 @@ function readOfficialNotice(raw: unknown): OfficialNoticeBody | null {
  * dónde, validados; nunca otra dirección que la de su ficha. Los que
  * terminaron hace más de un día no van.
  */
-export function readOfficialNotices(raw: unknown, now = Date.now()): OfficialNoticesBody | null {
+export function readOfficialNotices(raw: unknown, now = Date.now()): Omit<OfficialNoticesBody, 'xFetchedAt'> | null {
   if (!isRecord(raw) || !Array.isArray(raw.notices)) return null;
   const notices: OfficialNoticeBody[] = [];
   const seen = new Set<string>();
@@ -770,6 +802,160 @@ export function readOfficialNotices(raw: unknown, now = Date.now()): OfficialNot
     notices.push(notice);
   }
   return { fetchedAt: raw.fetchedAt == null ? null : isoOrNull(raw.fetchedAt), notices };
+}
+
+/** Los posts de X: la cuenta (sin «@») y el id, con lo que se arma su dirección. */
+const X_POST_PAGE = 'https://x.com/';
+const X_ACCOUNT = /^[A-Za-z0-9_]{1,15}$/;
+const X_POST_ID = /^\d{5,25}$/;
+/** De las últimas 24 h, los eventos de un día hábil son unos 10 a 20. */
+const MAX_X_NOTICES = 60;
+/**
+ * Lo de X que estorba a las micros, con su tipo como lo escribe el visor
+ * (noticeKind: «Trabajos» y «Evento» tienen su ícono); lo demás (tránsito
+ * fluido, el Biotrén, el clima) no va.
+ */
+const X_NOTICE_KINDS: Readonly<Record<string, string>> = {
+  recorridos: 'Cambio de recorrido',
+  choque: 'Choque',
+  semaforos: 'Semáforos',
+  desperfecto: 'Vehículo en panne',
+  pista: 'Pista cortada',
+  emergencia: 'Emergencia',
+  evento: 'Evento',
+  obras: 'Trabajos',
+  corte: 'Corte',
+  congestion: 'Congestión',
+};
+/** Los que cortan una calle, si el post lo dice: van entre los cortes de hoy. Un choque o una pista cortada, solo junto al GPS. */
+const X_BLOCKING_KINDS: ReadonlySet<string> = new Set(['corte', 'obras', 'evento', 'emergencia']);
+/**
+ * El rótulo con que empiezan los posts («PRECAUCIÓN (10:58)», «18:10
+ * #Precaución», «🚍 ¡ATENCIÓN!»): en mayúsculas o como etiqueta, para no
+ * comerse un «Atención de incendio…».
+ */
+const X_LEAD =
+  /^(?:[\s\p{Extended_Pictographic}\uFE0F¡!:|·-]|(?:ATENCI[OÓ]N|PRECAUCI[OÓ]N|AHORA|ACTUALIZACI[OÓ]N|IMPORTANTE|AVISO|URGENTE)(?!\p{L})|#(?:[Aa]tenci[oó]n|[Pp]recauci[oó]n|[Aa]hora|[Aa]ctualizaci[oó]n|[Ii]mportante|[Aa]viso|[Uu]rgente)(?!\p{L})|\(?\d{1,2}:\d{2}\)?)+/u;
+/** Su primera oración: hasta un punto que no sea de «Av.», «Gral.» o «N°.». */
+const X_SENTENCE = /^(.{20,}?(?<!\b(?:Av|Avda|Gral|Pdte|Sta|Sto|Pje|Sr|Sra|Dr|Ing|Km|km|N°|Nº))[.!?])(?:\s|$)/u;
+const X_TITLE_MAX = 200;
+
+/**
+ * El título de un post: sin su rótulo ni enlaces, los «#Concepción» como
+ * «Concepción» y hasta su primer punto, o cortado en una palabra si es más
+ * largo que X_TITLE_MAX.
+ */
+export function xNoticeTitle(text: string): string | null {
+  const plain = plainText(text.replace(/https?:\/\/\S+/g, ' '), 10_000);
+  if (!plain) return null;
+  const body = plain.replace(X_LEAD, '').replace(/#(\p{L}[\p{L}\p{N}_]*)/gu, '$1').trim();
+  if (!body) return null;
+  const sentence = X_SENTENCE.exec(body)?.[1] ?? body;
+  if (sentence.length <= X_TITLE_MAX) return sentence;
+  const cut = sentence.slice(0, X_TITLE_MAX);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), X_TITLE_MAX / 2)).trimEnd()}…`;
+}
+
+/**
+ * Los avisos de @TTIBiobio (UOCT) y @MTTBiobio (Seremi) en X que lee el
+ * recolector cada 5 min (GET /x-posts, lib/x-posts.ts): un aviso por evento
+ * (un hilo de posts) ubicado, de lo que estorba a las micros, que siga o haya
+ * terminado hace menos de un día. La dirección se arma con la cuenta y el id
+ * de su primer post; el título, las calles y la fecha salen de él.
+ */
+export function readXNotices(raw: unknown, now = Date.now()): { fetchedAt: string | null; notices: OfficialNoticeBody[] } | null {
+  if (!isRecord(raw) || !Array.isArray(raw.events) || !Array.isArray(raw.posts)) return null;
+  const posts = new Map<string, Record<string, unknown>>();
+  for (const post of raw.posts) if (isRecord(post) && typeof post.id === 'string' && X_POST_ID.test(post.id)) posts.set(post.id, post);
+  const notices: OfficialNoticeBody[] = [];
+  const seen = new Set<string>();
+  for (const event of raw.events) {
+    if (notices.length >= MAX_X_NOTICES) break;
+    if (!isRecord(event) || typeof event.id !== 'string' || !X_POST_ID.test(event.id) || seen.has(event.id)) continue;
+    const kind = typeof event.kind === 'string' && Object.hasOwn(X_NOTICE_KINDS, event.kind) ? event.kind : null;
+    const first = posts.get(event.id);
+    if (!kind || !first || typeof first.author !== 'string' || !X_ACCOUNT.test(first.author)) continue;
+    const title = typeof first.text === 'string' ? xNoticeTitle(first.text) : null;
+    const publishedAt = isoOrNull(first.postedAt);
+    const from = isoOrNull(event.from);
+    const to = isoOrNull(event.to);
+    if (!title || !publishedAt || !from || !to) continue;
+    const span = Date.parse(to) - Date.parse(from);
+    if (span <= 0 || span > MAX_NOTICE_SPAN_MS || now - Date.parse(to) > OFFICIAL_ENDED_KEEP_MS) continue;
+    const points = Array.isArray(event.points)
+      ? event.points.slice(0, MAX_NOTICE_POINTS).flatMap((p) => {
+          const at = noticePoint(p);
+          return at ? [at] : [];
+        })
+      : [];
+    const lines = Array.isArray(event.lines)
+      ? event.lines.slice(0, MAX_NOTICE_LINES).flatMap((line) => {
+          if (!Array.isArray(line) || line.length > MAX_NOTICE_LINE_POINTS) return [];
+          const at = line.map(noticePoint);
+          return at.length >= 2 && at.every((p) => p != null) ? [at as [number, number][]] : [];
+        })
+      : [];
+    // Sin dónde, no explica nada de lo que ve el GPS ni se puede dibujar.
+    if (points.length === 0 && lines.length === 0) continue;
+    const thread: Record<string, unknown>[] = [];
+    for (const id of Array.isArray(event.posts) ? event.posts : []) {
+      const post = typeof id === 'string' ? posts.get(id) : undefined;
+      if (post) thread.push(post);
+    }
+    const placed = thread.find((p) => typeof p.placed === 'string' && Array.isArray(p.streets) && p.streets.length > 0) ?? first;
+    const streets: unknown[] = Array.isArray(placed.streets) ? placed.streets : [];
+    const modifiedAt = thread.reduce((last, p) => {
+      const at = isoOrNull(p.postedAt);
+      return at && Date.parse(at) > Date.parse(last) ? at : last;
+    }, publishedAt);
+    seen.add(event.id);
+    notices.push({
+      id: `x-${event.id}`,
+      source: 'x',
+      author: first.author,
+      url: `${X_POST_PAGE}${first.author}/status/${event.id}`,
+      title,
+      kind: X_NOTICE_KINDS[kind],
+      comuna: plainText(event.comuna, 60) ?? '',
+      streets: streets.slice(0, 8).flatMap((s) => plainText(s, 80) ?? []),
+      publishedAt,
+      modifiedAt,
+      closes: true,
+      blocks: event.cuts === true && X_BLOCKING_KINDS.has(kind),
+      from,
+      to,
+      estimatedEnd: event.until === 'estimado',
+      points,
+      lines,
+      placed: 'calles',
+    });
+  }
+  // La última lectura de alguna de las dos cuentas.
+  const read = isRecord(raw.fetchedAt) ? Object.values(raw.fetchedAt).flatMap((at) => isoOrNull(at) ?? []) : [];
+  const fetchedAt = read.reduce<string | null>((last, at) => (last && Date.parse(last) >= Date.parse(at) ? last : at), null);
+  return { fetchedAt, notices };
+}
+
+/** Si solo respondió una de las dos fuentes: se guarda menos, para que la otra vuelva pronto. */
+const OFFICIAL_PARTIAL_SECONDS = 60;
+
+/**
+ * /api/official-notices: los avisos de Transporte Informa Biobío y los de X
+ * en una lista. Si una de las dos no responde van los de la otra; si
+ * ninguna, 502.
+ */
+async function officialNoticesResponse(binding: ServiceBinding | undefined, now = Date.now()): Promise<Response> {
+  if (!binding) return fail('unconfigured', 503);
+  const [site, x] = await Promise.all([collectorJson(binding, '/official-notices'), collectorJson(binding, '/x-posts')]);
+  const official = readOfficialNotices(site, now);
+  const posts = readXNotices(x, now);
+  if (!official && !posts) return fail('upstream', 502);
+  const body: OfficialNoticesBody = {
+    fetchedAt: official?.fetchedAt ?? null,
+    xFetchedAt: posts?.fetchedAt ?? null,
+    notices: [...(official?.notices ?? []), ...(posts?.notices ?? [])],
+  };
+  return json(body, 200, `public, max-age=0, s-maxage=${official && posts ? OFFICIAL_NOTICES_SECONDS : OFFICIAL_PARTIAL_SECONDS}`);
 }
 
 export interface FleetLineBody {
@@ -995,6 +1181,18 @@ export interface FrequencyDirectionBody {
    * de 0). Con la mitad o más, esa hora no tiene intervalo medido.
    */
   a?: number[];
+  /**
+   * Por hora: cuánto dura el viaje de punta a punta, mediana de los días, en
+   * segundos; 0 = sin dato (solo de /service; va si alguna hora lo tiene). La
+   * hora es la de la mitad del viaje.
+   */
+  t?: number[];
+  /**
+   * Por hora: cuántas micros andan a la vez por el sentido, en promedio
+   * (mediana de los días, con centésimas); 0 = sin dato (solo de /service; va
+   * si alguna hora lo tiene).
+   */
+  r?: number[];
   /** Paraderos del sentido, en orden (solo junto a f, l y d). */
   s?: string[];
   /**
@@ -1027,11 +1225,11 @@ function hourly(value: unknown, max: number): number[] | null {
   return Array.isArray(value) && value.length === HOURS && value.every((v) => wholeIn(v, max)) ? (value as number[]) : null;
 }
 
-/** Micros por hora, con una décima (un promedio de los días medidos). */
-function hourlyMicros(value: unknown): number[] | null {
+/** Micros por hora, con una décima (un promedio de los días medidos); `step` 100 para centésimas. */
+function hourlyMicros(value: unknown, step = 10): number[] | null {
   if (!Array.isArray(value) || value.length !== HOURS) return null;
   const ok = value.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_FREQUENCY_MICROS);
-  return ok ? value.map((v: number) => Math.round(v * 10) / 10) : null;
+  return ok ? value.map((v: number) => Math.round(v * step) / step) : null;
 }
 
 /** Primera y última pasada por paradero; si algo no calza, el sentido queda solo con su frecuencia. */
@@ -1082,9 +1280,20 @@ export function readService(raw: unknown, now = Date.now()): FrequencyBody | nul
     const m = hourlyMicros(value.m);
     const n = hourly(value.n, MAX_FREQUENCY_INTERVALS);
     const a = hourly(value.a, 100);
+    const t = hourly(value.t, MAX_TRIP_SECONDS);
+    const r = hourlyMicros(value.r, 100);
     const stops = readStopTimes(value);
     if (h.every((v) => v === 0) && !stops.f) continue;
-    body.directions[key] = { h, w, ...(m ? { m } : {}), ...(n ? { n } : {}), ...(a?.some((v) => v > 0) ? { a } : {}), ...stops };
+    body.directions[key] = {
+      h,
+      w,
+      ...(m ? { m } : {}),
+      ...(n ? { n } : {}),
+      ...(a?.some((v) => v > 0) ? { a } : {}),
+      ...(t?.some((v) => v > 0) ? { t } : {}),
+      ...(r?.some((v) => v > 0) ? { r } : {}),
+      ...stops,
+    };
   }
   return body;
 }
@@ -1634,6 +1843,13 @@ export function readAppError(raw: unknown, now = Date.now()): AppErrorBody | nul
   return body;
 }
 
+/**
+ * La foto de toda la red: el recolector la renueva con cada consulta (cada
+ * 30 s los sentidos con micros); con 10 s, a lo más una llamada al recolector
+ * cada 10 s por centro de datos.
+ */
+const NETWORK_VEHICLES_SECONDS = 10;
+
 /** El recolector guarda una versión nueva del GTFS de la app como mucho una vez al día. */
 const APP_GTFS_SECONDS = 3_600;
 /** Tres lecturas de Neon de ~2 MB: más que las fotos que el recolector tiene en memoria. */
@@ -1667,14 +1883,15 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
     '/api/speed-segments': { GET: async () => fromCollector(binding, '/segments', readSegments, SEGMENTS_SECONDS) },
     '/api/speed-status': { GET: async () => fromCollector(binding, '/status', readStatusWithSource, SPEEDS_SECONDS) },
     '/api/detours': { GET: async () => fromCollector(binding, '/detours', (raw) => readDetours(raw), DETOURS_SECONDS) },
-    '/api/official-notices': {
-      GET: async () => fromCollector(binding, '/official-notices', (raw) => readOfficialNotices(raw), OFFICIAL_NOTICES_SECONDS),
-    },
+    '/api/official-notices': { GET: async () => officialNoticesResponse(binding) },
     '/api/fleet': {
       GET: async () =>
         fromCollector(binding, '/fleet', (raw) => readFleet(raw), (body) => (body.electricPlates ? FLEET_SECONDS : FLEET_WARMING_SECONDS)),
     },
     '/api/gps-alerts': { GET: async () => fromCollector(binding, '/gps-alerts', (raw) => readGpsAlerts(raw), GPS_ALERTS_SECONDS) },
+    '/api/network-vehicles': {
+      GET: async () => fromCollector(binding, '/vehicles', (raw) => readNetworkVehicles(raw), NETWORK_VEHICLES_SECONDS),
+    },
     '/api/anomalies': { GET: async () => fromCollector(binding, '/anomalies', (raw) => readAnomalies(raw), ANOMALIES_SECONDS) },
     '/api/bypassed-stops': { GET: async () => fromCollector(binding, '/bypass', (raw) => readBypassedStops(raw), BYPASSED_SECONDS) },
     '/api/app-error': { GET: async () => fromCollector(binding, '/app-error', (raw) => readAppError(raw), APP_ERROR_SECONDS) },

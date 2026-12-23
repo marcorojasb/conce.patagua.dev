@@ -415,6 +415,10 @@ async function runScenario(
         }
         return r.fulfill({ status: 200, contentType: 'application/json', body: gpsFixture(url) });
       }
+      if (pathname === '/api/network-vehicles') {
+        // La foto del recolector vacía: el GPS va en tandas, como antes (las mismas mediciones).
+        return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ fetchedAt: Date.now(), services: {} }) });
+      }
       if (pathname === '/api/stop-arrivals') {
         return r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unconfigured"}' });
       }
@@ -443,6 +447,9 @@ async function runScenario(
       }
       if (pathname === '/api/bypassed-stops') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"days":[],"lines":[]}' });
+      }
+      if (pathname === '/api/official-notices') {
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"fetchedAt":null,"notices":[]}' });
       }
       if (pathname === '/api/app-error') {
         return r.fulfill({ status: 200, contentType: 'application/json', body: '{"network":"bench","at":null,"days":[],"bands":[],"hours":[],"bias":[],"typical":[],"p90":[],"n":[],"lines":[],"stops":{}}' });

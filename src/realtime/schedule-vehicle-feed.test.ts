@@ -69,6 +69,7 @@ describe('toMapVehicles', () => {
     expect(v).toEqual({
       id: 'gtfs-30qe#1|480',
       kind: 'estimate',
+      mode: 'micro',
       routeId: 'gtfs-30qe',
       directionId: 1,
       lat: -36.82,
@@ -82,17 +83,19 @@ describe('toMapVehicles', () => {
     });
   });
 
-  it('la que sale al intervalo medido lo dice en su globo, sin cambiar el de las otras del mismo sentido', () => {
-    const [measured, program] = toMapVehicles(
+  it('la que sale al intervalo medido o con el programa corregido lo dice en su globo, sin cambiar el de las otras del mismo sentido', () => {
+    const [measured, program, corrected] = toMapVehicles(
       [
-        sim({ id: 'gtfs-30qe#1|490', scheduleId: 'gtfs-30qe#1', routeId: 'gtfs-30qe', measured: true }),
+        sim({ id: 'gtfs-30qe#1|490', scheduleId: 'gtfs-30qe#1', routeId: 'gtfs-30qe', estimate: 'measured' }),
         sim({ id: 'gtfs-30qe#1|500', scheduleId: 'gtfs-30qe#1', routeId: 'gtfs-30qe' }),
+        sim({ id: 'gtfs-30qe#1|510', scheduleId: 'gtfs-30qe#1', routeId: 'gtfs-30qe', estimate: 'corrected' }),
       ],
       labels,
       routesById,
     );
     expect(measured.tooltip.status).toBe('Estimada con la frecuencia medida');
     expect(program.tooltip.status).toBe('Estimada según el programa');
+    expect(corrected.tooltip.status).toBe('Estimada con el programa corregido');
   });
 
   it('Biotrén: código de la línea, sin sentido, destino del patrón EFE', () => {

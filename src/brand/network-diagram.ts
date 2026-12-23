@@ -12,18 +12,19 @@
 // (route-identity.ts) y las micros urbanas van en gris, porque un corredor
 // junta decenas de líneas de colores distintos.
 
+import { biobioBridge, type BiobioBridgeId } from '../data/biobio-bridges.ts';
 import { BIOTREN_IDENTITY, INTERURBAN_IDENTITY } from '../data/route-identity.ts';
+import { bridgeCrossingText } from '../lib/bridge-crossings.ts';
 import {
   BIOTREN_BENDS,
   BIOTREN_STATIONS,
   DIAGRAM_NODES,
   EDGE_BENDS,
   BIOTREN_BADGES,
+  INTERURBAN_BYPASSES,
   BRIDGE_KEY,
-  INTERCHANGES,
   LANDMARKS,
   LEGEND,
-  MIN_CORRIDOR_ROUTES,
   NORTH_ARROW,
   STATION_LABEL_TEXT,
   STREET_LABELS,
@@ -38,7 +39,9 @@ import {
   PAPER,
   PIPE_EDGE,
   PIPE_FILL,
+  CARD_RADIUS,
   SANS,
+  TITLE_FONT,
   U,
   W,
   WATER_COLOR,
@@ -58,6 +61,7 @@ import {
   text,
   textWidth,
   withDiagramTheme,
+  wrapText,
   type DiagramBox,
   type DiagramScene,
   type DiagramStroke,
@@ -75,8 +79,11 @@ export interface NetworkDiagramData {
   source: { label: string; url: string; date: string };
   /** Recorridos urbanos del GTFS (sin interurbanos). */
   urbanRoutes: number;
-  /** Tramos de micros urbanas que se dibujan: clave de edgeKey y códigos de los recorridos. */
-  corridors: ReadonlyArray<{ edge: string; codes: readonly string[] }>;
+  /**
+   * Tramos de micros urbanas: clave de edgeKey, recorridos que lo hacen en el
+   * sentido que más tiene (el ancho) y códigos de los que lo hacen.
+   */
+  corridors: ReadonlyArray<{ edge: string; routes: number; codes: readonly string[] }>;
   /** Interurbanos por red («Interurbano Tomé»): códigos, lugares por donde pasan y dónde termina cada código. */
   interurban: ReadonlyArray<{
     network: string;
@@ -84,8 +91,12 @@ export interface NetworkDiagramData {
     paths: ReadonlyArray<readonly string[]>;
     termini: ReadonlyArray<{ node: string; codes: readonly string[] }>;
   }>;
+  /** Combinaciones con el Biotrén: un lugar y la estación a la que se camina (network-diagram-edges.ts). */
+  interchanges: ReadonlyArray<{ node: string; station: string }>;
   /** Estaciones de cada línea del Biotrén, en orden (biotren.generated.ts). */
   biotren: { L1: readonly string[]; L2: readonly string[] };
+  /** Por puente del Biobío, los recorridos que lo cruzan (src/lib/bridge-crossings.ts). */
+  bridges: ReadonlyArray<{ id: BiobioBridgeId; codes: readonly string[] }>;
 }
 
 export { DIAGRAM_MIN_TEXT, type DiagramBox, type DiagramStroke };
@@ -94,7 +105,7 @@ export { DIAGRAM_MIN_TEXT, type DiagramBox, type DiagramStroke };
 const SUBTITLES: Record<DiagramView, string> = {
   red: 'Plano esquemático: Biotrén, corredores de micros urbanas e interurbanos',
   biotren: 'Plano esquemático: las líneas L1 y L2 y sus estaciones',
-  urbanos: `Plano esquemático: los tramos con ${MIN_CORRIDOR_ROUTES} recorridos o más entre lugares clave`,
+  urbanos: 'Plano esquemático: los tramos de las micros urbanas entre lugares clave',
   interurbanos: 'Plano esquemático: los recorridos interurbanos que salen de Concepción',
 };
 
@@ -122,7 +133,7 @@ function visibleNodes(data: NetworkDiagramData): Set<string> {
   if (view === 'red') return new Set(DIAGRAM_NODES.map((n) => n.id));
   const ids = new Set<string>();
   for (const c of data.corridors) for (const id of c.edge.split('|')) ids.add(id);
-  for (const net of data.interurban) for (const places of net.paths) for (const id of places) ids.add(id);
+  for (const net of data.interurban) for (const places of net.paths) for (const id of drawnPlaces(places)) ids.add(id);
   return ids;
 }
 
@@ -318,7 +329,7 @@ function areasSvg(nodes: Set<string>): string {
         const [x, y] = at(st.xy);
         return text(x, y, st.text, { size: DIAGRAM_MIN_TEXT, italic: true, fill: MUTED, anchor: 'middle', halo: PAPER });
       });
-      return `<rect x="${fmt(x0)}" y="${fmt(y0)}" width="${fmt(x1 - x0)}" height="${fmt(y1 - y0)}" rx="8" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>${streets.join('')}`;
+      return `<rect x="${fmt(x0)}" y="${fmt(y0)}" width="${fmt(x1 - x0)}" height="${fmt(y1 - y0)}" rx="${CARD_RADIUS}" fill="${PAPER}" stroke="${INK}" stroke-width="2.5"/>${streets.join('')}`;
     })
     .join('');
 }
@@ -336,36 +347,127 @@ function bridgeMarkersSvg(): string {
   return WATER.bridges
     .map((b, i) => {
       const [x, y] = at(b.marker);
-      activeScene()?.discs.push({ what: `puente ${b.name}`, at: [x, y], r: BRIDGE_MARKER_R });
+      activeScene()?.discs.push({ what: `puente ${biobioBridge(b.id).name}`, at: [x, y], r: BRIDGE_MARKER_R });
       return bridgeMarker(x, y, i + 1);
     })
     .join('');
 }
 
+/** Ancho de la clave de los puentes: hasta la leyenda, a su derecha. */
+const BRIDGE_KEY_TEXT_WIDTH = (LEGEND[0] - BRIDGE_KEY[0]) * U - 2 * BRIDGE_MARKER_R - 6 - 18;
+
+/** Quiénes cruzan un puente, como lo dice su clave (en renglones que caben). */
+export function bridgeCrossingLines(data: NetworkDiagramData, id: BiobioBridgeId): string {
+  const codes = data.bridges.find((b) => b.id === id)?.codes ?? [];
+  return wrapText(bridgeCrossingText(codes, biobioBridge(id).otherwise), DIAGRAM_MIN_TEXT, BRIDGE_KEY_TEXT_WIDTH);
+}
+
 /** Clave de los puentes: número, nombre y quiénes lo cruzan. */
-function bridgeKeySvg(): string {
+function bridgeKeySvg(data: NetworkDiagramData): string {
   const [x0, y0] = at(BRIDGE_KEY);
   const lh = DIAGRAM_MIN_TEXT * 1.15;
   // Mismo título y ritmo que la leyenda.
-  const parts = [text(x0, y0, 'Puentes', { size: 18, weight: 700, halo: PAPER })];
+  const parts = [text(x0, y0, 'Puentes', { size: 18, ...TITLE_FONT, halo: PAPER })];
   let y = y0 + 30;
   WATER.bridges.forEach((b, i) => {
+    const crossing = bridgeCrossingLines(data, b.id);
     parts.push(
       bridgeMarker(x0 + BRIDGE_MARKER_R, y - 6, i + 1),
-      text(x0 + 2 * BRIDGE_MARKER_R + 6, y, b.name, { size: DIAGRAM_MIN_TEXT, weight: 700, halo: PAPER }),
-      text(x0 + 2 * BRIDGE_MARKER_R + 6, y + lh, b.crossing, { size: DIAGRAM_MIN_TEXT, fill: MUTED, halo: PAPER }),
+      text(x0 + 2 * BRIDGE_MARKER_R + 6, y, biobioBridge(b.id).name, { size: DIAGRAM_MIN_TEXT, weight: 700, halo: PAPER }),
+      text(x0 + 2 * BRIDGE_MARKER_R + 6, y + lh, crossing, { size: DIAGRAM_MIN_TEXT, fill: MUTED, halo: PAPER }),
     );
-    y += lh * (1 + b.crossing.split('\n').length) + 6;
+    y += lh * (1 + crossing.split('\n').length) + 6;
   });
   return `<g>${parts.join('')}</g>`;
 }
 
-function corridorsSvg(data: NetworkDiagramData): string {
-  const items = data.corridors.map((c) => {
+/** Cuántas redes interurbanas van por un segmento de grilla (sobre la misma recta, traslapadas). */
+function interurbanCounter(data: NetworkDiagramData): (p: GridPoint, q: GridPoint) => number {
+  const nets = data.interurban.map((net) => net.paths.map((places) => pathGridPoints(places)));
+  const EPS = 1e-6;
+  const along = (p: GridPoint, q: GridPoint, c: GridPoint, d: GridPoint) => {
+    const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+    const cross = (v: GridPoint) => (v[0] - p[0]) * dy - (v[1] - p[1]) * dx;
+    if (Math.abs(cross(c)) > EPS || Math.abs(cross(d)) > EPS) return false;
+    const len2 = dx * dx + dy * dy;
+    const t = (v: GridPoint) => ((v[0] - p[0]) * dx + (v[1] - p[1]) * dy) / len2;
+    return Math.min(Math.max(t(c), t(d)), 1) - Math.max(Math.min(t(c), t(d)), 0) > EPS;
+  };
+  return (p, q) => nets.filter((paths) => paths.some((pts) => pts.slice(1).some((d, i) => along(p, q, pts[i], d)))).length;
+}
+
+/**
+ * Tubos de los corredores. Dos tramos que el trazado lleva por los mismos
+ * puntos (la misma calle) van en un solo tubo con la suma de sus recorridos:
+ * cada tramo se parte en cada punto de otro que cae sobre él y se dibuja por
+ * pedazos del mismo ancho. Donde van interurbanos por dentro, el tubo es al
+ * menos tan ancho como ellos, para que se vea que también pasan micros.
+ */
+function corridorRuns(data: NetworkDiagramData): Array<{ edge: string; points: GridPoint[]; routes: number; width: number }> {
+  const lines = data.corridors.map((c) => {
     const [a, b] = c.edge.split('|');
-    const points = edgeGridPoints(a, b).map(at);
-    const w = pipeWidth(c.codes.length);
-    pushStroke(`tramo ${c.edge}`, points, w + 2 * PIPE_CASING);
+    return { c, points: edgeGridPoints(a, b) };
+  });
+  const vertices = lines.flatMap((l) => l.points);
+  const EPS = 1e-6;
+  const split = (points: readonly GridPoint[]): GridPoint[] => {
+    const out: GridPoint[] = [points[0]];
+    for (let i = 1; i < points.length; i++) {
+      const [p, q] = [points[i - 1], points[i]];
+      const d = [q[0] - p[0], q[1] - p[1]];
+      const len2 = d[0] * d[0] + d[1] * d[1];
+      const inner = vertices
+        .map((v) => ({ v, t: ((v[0] - p[0]) * d[0] + (v[1] - p[1]) * d[1]) / len2 }))
+        .filter(({ v, t }) => t > EPS && t < 1 - EPS && Math.abs((v[0] - p[0]) * d[1] - (v[1] - p[1]) * d[0]) < EPS)
+        .sort((x, y) => x.t - y.t);
+      for (const { v } of inner) if (!samePoint(out[out.length - 1], v)) out.push(v);
+      out.push(q);
+    }
+    return out;
+  };
+  const pieces = lines.map((l) => ({ c: l.c, points: split(l.points) }));
+  const total = new Map<string, number>();
+  for (const { c, points } of pieces) {
+    const seen = new Set<string>();
+    for (let i = 1; i < points.length; i++) {
+      const key = segKey(points[i - 1], points[i]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      total.set(key, (total.get(key) ?? 0) + c.routes);
+    }
+  }
+  const interurban = interurbanCounter(data);
+  const widthOf = (p: GridPoint, q: GridPoint) => {
+    const k = interurban(p, q);
+    return Math.max(pipeWidth(total.get(segKey(p, q))!), k ? k * (INTERURBAN_WIDTH + 2.5) - 0.5 : 0);
+  };
+  const runs: Array<{ edge: string; points: GridPoint[]; routes: number; width: number }> = [];
+  for (const { c, points } of pieces) {
+    let run: GridPoint[] = [points[0]];
+    let routes = total.get(segKey(points[0], points[1]))!;
+    let width = widthOf(points[0], points[1]);
+    for (let i = 1; i < points.length; i++) {
+      const here = total.get(segKey(points[i - 1], points[i]))!;
+      const w = widthOf(points[i - 1], points[i]);
+      if (w !== width) {
+        runs.push({ edge: c.edge, points: run, routes, width });
+        run = [points[i - 1]];
+        routes = here;
+        width = w;
+      }
+      routes = Math.max(routes, here);
+      run.push(points[i]);
+    }
+    runs.push({ edge: c.edge, points: run, routes, width });
+  }
+  return runs;
+}
+
+function corridorsSvg(data: NetworkDiagramData): string {
+  const items = corridorRuns(data).map((r) => {
+    const points = r.points.map(at);
+    const w = r.width;
+    pushStroke(`tramo ${r.edge}`, points, w + 2 * PIPE_CASING);
     return { d: pathOf(points), w };
   });
   const casing = items.map((i) => `<path d="${i.d}" stroke-width="${fmt(i.w + 2 * PIPE_CASING)}"/>`).join('');
@@ -382,15 +484,49 @@ const segKey = (p: GridPoint, q: GridPoint) => {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
 };
 
+/** El paso de largo (INTERURBAN_BYPASSES) que empieza en `places[start]`, si hay uno: sus puntos en ese sentido y cuántos lugares cubre. */
+function bypassAt(places: readonly string[], start: number): { points: readonly GridPoint[]; length: number } | null {
+  for (const b of INTERURBAN_BYPASSES) {
+    const run = places.slice(start, start + b.places.length).join('>');
+    if (run === b.places.join('>')) return { points: b.points, length: b.places.length };
+    if (run === [...b.places].reverse().join('>')) return { points: [...b.points].reverse(), length: b.places.length };
+  }
+  return null;
+}
+
+/** Lugares que se dibujan en el camino de un interurbano: sin los que pasa de largo. */
+function drawnPlaces(places: readonly string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < places.length; ) {
+    const bypass = bypassAt(places, i);
+    out.push(places[i]);
+    i += bypass ? bypass.length - 1 : 1;
+  }
+  return out;
+}
+
 /** Puntos de grilla de un recorrido interurbano por sus lugares, sin repetir las esquinas. */
 function pathGridPoints(places: readonly string[]): GridPoint[] {
   const points: GridPoint[] = [];
-  for (let i = 1; i < places.length; i++) {
-    const edge = edgeGridPoints(places[i - 1], places[i]);
+  const add = (run: readonly GridPoint[]) => {
     const last = points[points.length - 1];
+    if (!last) {
+      points.push(...run);
+      return;
+    }
     // Al cruzar un área se llega por una entrada y se sale por otra: se unen por adentro (queda tapado).
-    if (last && (last[0] !== edge[0][0] || last[1] !== edge[0][1])) points.push(...autoBend(last, edge[0]).slice(1));
-    points.push(...(i === 1 ? edge : edge.slice(1)));
+    if (last[0] !== run[0][0] || last[1] !== run[0][1]) points.push(...autoBend(last, run[0]).slice(1));
+    points.push(...run.slice(1));
+  };
+  for (let i = 0; i < places.length - 1; ) {
+    const bypass = bypassAt(places, i);
+    if (bypass) {
+      add(bypass.points);
+      i += bypass.length - 1;
+    } else {
+      add(edgeGridPoints(places[i], places[i + 1]));
+      i += 1;
+    }
   }
   return points;
 }
@@ -399,34 +535,96 @@ function sortedNetworks(data: NetworkDiagramData) {
   return [...data.interurban].sort((x, y) => NETWORK_ORDER.indexOf(x.network) - NETWORK_ORDER.indexOf(y.network));
 }
 
+type GridPath = readonly GridPoint[];
+
+const samePoint = (p: GridPoint | undefined, q: GridPoint | undefined) => !!p && !!q && p[0] === q[0] && p[1] === q[1];
+
+/** Ángulo con signo de `v` respecto de `d`, en radianes: positivo si gira a la derecha en el afiche (y hacia abajo). */
+function turn(d: readonly [number, number], v: readonly [number, number]): number {
+  return Math.atan2(d[0] * v[1] - d[1] * v[0], d[0] * v[0] + d[1] * v[1]);
+}
+
+/**
+ * Cuánto a la derecha (positivo) o a la izquierda va un camino respecto del
+ * otro en un tramo que comparten, del punto `a` al `b`: donde se separan,
+ * hacia adelante o, si van juntos hasta el final, hacia atrás. Así, dos
+ * interurbanos que van juntos se ordenan para no cruzarse donde se abren.
+ */
+function sideAgainst(mine: GridPath, other: GridPath, a: GridPoint, b: GridPoint): number {
+  const along = (path: GridPath): GridPath | null => {
+    for (let i = 1; i < path.length; i++) {
+      if (samePoint(path[i - 1], a) && samePoint(path[i], b)) return path;
+      if (samePoint(path[i - 1], b) && samePoint(path[i], a)) return [...path].reverse();
+    }
+    return null;
+  };
+  const p = along(mine);
+  const q = along(other);
+  if (!p || !q) return 0;
+  const i = p.findIndex((pt, k) => samePoint(pt, a) && samePoint(p[k + 1], b));
+  const j = q.findIndex((pt, k) => samePoint(pt, a) && samePoint(q[k + 1], b));
+  const dir = (from: GridPoint, to: GridPoint): [number, number] => [to[0] - from[0], to[1] - from[1]];
+  // Hacia adelante: el primer punto donde dejan de coincidir.
+  for (let k = 1; ; k++) {
+    const pn = p[i + 1 + k];
+    const qn = q[j + 1 + k];
+    if (!pn || !qn) break;
+    if (!samePoint(pn, qn)) {
+      const at = p[i + k];
+      const d = dir(p[i + k - 1], at);
+      return Math.sign(turn(d, dir(at, pn)) - turn(d, dir(at, qn)));
+    }
+  }
+  // Hacia atrás: de dónde viene cada uno.
+  for (let k = 1; ; k++) {
+    const pp = p[i - k];
+    const qp = q[j - k];
+    if (!pp || !qp) return 0;
+    if (!samePoint(pp, qp)) {
+      const at = p[i - k + 1];
+      const back = dir(p[i - k + 2], at);
+      // Visto hacia atrás, el que se va a la derecha viene por la izquierda.
+      return -Math.sign(turn(back, dir(at, pp)) - turn(back, dir(at, qp)));
+    }
+  }
+}
+
 function interurbanSvg(data: NetworkDiagramData): string {
-  // Por segmento de grilla, qué redes pasan: si van dos, se corren a cada lado del eje.
   const networks = sortedNetworks(data);
-  const bySegment = new Map<string, string[]>();
-  for (const net of networks) {
-    for (const places of net.paths) {
-      const pts = pathGridPoints(places);
+  const drawn = networks.map((net) => ({ net, paths: net.paths.map((places) => pathGridPoints(places)) }));
+  // Por segmento de grilla, qué redes pasan y en qué sentido se mide su lado:
+  // el del primer camino que lo recorre. Si van dos o más, se ordenan de
+  // izquierda a derecha según hacia dónde se abren y se corren a cada lado del eje.
+  const bySegment = new Map<string, { a: GridPoint; b: GridPoint; users: Array<{ network: string; path: GridPath }> }>();
+  for (const { net, paths } of drawn) {
+    for (const pts of paths) {
       for (let i = 1; i < pts.length; i++) {
         const key = segKey(pts[i - 1], pts[i]);
-        const list = bySegment.get(key) ?? [];
-        if (!list.includes(net.network)) list.push(net.network);
-        bySegment.set(key, list);
+        const seg = bySegment.get(key) ?? { a: pts[i - 1], b: pts[i], users: [] };
+        if (!seg.users.some((u) => u.network === net.network)) seg.users.push({ network: net.network, path: pts });
+        bySegment.set(key, seg);
       }
     }
   }
+  const order = new Map<string, string[]>();
+  for (const [key, seg] of bySegment) {
+    const sorted = [...seg.users].sort((x, y) => sideAgainst(x.path, y.path, seg.a, seg.b));
+    order.set(key, sorted.map((u) => u.network));
+  }
   const step = INTERURBAN_WIDTH + 2.5;
   const groups: string[] = [];
-  for (const net of networks) {
+  for (const { net, paths: netPaths } of drawn) {
     const paths: string[] = [];
-    for (const places of net.paths) {
-      const pts = pathGridPoints(places);
+    for (const pts of netPaths) {
       const segments: Segment[] = [];
       for (let i = 1; i < pts.length; i++) {
         const key = segKey(pts[i - 1], pts[i]);
-        const list = bySegment.get(key)!;
-        const canonical = (list.indexOf(net.network) - (list.length - 1) / 2) * step;
-        const forward = key.startsWith(`${pts[i - 1][0]},${pts[i - 1][1]}|`);
-        segments.push({ from: at(pts[i - 1]), to: at(pts[i]), offset: forward ? canonical : -canonical });
+        const list = order.get(key)!;
+        const seg = bySegment.get(key)!;
+        // Corrimiento a la derecha del sentido del segmento (offsetPolyline corre a la derecha en el afiche).
+        const right = (list.indexOf(net.network) - (list.length - 1) / 2) * step;
+        const forward = samePoint(seg.a, pts[i - 1]);
+        segments.push({ from: at(pts[i - 1]), to: at(pts[i]), offset: forward ? right : -right });
       }
       const line = offsetPolyline(segments);
       pushStroke(`interurbano ${net.codes.join(' ')}`, line, INTERURBAN_WIDTH);
@@ -453,9 +651,9 @@ function biotrenSvg(data: NetworkDiagramData): string {
     .join('');
 }
 
-function interchangesSvg(): string {
+function interchangesSvg(data: NetworkDiagramData): string {
   if (view !== 'red') return '';
-  return INTERCHANGES.map(({ node: id, station: name }) => {
+  return data.interchanges.map(({ node: id, station: name }) => {
     const points = [at(endpoint(id, name)), at(station(name).xy)];
     pushStroke(`combinación ${id}`, points, 10);
     const d = pathOf(points);
@@ -468,9 +666,9 @@ const CITY_IDS = new Set(['centro', 'talcahuano', 'colon-hualpen', 'penco', 'tom
 const sameName = (a: string, b: string) => a.replace(/\n/g, ' ').toLowerCase() === b.toLowerCase();
 
 /** Lugares clave que comparten nombre con su estación: el rótulo va una sola vez, del lado de la estación. */
-function mergedLabels(): Map<string, string> {
+function mergedLabels(data: NetworkDiagramData): Map<string, string> {
   const merged = new Map<string, string>();
-  for (const { node: id, station: name } of INTERCHANGES) if (sameName(node(id).name, name)) merged.set(name, id);
+  for (const { node: id, station: name } of data.interchanges) if (sameName(node(id).name, name)) merged.set(name, id);
   return merged;
 }
 
@@ -480,7 +678,10 @@ const placeStyle = (id: string): TextOptions =>
 /** Separación del rótulo de un lugar: más si le llega un tubo ancho. */
 function labelGap(data: NetworkDiagramData, id: string): number {
   let widest = 0;
-  for (const c of data.corridors) if (c.edge.split('|').includes(id)) widest = Math.max(widest, pipeWidth(c.codes.length));
+  const xy = node(id).xy;
+  for (const r of corridorRuns(data)) {
+    if (samePoint(r.points[0], xy) || samePoint(r.points[r.points.length - 1], xy)) widest = Math.max(widest, r.width);
+  }
   return Math.max(12, widest / 2 + PIPE_CASING + 4);
 }
 
@@ -488,7 +689,7 @@ function nodesSvg(data: NetworkDiagramData, nodes: Set<string>): string {
   const discs: string[] = [];
   const labels: string[] = [];
   // En la red, el lugar que comparte nombre con su estación lo nombra la estación.
-  const merged = new Set(view === 'red' ? mergedLabels().values() : []);
+  const merged = new Set(view === 'red' ? mergedLabels(data).values() : []);
   for (const n of DIAGRAM_NODES) {
     if (n.junction || !nodes.has(n.id)) continue;
     const p = at(n.xy);
@@ -516,7 +717,7 @@ function nodesSvg(data: NetworkDiagramData, nodes: Set<string>): string {
 function stationsSvg(data: NetworkDiagramData): string {
   const discs: string[] = [];
   const labels: string[] = [];
-  const merged = mergedLabels();
+  const merged = mergedLabels(data);
   const seen = new Set<string>();
   for (const line of ['L1', 'L2'] as const) {
     for (const name of data.biotren[line]) {
@@ -532,7 +733,7 @@ function stationsSvg(data: NetworkDiagramData): string {
           : `<circle cx="${fmt(p[0])}" cy="${fmt(p[1])}" r="5" fill="${PAPER}" stroke="${lineColor(BIOTREN_IDENTITY[line])}" stroke-width="2.5"/>`,
       );
       // En la red, la estación de un área (Concepción) la nombra el área; solo, va como ciudad.
-      const area = INTERCHANGES.find((c) => c.station === name && node(c.node).area);
+      const area = data.interchanges.find((c) => c.station === name && node(c.node).area);
       if (area && view === 'red') continue;
       const place = merged.get(name) ?? area?.node;
       const content = STATION_LABEL_TEXT[name] ?? name;
@@ -594,18 +795,21 @@ function legendSvg(data: NetworkDiagramData): string {
   let y = LEGEND[1] * U;
   const row = 30;
   const heading = (t: string) => {
-    parts.push(text(x0, y, t, { size: 18, weight: 700 }));
+    parts.push(text(x0, y, t, { size: 18, ...TITLE_FONT }));
     y += row;
   };
   const sampleX = x0 + 50;
+  const right = W - 3 * U;
 
   if (showsBiotren()) {
     heading('Biotrén');
     for (const line of ['L1', 'L2'] as const) {
       const stations = data.biotren[line];
       const b = badge(x0, y - 6, line, lineColor(BIOTREN_IDENTITY[line]));
-      parts.push(b.svg, text(x0 + 50, y, `${stations[0]} a\n${stations[stations.length - 1]}`, { size: DIAGRAM_MIN_TEXT }));
-      y += row + DIAGRAM_MIN_TEXT * 1.15;
+      // De punta a punta, partido por su ancho medido.
+      const ends = wrapText(`${stations[0]} a ${stations[stations.length - 1]}`, DIAGRAM_MIN_TEXT, right - sampleX);
+      parts.push(b.svg, text(sampleX, y, ends, { size: DIAGRAM_MIN_TEXT }));
+      y += row + DIAGRAM_MIN_TEXT * 1.15 * (ends.split('\n').length - 1);
     }
     parts.push(
       `<circle cx="${fmt(x0 + 18)}" cy="${fmt(y - 6)}" r="5" fill="${PAPER}" stroke="${lineColor(BIOTREN_IDENTITY.L1)}" stroke-width="2.5"/>`,
@@ -627,9 +831,9 @@ function legendSvg(data: NetworkDiagramData): string {
 
   if (showsCorridors()) {
     heading('Micros urbanas');
-    parts.push(text(x0, y - 4, 'Recorridos que pasan por el tramo', { size: DIAGRAM_MIN_TEXT, fill: MUTED }));
+    parts.push(text(x0, y - 4, 'Recorridos por sentido en el tramo', { size: DIAGRAM_MIN_TEXT, fill: MUTED }));
     y += row;
-    for (const t of PIPE_TIERS.filter((tier) => tier.min >= 4)) {
+    for (const t of PIPE_TIERS) {
       parts.push(pipeSample(x0 + 6, y - 6, 30, t.width), text(sampleX, y, t.label, { size: DIAGRAM_MIN_TEXT }));
       y += row;
     }
@@ -650,7 +854,6 @@ function legendSvg(data: NetworkDiagramData): string {
     return parts.join('');
   }
   heading('Interurbanos');
-  const right = W - 3 * U;
   for (const net of sortedNetworks(data)) {
     let x = x0;
     for (const code of net.codes) {
@@ -693,8 +896,8 @@ function footerText(data: NetworkDiagramData, date: string): string {
   }
   const what = view === 'red' ? 'estaciones del Biotrén y costa\nde OpenStreetMap' : 'costa y río\nde OpenStreetMap';
   return (
-    `Fuente: ${data.source.label} (copia del ${date}; ${data.urbanRoutes} recorridos urbanos), ${what} ${osm}. Plano esquemático, sin escala: muestra los tramos con ${MIN_CORRIDOR_ROUTES} recorridos\n` +
-    'urbanos o más entre lugares clave. Detalle de cada línea, horarios y llegadas en conce.patagua.dev'
+    `Fuente: ${data.source.label} (copia del ${date}; ${data.urbanRoutes} recorridos urbanos), ${what} ${osm}. Plano esquemático, sin escala: cada tramo entre lugares\n` +
+    'clave que hace algún recorrido urbano, más ancho cuantos más lo hacen en un mismo sentido. Detalle de cada línea,\nhorarios y llegadas en conce.patagua.dev'
   );
 }
 
@@ -757,7 +960,7 @@ export function networkDiagramAlt(data: NetworkDiagramData, v: DiagramView = 're
   if (v === 'biotren') {
     return `Plano esquemático del Biotrén del Gran Concepción: L1 ${n.L1[0]} – ${n.L1[n.L1.length - 1]} (${n.L1.length} estaciones) y L2 ${n.L2[0]} – ${n.L2[n.L2.length - 1]} (${n.L2.length} estaciones).`;
   }
-  if (v === 'urbanos') return `Plano esquemático de las micros urbanas del Gran Concepción: ${data.corridors.length} tramos con ${MIN_CORRIDOR_ROUTES} recorridos o más entre lugares clave.`;
+  if (v === 'urbanos') return `Plano esquemático de las micros urbanas del Gran Concepción: ${data.corridors.length} tramos entre lugares clave, con su ancho según los recorridos por sentido.`;
   if (v === 'interurbanos') {
     return `Plano esquemático de los interurbanos del Gran Concepción: ${sortedNetworks(data)
       .map((net) => `${net.codes.join(', ')} ${networkDestination(net)}`)
@@ -788,13 +991,13 @@ function drawNetworkDiagram(all: NetworkDiagramData, v: DiagramView): string {
       corridorsSvg(data) +
       interurbanSvg(data) +
       biotrenSvg(data) +
-      `<g fill="none" stroke-linecap="round">${interchangesSvg()}</g>` +
+      `<g fill="none" stroke-linecap="round">${interchangesSvg(data)}</g>` +
       areasSvg(nodes) +
       biotrenBadgesSvg() +
       bridgeMarkersSvg() +
       streetLabelsSvg(data) +
       landmarksSvg(nodes) +
-      bridgeKeySvg() +
+      bridgeKeySvg(all) +
       northArrowSvg() +
       stationsSvg(data) +
       nodesSvg(data, nodes) +

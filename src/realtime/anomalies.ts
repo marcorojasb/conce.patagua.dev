@@ -14,23 +14,21 @@
 //   línea por línea.
 //
 // El Worker la guarda 60 s. Se pide al abrir el visor (la lee el chip de
-// avisos del mapa) y de nuevo pasados ANOMALIES_IDLE_REFRESH_MS con la
-// pestaña a la vista; con la ficha de avisos, la de una línea o un paradero, o
-// la capa de velocidad prendidas, o mientras haya algo que decir (un taco, una
-// línea que no pasa, la fuente sin GPS), pasados ANOMALIES_REFRESH_MS. Todos los que
-// la leen comparten una sola copia y una sola consulta. Si falla, no hay nada
-// que decir: nunca se inventa un taco ni una línea que no pasa.
+// avisos del mapa) y de nuevo pasados ANOMALIES_REFRESH_MS con la pestaña a la
+// vista, cada vez que el recolector evalúa (desde el 23-12-2026; antes, con
+// el chip solo y nada que decir, cada 10 min). Todos los que la leen
+// comparten una sola copia y una sola consulta. Si falla, no hay nada que
+// decir: nunca se inventa un taco ni una línea que no pasa.
 
 import { useEffect, useSyncExternalStore } from 'react';
 
 /** Cada cuánto evalúa el recolector: más seguido solo gasta llamadas al Worker. */
 export const ANOMALIES_REFRESH_MS = 5 * 60_000;
-/** Solo el chip del mapa. */
-export const ANOMALIES_IDLE_REFRESH_MS = 10 * 60_000;
 /**
  * Una evaluación más vieja que esto no dice nada de ahora. Llega con hasta
- * ~6 min (una cada 5 min y 60 s en el Worker); con el chip solo, a lo más
- * ~17 min antes de la siguiente consulta: así no se apaga entre una y otra.
+ * ~6 min (una cada 5 min y 60 s en el Worker) y llega a ~12 min antes de la
+ * siguiente consulta: así no se apaga entre una y otra, ni si falta una
+ * evaluación.
  */
 export const ANOMALIES_MAX_AGE_MS = 20 * 60_000;
 
@@ -188,42 +186,24 @@ function load(): Promise<void> {
   return inFlight;
 }
 
-/** Cuántos la leen, por cada cuánto la quieren: manda el más apurado. */
-const wanted = new Map<number, number>();
+/** Cuántos la leen. */
+let users = 0;
 let timer: number | undefined;
 
-function refreshMs(): number {
-  return anomaliesRefreshMs(Math.min(...wanted.keys()), anomalies);
-}
-
-/**
- * Cada cuánto releerla: lo que pide el más apurado y, mientras la última
- * evaluación dice algo que el visor muestra (un taco, una línea que no pasa o
- * la fuente sin GPS), cada vez que evalúa el recolector, para saber antes si
- * crece o termina.
- */
-export function anomaliesRefreshMs(wanted: number, last: Anomalies | null): number {
-  const speaking = last != null && (last.outage || last.tacos.length > 0 || last.lines.some((l) => l.kind === 'no-pasa' && !l.universal));
-  return speaking ? Math.min(wanted, ANOMALIES_REFRESH_MS) : wanted;
-}
-
 function refreshIfOld(): void {
-  if (wanted.size > 0 && !document.hidden && Date.now() - loadedAt >= refreshMs()) void load();
+  if (users > 0 && !document.hidden && Date.now() - loadedAt >= ANOMALIES_REFRESH_MS) void load();
 }
 
-function startRefreshing(every: number): () => void {
-  const first = wanted.size === 0;
-  wanted.set(every, (wanted.get(every) ?? 0) + 1);
-  if (first) {
+function startRefreshing(): () => void {
+  users += 1;
+  if (users === 1) {
     timer = window.setInterval(refreshIfOld, 60_000);
     document.addEventListener('visibilitychange', refreshIfOld);
   }
   refreshIfOld();
   return () => {
-    const left = (wanted.get(every) ?? 1) - 1;
-    if (left > 0) wanted.set(every, left);
-    else wanted.delete(every);
-    if (wanted.size === 0) {
+    users -= 1;
+    if (users === 0) {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refreshIfOld);
     }
@@ -241,11 +221,10 @@ const getAnomalies = () => anomalies;
 
 /**
  * La última evaluación que llegó (null mientras no llega o si falla); quien la
- * usa mira su edad con currentAnomalies. `every`: cada cuánto la quiere al
- * día; sin `enabled`, no la pide.
+ * usa mira su edad con currentAnomalies. Sin `enabled`, no la pide.
  */
-export function useAnomalies(enabled = true, every = ANOMALIES_REFRESH_MS): Anomalies | null {
-  useEffect(() => (enabled ? startRefreshing(every) : undefined), [enabled, every]);
+export function useAnomalies(enabled = true): Anomalies | null {
+  useEffect(() => (enabled ? startRefreshing() : undefined), [enabled]);
   return useSyncExternalStore(subscribe, getAnomalies, getAnomalies);
 }
 

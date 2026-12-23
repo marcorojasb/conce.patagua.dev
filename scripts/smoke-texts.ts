@@ -11,6 +11,9 @@
 //   SMOKE_TEXTS_ONLY=avisos,wiki-ferias npm run smoke:texts
 //   npm run smoke:texts -- --update-baseline        # saca de la base lo que ya se arregló
 //
+// En cada pantalla mira además que ningún texto quede montado sobre otro y que
+// nada la haga correrse de lado (scripts/lib/layout-checks.ts).
+//
 // Informe con todos los bloques que pasan del tope en .cache/smoke-texts/report.md.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,6 +21,7 @@ import path from 'node:path';
 import type { Page } from 'playwright';
 import { FERIA_SUNDAY } from '../src/realtime/gps-detours-feria.fixtures.ts';
 import { PODA_SATURDAY } from '../src/realtime/official-notices.fixtures.ts';
+import { slidesSideways, stackedTexts } from './lib/layout-checks.ts';
 import { gotoApp, launchBrowser, openSession, startDevServer, wait, type OpenOptions } from './lib/smoke-harness.ts';
 import { textExcess, textKey, TEXT_LIMITS, type TextZone } from './lib/text-budget.ts';
 import { DATA, UI } from './lib/ui-contract.ts';
@@ -60,6 +64,17 @@ async function startGuide(page: Page): Promise<void> {
   await page.locator(DATA.guideIsland).waitFor({ timeout: 15_000 });
 }
 
+/** Baja la hoja del teléfono hasta la asomada, arrastrando su manija. */
+async function peekSheet(page: Page): Promise<void> {
+  const box = await page.getByRole('button', { name: /Expandir panel|Reducir panel/ }).first().boundingBox();
+  if (!box) throw new Error('sin manija de la hoja');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 160, { steps: 8 });
+  await page.mouse.up();
+  await page.locator('[data-surface][data-snap="peek"]').waitFor();
+}
+
 /**
  * Las pantallas que se miden: cada ficha y panel del visor con los estados que
  * más texto ponen (avisos de cada tipo, desvíos, tacos, en vivo) y cada artículo
@@ -67,6 +82,15 @@ async function startGuide(page: Page): Promise<void> {
  */
 const STATES: State[] = [
   { id: 'inicio', url: '/', ready: (page) => page.locator(DATA.microsControl).first().waitFor() },
+  {
+    id: 'inicio-favoritos',
+    url: '/',
+    async ready(page) {
+      await page.evaluate(() => localStorage.setItem('conce.favoritos', JSON.stringify({ lines: ['30QE', '201'], stops: ['gtfs-stop-37477'] })));
+      await page.reload({ waitUntil: 'load' });
+      await page.locator('[data-start-favorites]').waitFor();
+    },
+  },
   { id: 'bienvenida', url: '/', options: { welcome: true }, ready: (page) => page.getByRole('region', { name: UI.welcome }).waitFor() },
   {
     id: 'capas',
@@ -90,7 +114,35 @@ const STATES: State[] = [
   { id: 'linea-20nf-sin-frecuencia', url: '/?route=20NF', ready: surfaceShows(/Sentidos/) },
   { id: 'linea-401-flota', url: '/?route=401', options: { fleet: 'fixtures' }, ready: surfaceShows(/Flota/) },
   { id: 'paradero-en-vivo', url: '/?stop=gtfs-stop-37477', options: { live: 'withBuses' }, ready: (page) => page.locator('[data-live-state="live"]').first().waitFor({ timeout: 15_000 }) },
+  {
+    id: 'linea-30qe-asomada',
+    url: '/?route=30QE',
+    async ready(page) {
+      await surfaceShows(/Sentidos/)(page);
+      await peekSheet(page);
+      await page.locator('[data-sheet-summary]').waitFor();
+    },
+  },
+  {
+    id: 'paradero-asomada',
+    url: '/?stop=gtfs-stop-37477',
+    options: { live: 'withBuses' },
+    async ready(page) {
+      await page.locator('[data-live-state="live"]').first().waitFor({ timeout: 15_000 });
+      await peekSheet(page);
+      await page.locator('[data-sheet-summary] [data-next-live="live"]').waitFor();
+    },
+  },
   { id: 'paradero-medido', url: '/?stop=gtfs-stop-37520', options: { frequency: 'fixtures' }, ready: surfaceShows(/Más tarde|Próximas pasadas/) },
+  {
+    id: 'paradero-buscar',
+    url: '/?stop=gtfs-stop-37477',
+    options: { live: 'withBuses' },
+    async ready(page) {
+      await page.locator('[data-stop-search]').click();
+      await page.locator('[data-stop-search-field] input').fill('hualqui');
+    },
+  },
   { id: 'paradero-desvio-repite', url: '/?stop=gtfs-stop-39547', options: { detours: 'repeating' }, ready: surfaceShows(/GPS/) },
   { id: 'paradero-desvio-habitual', url: '/?stop=gtfs-stop-39547', options: { detours: 'habitual' }, ready: surfaceShows(/GPS/) },
   { id: 'paradero-otra-calle', url: '/?stop=gtfs-stop-42315', options: { bypassed: 'fixtures', live: 'bypassed' }, ready: surfaceShows(/otra calle/) },
@@ -175,8 +227,13 @@ const STATES: State[] = [
 
 // Cada artículo del wiki, leído de su registro (sin cargar React).
 const WIKI_SLUGS = [...readFileSync(path.join(ROOT, 'src/wiki/articles.ts'), 'utf8').matchAll(/slug: '([^']+)'/g)].map((m) => m[1]);
-for (const slug of ['', ...WIKI_SLUGS]) {
-  STATES.push({ id: `wiki-${slug || 'portada'}`, url: `/wiki${slug ? `/${slug}` : ''}`, ready: (page) => page.locator('main h1').first().waitFor() });
+// Y las páginas que no son artículos: una categoría y «Cambios recientes» (src/wiki/wiki-pages.tsx).
+for (const slug of ['', ...WIKI_SLUGS, 'categoria:urbanos', 'cambios-recientes']) {
+  STATES.push({
+    id: `wiki-${slug.replace(':', '-') || 'portada'}`,
+    url: `/wiki${slug ? `/${slug}` : ''}`,
+    ready: (page) => page.locator('main h1').first().waitFor(),
+  });
 }
 
 interface Measured {
@@ -199,8 +256,9 @@ function measure(page: Page): Promise<Measured[]> {
       const node = walker.currentNode as Text;
       if (!node.textContent?.trim()) continue;
       const parent = node.parentElement;
-      // Lo que solo oye un lector de pantalla no es texto de la pantalla, ni los créditos del mapa.
-      if (!parent || parent.closest('script,style,noscript,.sr-only,[aria-hidden="true"],.leaflet-control-attribution')) continue;
+      // Lo que solo oye un lector de pantalla no es texto de la pantalla, ni los créditos del mapa, ni las
+      // llamadas a una fuente del wiki («[3]»: un número que lleva a «Referencias», no palabras que leer).
+      if (!parent || parent.closest('script,style,noscript,.sr-only,[aria-hidden="true"],.leaflet-control-attribution,.wiki-cite')) continue;
       let block: Element | null = parent;
       while (block && block !== document.body && !isBlock(block)) block = block.parentElement;
       if (!block) continue;
@@ -240,6 +298,7 @@ async function run(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const server = startDevServer(Number(process.env.SMOKE_PORT ?? 5178));
   const findings = new Map<string, Finding>();
+  const layout: string[] = [];
   let measured = 0;
   let browser = null;
   try {
@@ -267,6 +326,9 @@ async function run(): Promise<void> {
             findings.set(key, { key, state: state.id, zone: block.zone, words: excess.words, sentences: excess.sentences, text: block.text });
           }
         }
+        // Con lo plegado ya abierto: nada montado sobre otro texto ni más ancho que el teléfono.
+        for (const pair of await stackedTexts(page.locator('body'))) layout.push(`[${state.id}] textos encimados: ${pair}`);
+        for (const slide of await slidesSideways(page)) layout.push(`[${state.id}] se corre de lado: ${slide}`);
         if (session.unexpected.length > 0) throw new Error(`Unexpected /api requests: ${session.unexpected.join(', ')}`);
         measured++;
       } catch (err) {
@@ -277,6 +339,7 @@ async function run(): Promise<void> {
     }
     report([...findings.values()]);
     check([...findings.values()], only.length === 0);
+    if (layout.length > 0) throw new Error(`Screens laid out wrong on a phone (scripts/lib/layout-checks.ts):\n${layout.join('\n')}`);
     console.log(`Text smoke OK: ${measured} screens measured.`);
   } catch (err) {
     console.error(server.output().trim());

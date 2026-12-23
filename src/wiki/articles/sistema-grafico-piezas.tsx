@@ -54,9 +54,8 @@ import {
 import { fitShareMap, shareMapProjector } from '@/brand/share-map';
 import { SHARE_GEOGRAPHY } from '@/data/share-geography.generated';
 import { cn } from '@/lib/utils';
-import { ArticleSummary, CollapsibleSection, FactStrip, KeyValueList, Section } from './_components';
+import { CollapsibleSection, FactStrip, KeyValueList, Lead, Section } from './_components';
 
-const LINK = 'underline underline-offset-2';
 const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
 /** Tinta al 14 %: la pieza es siempre blanca, en los dos temas. */
 const SAFE_ZONE = 'rgb(9 9 11 / 0.14)';
@@ -262,7 +261,7 @@ function DayVideoPreview() {
         width={DAY_VIDEO_WIDTH}
         height={DAY_VIDEO_HEIGHT}
         role="img"
-        aria-label="Un cuadro del video de ejemplo: arriba, la hora y cuántas micros hay en la calle; al medio, el mapa con las micros como cuadrados verdes; abajo, una frase, la curva del rato y la fuente."
+        aria-label="Un cuadro del video de ejemplo: arriba, la hora y cuántas micros hay en la calle; al medio, el mapa con las micros como puntos verdes; abajo, una frase, la curva del rato y la fuente."
         className="h-auto w-full rounded-md border bg-white"
       />
       <div
@@ -295,7 +294,7 @@ const EXAMPLE_CAROUSEL_COMMON = { source: 'datos de ejemplo', link: 'conce.patag
 const EXAMPLE_CAROUSEL_POINTS = EXAMPLE_VIDEO_PATHS.flat();
 const EXAMPLE_CAROUSEL_SLIDES: ReadonlyArray<{ alt: string; slide: DayCarouselSlide }> = [
   {
-    alt: 'Portada de ejemplo: el título, 678 micros en la calle a las 12:55 en verde y el mapa con las micros como cuadrados verdes.',
+    alt: 'Portada de ejemplo: el título, 678 micros en la calle a las 12:55 en verde y el mapa con las micros como puntos verdes.',
     slide: {
       kind: 'portada',
       ...EXAMPLE_CAROUSEL_COMMON,
@@ -531,43 +530,35 @@ function StoryPreview({ card }: { card: ShareCard }) {
 export default function SistemaGraficoPiezas() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
-      <FactStrip
-        items={[
-          { label: 'Formatos', value: '4:5, 9:16 y 1,91:1' },
-          { label: 'Ancho', value: `${SHARE_WIDTH} px` },
-          { label: 'Texto mínimo', value: `${SHARE_MIN_TEXT} px` },
-          { label: 'Siempre', value: 'marca, «Visor ciudadano» y fuente' },
-        ]}
-        snapshot="14 dic 2026"
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Tercera parte del manual de normas gráficas (la primera es{' '}
-            <a href="/wiki/sistema-grafico" className={LINK}>
-              Sistema gráfico del visor
-            </a>{' '}
-            y la segunda{' '}
-            <a href="/wiki/sistema-grafico-interfaz" className={LINK}>
-              Sistema gráfico · interfaz
-            </a>
-            ): las piezas para publicar en redes, una por línea, otra por paradero, otra para avisos, dos para lo
-            que ve el GPS (un desvío y un taco) y un video y un carrusel de un rato del día, y la vista previa que
-            muestran las redes al pegar el enlace de un recorrido.
-          </>,
-          <>
-            Están hechas para que nadie las confunda con un aviso oficial: llevan la marca del visor, dicen
-            «Visor ciudadano» y citan la fuente.
-          </>,
-          <>
-            Se dibujan con código (<code className="font-mono">src/brand/share-card.ts</code> y, el video y el
-            carrusel, <code className="font-mono">src/brand/day-video.ts</code> y{' '}
-            <code className="font-mono">src/brand/day-carousel.ts</code>), así la letra, los colores y los márgenes
-            salen siempre iguales. Las de esta página llevan datos inventados.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            items={[
+              { label: 'Formatos', value: '4:5, 9:16 y 1,91:1' },
+              { label: 'Ancho', value: `${SHARE_WIDTH} px` },
+              { label: 'Texto mínimo', value: `${SHARE_MIN_TEXT} px` },
+              { label: 'Siempre', value: 'marca, «Visor ciudadano» y fuente' },
+            ]}
+            snapshot="14 dic 2026"
+          />
+        }
+      >
+        <p>
+          <strong>Sistema gráfico · piezas para compartir</strong> es la tercera parte del manual de normas gráficas
+          (la primera es <a href="/wiki/sistema-grafico">Sistema gráfico del visor</a> y la
+          segunda <a href="/wiki/sistema-grafico-interfaz">Sistema gráfico · interfaz</a>). Trae las piezas para
+          publicar en redes: una por línea, otra por paradero, otra para avisos, dos para lo que ve el GPS (un desvío
+          y un taco), un video y un carrusel de un rato del día, y la vista previa que muestran las redes al pegar el
+          enlace de un recorrido.
+        </p>
+        <p>
+          Están hechas para que nadie las confunda con un aviso oficial: llevan la marca del visor, dicen «Visor
+          ciudadano» y citan la fuente. Se dibujan con código
+          (<code className="font-mono">src/brand/share-card.ts</code> y, el video y el
+          carrusel, <code className="font-mono">src/brand/day-video.ts</code> y <code className="font-mono">src/brand/day-carousel.ts</code>),
+          así la letra, los colores y los márgenes salen siempre iguales. Las de esta página llevan datos inventados.
+        </p>
+      </Lead>
 
       <Section title="Reglas">
         <p>Toda pieza:</p>
@@ -692,7 +683,7 @@ export default function SistemaGraficoPiezas() {
         </div>
         <p>
           Para armar uno, el{' '}
-          <a href="/wiki/editor-de-avisos" className={LINK}>
+          <a href="/wiki/editor-de-avisos">
             editor de avisos
           </a>{' '}
           lo dibuja mientras se llena y lo descarga en PNG, con su texto alternativo.
@@ -798,7 +789,7 @@ export default function SistemaGraficoPiezas() {
               El mapa:
               <ul className="mt-1 ml-4 list-disc space-y-0.5">
                 <li>
-                  Cada micro, un cuadrado verde con borde blanco, como las micros con GPS del visor, con su rastro de los
+                  Cada micro, un punto verde con borde blanco, con su rastro de los
                   últimos 3 minutos por su calle.
                 </li>
                 <li>Debajo, los recorridos del rato en verde muy claro; encima, los nombres de ciudades, localidades y bahías.</li>

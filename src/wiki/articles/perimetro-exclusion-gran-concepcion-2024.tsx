@@ -7,12 +7,13 @@
 // que aprobó el PE, forma matemática del polinomio.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
+  Hatnote,
   IssueNotice,
   KeyValueList,
+  Lead,
   NewsPulse,
   OperatorTable,
   PendingBanner,
@@ -20,11 +21,10 @@ import {
   SourceLink,
   Sources,
   Timeline,
-  VerifiedBanner,
   type OperatorRow,
+  VerifiedBanner,
 } from './_components';
 
-const LINK = 'underline underline-offset-2';
 const WIKI_LICITADOS = { href: 'https://es.wikipedia.org/wiki/Buses_licitados_del_Gran_Concepci%C3%B3n', label: 'Wikipedia' };
 const TVU_MAR24 = { href: 'https://www.tvu.cl/prensa/2024/03/01/perimetro-de-exclusion-11-empresas-se-incorporan-a-nueva-regulacion-del-transporte-publico.html', label: 'TVU · 1-mar-2024' };
 const HORA12 = { href: 'https://hora12.cl/2024/04/01/35-lineas-de-buses-integradas-al-proceso-de-licitacion-en-el-gran-concepcion/', label: 'Hora12 · 1-abr-2024' };
@@ -55,6 +55,9 @@ const OPERATORS: OperatorRow[] = [
 export default function PerimetroExclusionGranConcepcion2024() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
+      <Hatnote>
+        Este artículo trata del perímetro de las micros urbanas. El de los buses a Tomé va en <a href="/wiki/perimetro-exclusion-tome">Perímetro de Exclusión de Tomé</a>.
+      </Hatnote>
       <VerifiedBanner>
         <strong>Verificado parcialmente con fuentes primarias y prensa
         regional.</strong> Inicio (1-ene-2024), cierre de la licitación
@@ -65,39 +68,32 @@ export default function PerimetroExclusionGranConcepcion2024() {
         polinomio.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Vigencia', value: '1-ene-2024 → 31-dic-2028' },
-          { label: 'Comunas', value: '7' },
-          { label: 'Unidades de negocio', value: '36' },
-          { label: 'Tarifa adulto', value: '$580' },
-          { label: 'Escolar · AM', value: '$190 · $290' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Régimen del MTT (art. 3° de la Ley 18.696) bajo el cual operan
-            los buses urbanos de 7 comunas desde el{' '}
-            <strong>1-ene-2024</strong>. Reemplazó a la licitación 2002.
-          </>,
-          <>
-            Tarifa única <strong>$580</strong> desde el 23-feb-2025. En
-            mar-2026 el Gobierno confirmó que no sube; después no hay
-            dato verificado.
-          </>,
-          <>
-            Pago electrónico: marcha blanca desde el 1-dic-2026 (ver{' '}
-            <a href="/wiki/buspay" className={LINK}>BusPay</a>).
-          </>,
-          <>
-            Define qué líneas urbanas trae el GTFS oficial. Los
-            interurbanos del mismo feed son de otros regímenes.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            items={[
+              { label: 'Vigencia', value: '1-ene-2024 → 31-dic-2028' },
+              { label: 'Comunas', value: '7' },
+              { label: 'Unidades de negocio', value: '36' },
+              { label: 'Tarifa adulto', value: '$580' },
+              { label: 'Escolar · AM', value: '$190 · $290' },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>Perímetro de Exclusión del Gran Concepción 2024</strong> es el régimen del MTT (art. 3° de la Ley
+          18.696) bajo el cual operan los buses urbanos de 7 comunas desde el <strong>1-ene-2024</strong>; reemplazó a
+          la licitación 2002. La tarifa única es <strong>$580</strong> desde el 23-feb-2025: en mar-2026 el Gobierno
+          confirmó que no sube y después no hay dato verificado. El pago electrónico está en marcha blanca desde el
+          1-dic-2026 (ver <a href="/wiki/buspay">BusPay</a>).
+        </p>
+        <p>
+          El perímetro define qué líneas urbanas trae el <a href="/wiki/gtfs-gran-concepcion">GTFS oficial</a>; los
+          interurbanos del mismo feed son de otros regímenes.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[
@@ -140,9 +136,9 @@ export default function PerimetroExclusionGranConcepcion2024() {
         <p>
           Para el visor es la base: define las líneas urbanas del GTFS,
           su tarifa y su operador. Artículos relacionados:{' '}
-          <a href="/wiki/concepcion-tome" className={LINK}>Concepción ↔ Tomé</a>,{' '}
-          <a href="/wiki/ruta-201-santa-juana" className={LINK}>Ruta 201</a>,{' '}
-          <a href="/wiki/concepcion-florida" className={LINK}>Concepción ↔ Florida</a>.
+          <a href="/wiki/concepcion-tome">Concepción ↔ Tomé</a>,{' '}
+          <a href="/wiki/ruta-201-santa-juana">Ruta 201</a>,{' '}
+          <a href="/wiki/concepcion-florida">Concepción ↔ Florida</a>.
         </p>
       </Section>
 
@@ -155,7 +151,7 @@ export default function PerimetroExclusionGranConcepcion2024() {
             <td className="px-3 py-2">1-ene-2024 → 31-dic-2028 (renovable)</td>
           </tr>
           <tr>
-            <td className="px-3 py-2 font-medium"><a href="/wiki/perimetro-exclusion-tome" className={LINK}>PE Tomé</a></td>
+            <td className="px-3 py-2 font-medium"><a href="/wiki/perimetro-exclusion-tome">PE Tomé</a></td>
             <td className="px-3 py-2">Tomé y Dichato (401/411/421)</td>
             <td className="px-3 py-2">Transportes Tomé</td>
             <td className="px-3 py-2">Decreto jul-2016 · operativo 10-mar-2022</td>
@@ -274,7 +270,7 @@ export default function PerimetroExclusionGranConcepcion2024() {
           <SourceLink href="https://sabes.cl/2026/03/04/descarta-alza-en-el-transporte-publico-del-gran-concepcion-eventual-ajuste-dependeria-de-factores-externos">
             Sabes · 4-mar-2026
           </SourceLink>
-          ). Pago electrónico: <a href="/wiki/buspay" className={LINK}>BusPay</a>{' '}
+          ). Pago electrónico: <a href="/wiki/buspay">BusPay</a>{' '}
           mantiene los $580.
         </p>
         <PendingBanner>
@@ -304,7 +300,7 @@ export default function PerimetroExclusionGranConcepcion2024() {
           El perímetro exigía pago electrónico. Se adjudicó el 28-ene-2026
           al Consorcio Buspay; la marcha blanca parte el 1-dic-2026 y la
           tarifa sigue en $580. Detalle, cobertura y recarga en{' '}
-          <a href="/wiki/buspay" className={LINK}>BusPay</a>.
+          <a href="/wiki/buspay">BusPay</a>.
         </p>
         <Sources>
           <SourceLink href="https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/01/28/gobierno-adjudica-operacion-del-sistema-de-pago-electronico-en-micros-del-gran-concepcion.shtml">
@@ -314,25 +310,6 @@ export default function PerimetroExclusionGranConcepcion2024() {
             Subtrans · 30-ene-2026, Comunicado oficial
           </SourceLink>
         </Sources>
-      </Section>
-
-      <Section title="Cobertura del visor">
-        <p>
-          Todas las líneas urbanas del GTFS oficial de la DTPR están en
-          el PE (códigos como 10AN, 11EQ, 17MC, 50YP, 80KH). Cada código
-          junta las dos variantes, una por sentido. El mismo feed trae
-          servicios de otros regímenes, con otra tarifa:
-        </p>
-        <ul className="ml-5 list-disc space-y-0.5 text-[13px]">
-          <li><strong>201 / 201 AU</strong> Santa Juana (licitación ELC0007, $1.000): <a href="/wiki/ruta-201-santa-juana" className={LINK}>Ruta 201</a>.</li>
-          <li><strong>401 / 401Y / 411 / 421</strong> (PE Tomé, $780-$830): <a href="/wiki/concepcion-tome" className={LINK}>Concepción ↔ Tomé</a>.</li>
-          <li><strong>302 / 304</strong> Lota ↔ Concepción (Res. Ex. 457): <a href="/wiki/concepcion-coronel-lota" className={LINK}>Concepción ↔ Coronel ↔ Lota</a>.</li>
-        </ul>
-        <p className="text-[12px] text-muted-foreground">
-          No están en el visor los servicios privados sin régimen
-          (Concepción ↔ Florida, Concepción ↔ Yumbel):{' '}
-          <a href="/wiki/concepcion-florida" className={LINK}>Concepción ↔ Florida</a>.
-        </p>
       </Section>
 
       <Section title="Fiscalización y conflictos">
@@ -376,13 +353,56 @@ export default function PerimetroExclusionGranConcepcion2024() {
           </li>
           <li>
             Subsidios y financiamiento:{' '}
-            <a href="/wiki/subsidio-ley-20378" className={LINK}>Ley 20.378</a>. Entidad fiscalizadora:{' '}
-            <a href="/wiki/seremitt-dtpr-biobio" className={LINK}>Seremitt y DTPR Biobío</a>.
+            <a href="/wiki/subsidio-ley-20378">Ley 20.378</a>. Entidad fiscalizadora:{' '}
+            <a href="/wiki/seremitt-dtpr-biobio">Seremitt y DTPR Biobío</a>.
           </li>
         </ul>
       </Section>
 
-      <CollapsibleSection title="Historia: de la licitación 2002 al perímetro">
+      <CollapsibleSection title="Problemas conocidos">
+        <div className="space-y-2">
+          <IssueNotice title="Cobertura nocturna y periferias">
+            El contrato fija ventanas operativas, sin obligación 24/7. Los
+            servicios periféricos terminan temprano; sur de San Pedro de
+            la Paz, Hualqui y los cerros de Talcahuano siguen críticos
+            (Seremi, mar-2024).
+          </IssueNotice>
+          <IssueNotice title="Ranking sin desagregar">
+            El ranking de cumplimiento no se publica por UN, así que el
+            usuario no puede verificar a su operador.
+          </IssueNotice>
+          <IssueNotice title="GTFS sin actualizar">
+            El GTFS oficial es el programa del 28-feb-2025, con calendario
+            vencido el 31-dic-2025 y sin versión posterior al
+            24-nov-2026. La app de Transapp ya sigue 11 servicios que no
+            calzan (02H, 02L, 20F, 20N, 30H, 30Z, 50SY, 70FY, 70HY, 80B,
+            80V). El visor no muestra diez de ellos (la 02L solo como
+            02L-Y) hasta que la DTPR publique otra versión.
+          </IssueNotice>
+        </div>
+      </CollapsibleSection>
+
+      <Section title="En el visor">
+        <p>
+          Todas las líneas urbanas del GTFS oficial de la DTPR están en
+          el PE (códigos como 10AN, 11EQ, 17MC, 50YP, 80KH). Cada código
+          junta las dos variantes, una por sentido. El mismo feed trae
+          servicios de otros regímenes, con otra tarifa:
+        </p>
+        <ul className="ml-5 list-disc space-y-0.5 text-[13px]">
+          <li><strong>201 / 201 AU</strong> Santa Juana (licitación ELC0007, $1.000): <a href="/wiki/ruta-201-santa-juana">Ruta 201</a>.</li>
+          <li><strong>401 / 401Y / 411 / 421</strong> (PE Tomé, $780-$830): <a href="/wiki/concepcion-tome">Concepción ↔ Tomé</a>.</li>
+          <li><strong>302 / 304</strong> Lota ↔ Concepción (Res. Ex. 457): <a href="/wiki/concepcion-coronel-lota">Concepción ↔ Coronel ↔ Lota</a>.</li>
+        </ul>
+        <p className="text-[12px] text-muted-foreground">
+          Los buses privados sin régimen,{' '}
+          <a href="/wiki/concepcion-florida">Concepción ↔ Florida</a> y{' '}
+          <a href="/wiki/concepcion-yumbel">Concepción ↔ Yumbel</a>, van solo con un trazado aproximado en la capa de
+          corredores interurbanos.
+        </p>
+      </Section>
+
+      <CollapsibleSection title="Historia">
         <Timeline
           items={[
             {
@@ -457,29 +477,6 @@ export default function PerimetroExclusionGranConcepcion2024() {
         </Sources>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Issues conocidos">
-        <div className="space-y-2">
-          <IssueNotice title="Cobertura nocturna y periferias">
-            El contrato fija ventanas operativas, sin obligación 24/7. Los
-            servicios periféricos terminan temprano; sur de San Pedro de
-            la Paz, Hualqui y los cerros de Talcahuano siguen críticos
-            (Seremi, mar-2024).
-          </IssueNotice>
-          <IssueNotice title="Ranking sin desagregar">
-            El ranking de cumplimiento no se publica por UN, así que el
-            usuario no puede verificar a su operador.
-          </IssueNotice>
-          <IssueNotice title="GTFS sin actualizar">
-            El GTFS oficial es el programa del 28-feb-2025, con calendario
-            vencido el 31-dic-2025 y sin versión posterior al
-            24-nov-2026. La app de Transapp ya sigue 11 servicios que no
-            calzan (02H, 02L, 20F, 20N, 30H, 30Z, 50SY, 70FY, 70HY, 80B,
-            80V). El visor no muestra diez de ellos (la 02L solo como
-            02L-Y) hasta que la DTPR publique otra versión.
-          </IssueNotice>
-        </div>
-      </CollapsibleSection>
-
       <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>
@@ -498,13 +495,8 @@ export default function PerimetroExclusionGranConcepcion2024() {
           <li>Estado de la línea 56 Base Naval en 2026.</li>
           <li>Flota por UN, ranking de cumplimiento publicado y subsidio agregado al perímetro.</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Vía principal: Ley de Transparencia a la DTPR Biobío y al MTT.
-          Aportes por pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/perimetro-exclusion-gran-concepcion-2024.tsx">
-            GitHub
-          </SourceLink>
-          .
+        <p>
+          Dónde buscarlos: Ley de Transparencia a la DTPR Biobío y al MTT.
         </p>
       </CollapsibleSection>
 

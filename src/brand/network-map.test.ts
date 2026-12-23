@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BIOTREN_L1_STOPS, BIOTREN_L2_STOPS } from '@/data/biotren.generated';
 import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
-import { MAP_BOTTOM, MAP_SIZE, MAP_TOP } from '@/data/network-map-layout';
+import { MAP_BOTTOM, MAP_PANELS, MAP_SIZE, MAP_TOP } from '@/data/network-map-layout';
 import { NETWORK_MAP } from '@/data/network-map.generated';
 import { NETWORK_MAP_CENTRO_STREETS, NETWORK_MAP_ROADS } from '@/data/network-map-roads.generated';
 import { SHARE_GEOGRAPHY } from '@/data/share-geography.generated';
@@ -11,6 +11,8 @@ import { networkMapParts } from '@/lib/network-map-parts';
 import { BRAND_COLORS } from './isotipo';
 import { NETWORK_MAP_FILES, networkMapFiles, networkMapScene, networkMapSvg, type MapBox, type NetworkMapSources } from './network-map';
 import { WORDMARK_CONCE } from './wordmark';
+
+const timesIn = (svg: string, color: string) => svg.toLowerCase().split(color.toLowerCase()).length - 1;
 
 const sources: NetworkMapSources = { data: NETWORK_MAP, geography: SHARE_GEOGRAPHY, roads: NETWORK_MAP_ROADS, centroStreets: NETWORK_MAP_CENTRO_STREETS };
 const svg = networkMapSvg(sources);
@@ -46,7 +48,7 @@ describe('plano de la red sobre la ciudad: dibujo', () => {
     for (const size of sizes) expect(size).toBeGreaterThanOrEqual(16);
   });
 
-  it('el oscuro es el mismo dibujo sobre tinta, con el logotipo en negativo', () => {
+  it('el oscuro es el mismo dibujo sobre tinta, con la insignia de fondo oscuro', () => {
     const dark = networkMapSvg(sources, 'dark');
     expect(dark).toContain(`<rect width="${MAP_SIZE.width}" height="${MAP_SIZE.height}" fill="${BRAND_COLORS.tinta}"/>`);
     expect(svg).toContain(`<rect width="${MAP_SIZE.width}" height="${MAP_SIZE.height}" fill="${BRAND_COLORS.papel}"/>`);
@@ -54,14 +56,16 @@ describe('plano de la red sobre la ciudad: dibujo', () => {
     const shapes = (s: string) => s.replace(/(fill|stroke)="[^"]*"/g, '').replace(/<path fill="[^"]*"/g, '<path');
     expect(shapes(dark).length).toBe(shapes(svg).length);
     expect(networkMapScene(sources, 'dark')).toEqual(scene);
-    expect(dark.toLowerCase()).not.toContain(BRAND_COLORS.turquesa.toLowerCase());
+    expect(timesIn(dark, BRAND_COLORS.turquesa)).toBe(1);
+    expect(timesIn(dark, BRAND_COLORS.turquesaPapel)).toBe(0);
   });
 
-  it('lleva la marca, la fuente y no usa el turquesa del isotipo', () => {
+  it('lleva la marca, la fuente y el turquesa solo en la insignia', () => {
     expect(svg).toContain(WORDMARK_CONCE.d);
     expect(svg).toContain('Visor ciudadano');
     expect(svg).toContain('Fuente: GTFS de la app Transapp (copia del ');
-    expect(svg.toLowerCase()).not.toContain(BRAND_COLORS.turquesa.toLowerCase());
+    expect(timesIn(svg, BRAND_COLORS.turquesaPapel)).toBe(1);
+    expect(timesIn(svg, BRAND_COLORS.turquesa)).toBe(0);
   });
 
   it('el mapa queda entre el título y el pie', () => {
@@ -130,5 +134,50 @@ describe('plano de la red sobre la ciudad: dibujo', () => {
     const lines = samples((w) => w.startsWith('Biotrén') || w.startsWith('interurbano'));
     for (const l of labels) for (const what of hitsOf(l, lines)) problems.push(`${show(l.text)} pisa ${what}`);
     expect(problems).toEqual([]);
+  });
+
+  it('los nombres de calle no pisan el Biotrén, los interurbanos ni una estación', () => {
+    // Van sobre la calle o, si por ahí va una línea, a su lado.
+    const problems: string[] = [];
+    const lines = samples((w) => w.startsWith('Biotrén') || w.startsWith('interurbano'));
+    for (const street of samples((w) => w.startsWith('calle '))) {
+      for (const p of lines) if (Math.hypot(street.at[0] - p.at[0], street.at[1] - p.at[1]) < street.r * 0.9 + p.r) problems.push(`${street.what} pisa ${p.what}`);
+      for (const d of scene.discs) if (Math.hypot(street.at[0] - d.at[0], street.at[1] - d.at[1]) < street.r * 0.9 + d.r) problems.push(`${street.what} tapa el disco de ${d.what}`);
+    }
+    expect([...new Set(problems)]).toEqual([]);
+  });
+
+  it('las tarjetas del margen van en una columna, una debajo de la otra y dentro del mapa', () => {
+    const panels = [...scene.panels].sort((a, b) => a.box.y0 - b.box.y0);
+    expect(panels.map((p) => p.what)).toEqual(['leyenda', 'centro', 'puentes']);
+    for (const [i, p] of panels.entries()) {
+      expect([p.box.x0, p.box.x1], p.what).toEqual([MAP_PANELS.x0, MAP_PANELS.x1]);
+      expect(p.box.y0, p.what).toBeGreaterThanOrEqual(MAP_TOP);
+      expect(p.box.y1, p.what).toBeLessThanOrEqual(MAP_BOTTOM);
+      if (i > 0) expect(p.box.y0 - panels[i - 1].box.y1, `aire entre ${panels[i - 1].what} y ${p.what}`).toBeGreaterThanOrEqual(MAP_PANELS.gap);
+    }
+  });
+
+  it('lo que lleva cada tarjeta no se sale de ella ni se pisa (textos medidos, insignias y muestras)', () => {
+    const problems: string[] = [];
+    const tight = (a: MapBox, b: MapBox) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+    for (const { what, box, items } of scene.panels) {
+      expect(items.length, what).toBeGreaterThan(0);
+      for (const it of items) {
+        if (it.x0 < box.x0 + MAP_PANELS.pad - 4 || it.x1 > box.x1 - MAP_PANELS.pad + 4 || it.y0 < box.y0 || it.y1 > box.y1) problems.push(`${show(it.text)} se sale de ${what}`);
+      }
+      items.forEach((a, i) => {
+        for (const b of items.slice(i + 1)) if (a.text !== b.text && tight(a, b)) problems.push(`${show(a.text)} pisa ${show(b.text)} en ${what}`);
+      });
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('la leyenda dice adónde va cada línea del Biotrén y cada red interurbana, entera', () => {
+    const legend = scene.panels.find((p) => p.what === 'leyenda')!;
+    const said = legend.items.map((i) => i.text.replace(/\n/g, ' ')).join(' | ');
+    expect(said).toContain(`${NETWORK_MAP.biotren.L1[0].name} a ${NETWORK_MAP.biotren.L1.at(-1)!.name}`);
+    expect(said).toContain(`${NETWORK_MAP.biotren.L2[0].name} a ${NETWORK_MAP.biotren.L2.at(-1)!.name}`);
+    for (const net of NETWORK_MAP.interurban) for (const code of net.codes) expect(said, code).toContain(code);
   });
 });

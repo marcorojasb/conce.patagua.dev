@@ -18,6 +18,8 @@ describe('parseFrequency', () => {
           h: hours(840),
           w: hours(600),
           m: hours(6),
+          t: hours(2400),
+          r: hours(2.4),
           s: ['1', '2', '3'],
           f: [370, 372, null],
           l: [1430, 1445, null],
@@ -25,7 +27,7 @@ describe('parseFrequency', () => {
         },
         // Sin primera y última que calcen: queda con su frecuencia.
         '401#1': { h: hours(300), w: hours(200), s: ['1', '2'], f: [370], l: [1430], d: [3] },
-        '10TK#1': { h: hours(300), w: hours(200), a: hours(0).map((_, hour) => (hour === 12 ? 64 : 0)) },
+        '10TK#1': { h: hours(300), w: hours(200), a: hours(0).map((_, hour) => (hour === 12 ? 64 : 0)), r: hours(-1) },
         '24F#0': { h: hours(300), w: hours(200), a: hours(120) },
         '88Z#0': { h: hours(300).slice(1), w: hours(200) },
         '77A#1': { h: hours(-5), w: hours(200) },
@@ -39,6 +41,10 @@ describe('parseFrequency', () => {
     expect(parsed?.directions.get('24F#0')?.a).toBeUndefined();
     expect(parsed?.directions.get('30QE#0')?.stops).toEqual({ ids: ['1', '2', '3'], first: [370, 372, null], last: [1430, 1445, null], days: [3, 3, 0] });
     expect(parsed?.directions.get('30QE#0')?.m?.[8]).toBe(6);
+    // Duración del viaje y micros en ruta, si vienen bien.
+    expect(parsed?.directions.get('30QE#0')?.t?.[8]).toBe(2400);
+    expect(parsed?.directions.get('30QE#0')?.r?.[8]).toBe(2.4);
+    expect(parsed?.directions.get('10TK#1')?.r).toBeUndefined();
     expect(parsed?.directions.get('401#1')).toEqual({ h: hours(300), w: hours(200), m: null, stops: null });
   });
 
@@ -60,17 +66,17 @@ describe('parseFrequency', () => {
 
 describe('serviceMoment', () => {
   it('el día de servicio va de 04:00 a 04:00, en la hora de Chile', () => {
-    expect(serviceMoment(new Date('2026-12-11T20:00:00Z'))).toEqual({ dayType: 0, hour: 17 }); // viernes 17:00
-    expect(serviceMoment(new Date('2026-12-12T04:30:00Z'))).toEqual({ dayType: 0, hour: 1 }); // sábado 01:30: noche del viernes
-    expect(serviceMoment(new Date('2026-12-12T08:00:00Z'))).toEqual({ dayType: 1, hour: 5 }); // sábado 05:00
-    expect(serviceMoment(new Date('2026-12-13T15:00:00Z'))).toEqual({ dayType: 2, hour: 12 }); // domingo
-    expect(serviceMoment(new Date('2026-12-14T05:00:00Z'))).toEqual({ dayType: 2, hour: 2 }); // lunes 02:00: noche del domingo
+    expect(serviceMoment(new Date('2026-12-11T20:00:00Z'))).toEqual({ dayType: 0, hour: 17, minute: 1020 }); // viernes 17:00
+    expect(serviceMoment(new Date('2026-12-12T04:30:00Z'))).toEqual({ dayType: 0, hour: 1, minute: 1530 }); // sábado 01:30: noche del viernes
+    expect(serviceMoment(new Date('2026-12-12T08:00:00Z'))).toEqual({ dayType: 1, hour: 5, minute: 300 }); // sábado 05:00
+    expect(serviceMoment(new Date('2026-12-13T15:00:00Z'))).toEqual({ dayType: 2, hour: 12, minute: 720 }); // domingo
+    expect(serviceMoment(new Date('2026-12-14T05:00:00Z'))).toEqual({ dayType: 2, hour: 2, minute: 1560 }); // lunes 02:00: noche del domingo
   });
 
   it('un festivo cuenta como domingo, también su madrugada siguiente', () => {
-    expect(serviceMoment(new Date('2026-12-08T15:00:00Z'))).toEqual({ dayType: 2, hour: 12 }); // martes 8, Inmaculada Concepción
-    expect(serviceMoment(new Date('2026-12-09T05:00:00Z'))).toEqual({ dayType: 2, hour: 2 });
-    expect(serviceMoment(new Date('2026-12-09T08:00:00Z'))).toEqual({ dayType: 0, hour: 5 });
+    expect(serviceMoment(new Date('2026-12-08T15:00:00Z'))).toEqual({ dayType: 2, hour: 12, minute: 720 }); // martes 8, Inmaculada Concepción
+    expect(serviceMoment(new Date('2026-12-09T05:00:00Z'))).toEqual({ dayType: 2, hour: 2, minute: 1560 });
+    expect(serviceMoment(new Date('2026-12-09T08:00:00Z'))).toEqual({ dayType: 0, hour: 5, minute: 300 });
   });
 });
 
