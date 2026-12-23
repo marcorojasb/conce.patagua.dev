@@ -51,6 +51,12 @@
 //                            pasan porque el GPS las ve ir por otra calle varios
 //                            días (lib/bypass.ts del recolector, rehecha una vez
 //                            al día): solo cuántos días y cuántas micros
+//   GET /api/network-vehicles
+//                            la foto de toda la red: las micros con GPS de
+//                            cada sentido que el recolector consultó en los
+//                            últimos 3 min (lib/live-gps.ts del recolector),
+//                            con la forma y las validaciones de
+//                            /api/route-vehicles (readNetworkVehicles)
 //   GET /api/app-error       cuánto se equivocan los minutos que anuncia la
 //                            app contra el paso real de cada micro según su
 //                            GPS (lib/app-error.ts del recolector, rehecho una
@@ -60,10 +66,12 @@
 // De lo que responde el recolector salen solo esos campos, validados: nunca
 // posiciones, y ninguna patente salvo las de las micros eléctricas de
 // /api/fleet (van pintadas en la micro, el visor ya las muestra en su globo y
-// la lista no dice dónde ni cuándo anduvieron). Sin el binding (npm run dev,
+// la lista no dice dónde ni cuándo anduvieron) y /api/network-vehicles, que
+// da lo mismo que /api/route-vehicles da de la fuente. Sin el binding (npm run dev,
 // pruebas) es 503.
 
 import { sourceId } from '../api/_transapp.js';
+import { readNetworkVehicles } from '../api/route-vehicles.js';
 import { decodePolyline } from '../src/lib/bus-speeds.js';
 import { chileDate, shiftIsoDate } from '../src/lib/chile-time.js';
 import { UNIVERSAL_ACCESS_SERVICE } from '../src/realtime/source-names.js';
@@ -1835,6 +1843,13 @@ export function readAppError(raw: unknown, now = Date.now()): AppErrorBody | nul
   return body;
 }
 
+/**
+ * La foto de toda la red: el recolector la renueva con cada consulta (cada
+ * 30 s los sentidos con micros); con 10 s, a lo más una llamada al recolector
+ * cada 10 s por centro de datos.
+ */
+const NETWORK_VEHICLES_SECONDS = 10;
+
 /** El recolector guarda una versión nueva del GTFS de la app como mucho una vez al día. */
 const APP_GTFS_SECONDS = 3_600;
 /** Tres lecturas de Neon de ~2 MB: más que las fotos que el recolector tiene en memoria. */
@@ -1874,6 +1889,9 @@ export function speedRoutes(binding: ServiceBinding | undefined): Record<string,
         fromCollector(binding, '/fleet', (raw) => readFleet(raw), (body) => (body.electricPlates ? FLEET_SECONDS : FLEET_WARMING_SECONDS)),
     },
     '/api/gps-alerts': { GET: async () => fromCollector(binding, '/gps-alerts', (raw) => readGpsAlerts(raw), GPS_ALERTS_SECONDS) },
+    '/api/network-vehicles': {
+      GET: async () => fromCollector(binding, '/vehicles', (raw) => readNetworkVehicles(raw), NETWORK_VEHICLES_SECONDS),
+    },
     '/api/anomalies': { GET: async () => fromCollector(binding, '/anomalies', (raw) => readAnomalies(raw), ANOMALIES_SECONDS) },
     '/api/bypassed-stops': { GET: async () => fromCollector(binding, '/bypass', (raw) => readBypassedStops(raw), BYPASSED_SECONDS) },
     '/api/app-error': { GET: async () => fromCollector(binding, '/app-error', (raw) => readAppError(raw), APP_ERROR_SECONDS) },
