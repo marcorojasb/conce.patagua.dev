@@ -77,10 +77,10 @@ export function AppHeader({
             style={{ color: BRAND_COLORS.turquesa }}
           />
         )}
-        {/* Una sola línea aunque los botones aprieten. */}
+        {/* Una sola línea, entera: nada se corta con «…» (bajo 360 px el wiki deja lugar con el isotipo). */}
         <span className={cn('min-w-0 leading-tight', !sectionOnPhone && 'max-md:sr-only')}>
-          <span className="block truncate font-display text-destacado font-bold">{section}</span>
-          <span className="hidden truncate text-nota text-muted-foreground md:block">{title}</span>
+          <span className="block whitespace-nowrap font-display text-destacado font-bold">{section}</span>
+          <span className="hidden whitespace-nowrap text-nota text-muted-foreground md:block">{title}</span>
         </span>
       </Title>
 
