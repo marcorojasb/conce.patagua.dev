@@ -75,6 +75,12 @@ export default function App() {
   const isDesktop = useIsDesktop();
   const [dockedOpen, setDockedOpen] = useState(true);
   const [commandOpen, setCommandOpen] = useState(false);
+  // «+N paraderos» de la barra abre el buscador con lo escrito allá.
+  const [commandSeed, setCommandSeed] = useState<{ query: string } | null>(null);
+  const onSearchAll = useCallback((query: string) => {
+    setCommandSeed({ query });
+    setCommandOpen(true);
+  }, []);
   const welcome = useWelcomeCard();
   const hideWelcome = welcome.hide;
   const notices = useAppNotices(nav.invalid, hideWelcome);
@@ -395,6 +401,8 @@ export default function App() {
   if (surfaceKey == null && sidebarOverSurface != null) setSidebarOverSurface(null);
   const foldedForSurface = isDesktop && !isLarge && surfaceKey != null && sidebarOverSurface !== surfaceKey;
   const sidebarOpen = isDesktop ? dockedOpen && !foldedForSurface : overlay === 'sidebar';
+  // En el teléfono la barra es un diálogo: cabecera, mapa y fichas quedan inertes detrás.
+  const sidebarModal = !isDesktop && sidebarOpen;
   const onToggleSidebar = useCallback(() => {
     if (isDesktop && foldedForSurface) {
       setDockedOpen(true);
@@ -487,6 +495,7 @@ export default function App() {
           el primer Tab ofrece saltarla (estudio de usuarios, 7-dic-2026). */}
       <a
         href="#mapa"
+        inert={sidebarModal}
         data-skip-link
         className="sr-only z-50 rounded-md bg-background px-3 py-2 text-cuerpo leading-5 font-medium shadow-md focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus-ring"
       >
@@ -501,11 +510,14 @@ export default function App() {
         onSelectPlace={onSelectPlaceFromList}
         commandOpen={commandOpen}
         onCommandOpenChange={setCommandOpen}
+        commandSeed={commandSeed}
+        inert={sidebarModal}
       />
 
       <div className="relative flex min-h-0 flex-1">
         <Sidebar
           open={sidebarOpen}
+          modal={!isDesktop}
           onClose={onCloseSidebar}
           routes={ROUTES}
           visibleRouteIds={visibleIds}
@@ -517,13 +529,14 @@ export default function App() {
           selectedRouteId={selectedRouteId}
           onSelectRoute={onSelectRouteFromList}
           onSelectStop={onSelectStopFromList}
+          onSearchAll={onSearchAll}
           onlyOperatingNow={prefs.onlyOperating}
           onToggleOnlyOperatingNow={onToggleOnlyOperating}
           onOpenPlanner={onOpenPlanner}
           onOpenSources={onOpenSources}
         />
 
-        <main id="mapa" tabIndex={-1} className="relative flex-1 outline-none">
+        <main id="mapa" tabIndex={-1} inert={sidebarModal} className="relative flex-1 outline-none">
           <h1 className="sr-only">Mapa del transporte público del Gran Concepción</h1>
           <ConceMap
             theme={theme}
@@ -641,31 +654,34 @@ export default function App() {
         </main>
       </div>
 
-      <SurfaceHost
-        selection={selection}
-        panel={panel}
-        chrome={chrome}
-        theme={theme}
-        prefs={prefs}
-        visibleRouteIds={visibleIds}
-        live={live}
-        planner={planner.panel}
-        onSelect={selectAndHideWelcome}
-        onRefineRoute={refineRoute}
-        onSetLineVisible={onSetLineVisible}
-        onSetOperatorVisible={onSetOperatorVisible}
-        onShowMicros={onShowMicros}
-        onShowRecharge={onShowRecharge}
-        onPlanFrom={planner.onPlanFrom}
-        onPlanTo={planner.onPlanTo}
-        onError={onSurfaceError}
-        futureTraceError={layers.futureTraceError}
-        onRetryFutureTrace={layers.onRetryFutureTrace}
-        ruralTraceError={layers.ruralTraceError}
-        onRetryRuralTrace={layers.onRetryRuralTrace}
-        corridorTraceError={layers.corridorTraceError}
-        onRetryCorridorTrace={layers.onRetryCorridorTrace}
-      />
+      {/* Sin caja propia: las fichas se ubican igual; solo quedan inertes detrás de la barra en el teléfono. */}
+      <div className="contents" inert={sidebarModal}>
+        <SurfaceHost
+          selection={selection}
+          panel={panel}
+          chrome={chrome}
+          theme={theme}
+          prefs={prefs}
+          visibleRouteIds={visibleIds}
+          live={live}
+          planner={planner.panel}
+          onSelect={selectAndHideWelcome}
+          onRefineRoute={refineRoute}
+          onSetLineVisible={onSetLineVisible}
+          onSetOperatorVisible={onSetOperatorVisible}
+          onShowMicros={onShowMicros}
+          onShowRecharge={onShowRecharge}
+          onPlanFrom={planner.onPlanFrom}
+          onPlanTo={planner.onPlanTo}
+          onError={onSurfaceError}
+          futureTraceError={layers.futureTraceError}
+          onRetryFutureTrace={layers.onRetryFutureTrace}
+          ruralTraceError={layers.ruralTraceError}
+          onRetryRuralTrace={layers.onRetryRuralTrace}
+          corridorTraceError={layers.corridorTraceError}
+          onRetryCorridorTrace={layers.onRetryCorridorTrace}
+        />
+      </div>
     </div>
   );
 }

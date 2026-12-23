@@ -867,11 +867,8 @@ export default function SistemaGraficoInterfaz() {
 
           <Specimen
             name="Punto de estado"
-            rule="Sí o no de un vistazo en una fila de lista (por ejemplo, si una línea opera ahora). Lleva su texto en aria-label y title. No va junto a un texto que ya dice el estado."
+            rule="Marca la excepción en una fila de lista (una línea fuera de horario ahora): lo normal va sin punto. Lleva su texto en aria-label y title. No va junto a un texto que ya dice el estado."
           >
-            <span className="flex items-center gap-1.5 text-[13px]">
-              <StatusDot on label="Operando ahora" /> Operando ahora
-            </span>
             <span className="flex items-center gap-1.5 text-[13px]">
               <StatusDot on={false} label="Fuera de horario ahora" /> Fuera de horario
             </span>
@@ -1405,9 +1402,10 @@ export default function SistemaGraficoInterfaz() {
         </p>
         <ol className="ml-5 list-decimal space-y-1">
           <li>
-            El buscador de la lista («Línea o destino»: número, empresa o destino) y, a su lado, el botón «Ahora», que
-            queda apretado para mostrar solo lo que opera ahora (en la lista y en el mapa). Debajo, el selector de
-            medio con sus pictogramas.
+            El buscador de la lista («Línea o paradero»: número, empresa, destino o paradero) y, a su lado, el botón
+            «Ahora», que queda apretado para mostrar solo lo que opera ahora (en la lista y en el mapa). Debajo, el
+            selector de medio con sus pictogramas. Al buscar, después de los recorridos van hasta 5 paraderos como
+            filas de paradero, y «+12 paraderos» abre el buscador del visor con lo escrito.
           </li>
           <li>
             «Favoritos», solo si hay: las líneas que la persona marcó con la estrella de su ficha, como filas del
@@ -1427,8 +1425,8 @@ export default function SistemaGraficoInterfaz() {
           </li>
           <li>
             El catálogo, por medio: Biotrén, interurbanos y micros por línea. Cada recorrido es una fila de línea:
-            la insignia «como en la micro», su nombre corto o «a destino» en hasta tres renglones (sin «…»), el punto de «Operando ahora» y la
-            casilla del mapa. Un interurbano dice debajo su operador solo si la insignia no lo dice. Las insignias de una lista miden lo que la más
+            la insignia «como en la micro», su nombre corto o «a destino» en hasta tres renglones (sin «…»), el punto
+            gris de «Fuera de horario ahora» (lo normal, que opere, va sin punto) y la casilla del mapa. Un interurbano dice debajo su operador solo si la insignia no lo dice. Las insignias de una lista miden lo que la más
             ancha, así el texto de todas las filas empieza en la misma columna.
           </li>
           <li>
@@ -1443,6 +1441,11 @@ export default function SistemaGraficoInterfaz() {
             cabecera, ni en el visor ni en el wiki).
           </li>
         </ol>
+        <p>
+          En el teléfono la barra es un diálogo sobre el mapa: lo de atrás queda oscurecido y no se alcanza con el
+          teclado ni el lector de pantalla. Se cierra tocando fuera, con Atrás o Escape, y el foco vuelve al botón de
+          la barra.
+        </p>
 
         <h3 className="pt-2 text-[14px] font-semibold">Anatomía del índice del wiki</h3>
         <p>

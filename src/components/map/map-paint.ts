@@ -5,7 +5,8 @@
 // micro misma, en vehicle-symbol.ts.
 
 import { routeStyleFor, stopStyleForZoom } from '@/components/map/route-network-diff';
-import { MAP_THEME } from '@/lib/map-theme';
+import { MAP_THEME, RECHARGE_COLOR } from '@/lib/map-theme';
+import { mixHex } from '@/lib/route-colors';
 import type { Theme } from '@/types/transport';
 
 const TAU = Math.PI * 2;
@@ -59,6 +60,77 @@ export function paintCircleMarker(
   ctx.fillStyle = s.fillColor;
   ctx.fill();
   ctx.globalAlpha = s.opacity ?? 1;
+  ctx.lineWidth = s.weight;
+  ctx.strokeStyle = s.color;
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ── Recarga BusApp ──────────────────────────────────────────────────────────
+//
+// Los comercios de la capa Recarga BusApp eran círculos verdes de un tamaño
+// fijo: entre micros (una gota chica del color de su línea cuando no cabe) y
+// paradas se leían como una micro de una línea verde. Ahora son un cuadrado de
+// esquinas redondeadas, la forma de la placa del centro de atención, con borde
+// neutro: el que vende la tarjeta va lleno del verde de BusApp y el que solo
+// recarga, en un verde claro. Crece con el zoom, sin saltos (el pellizco lo
+// dibuja cuadro a cuadro), hasta 11 px a nivel de calle; con el dedo el toque
+// alcanza ~27 px a zoom 16 (canvas-hit.ts suma 8 px de tolerancia).
+
+/** Opciones (como las de L.CircleMarker) de un comercio; `radius` es el medio lado del cuadrado. */
+export interface RechargePointStyle {
+  radius: number;
+  weight: number;
+  color: string;
+  fillColor: string;
+  fillOpacity: number;
+}
+
+const RECHARGE_HALF_FAR = 2.5;
+const RECHARGE_HALF_STREET = 5.5;
+
+/** Medio lado del cuadrado según el zoom (también fraccionario, a mitad de un gesto): 2,5 px hasta zoom 12, 5,5 desde 17. */
+export function rechargePointHalf(zoom: number): number {
+  const t = Math.min(1, Math.max(0, (zoom - 12) / 5));
+  return RECHARGE_HALF_FAR + t * (RECHARGE_HALF_STREET - RECHARGE_HALF_FAR);
+}
+
+/** Estilo del comercio que vende la tarjeta (lleno) o solo la recarga (verde claro), con el mismo borde. */
+export function rechargePointStyle(sellsCard: boolean, theme: Theme, zoom: number): RechargePointStyle {
+  const c = MAP_THEME[theme];
+  return {
+    radius: rechargePointHalf(zoom),
+    weight: 1.5,
+    color: c.sample,
+    fillColor: sellsCard ? RECHARGE_COLOR : mixHex(RECHARGE_COLOR, c.stopFill, 0.7),
+    fillOpacity: 1,
+  };
+}
+
+/** Agrega al trazado actual el cuadrado de esquinas redondeadas de un comercio, centrado en (cx, cy). */
+export function traceRechargeSquare(ctx: CanvasRenderingContext2D, cx: number, cy: number, half: number): void {
+  const r = Math.min(2, half / 2);
+  const x0 = cx - half;
+  const y0 = cy - half;
+  const x1 = cx + half;
+  const y1 = cy + half;
+  ctx.moveTo(x0 + r, y0);
+  ctx.arcTo(x1, y0, x1, y1, r);
+  ctx.arcTo(x1, y1, x0, y1, r);
+  ctx.arcTo(x0, y1, x0, y0, r);
+  ctx.arcTo(x0, y0, x1, y0, r);
+  ctx.closePath();
+}
+
+/** Pinta un comercio como lo dibuja la capa (relleno, luego borde): también la muestra de la leyenda. */
+export function paintRechargePoint(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: RechargePointStyle): void {
+  ctx.save();
+  ctx.beginPath();
+  traceRechargeSquare(ctx, cx, cy, s.radius);
+  ctx.globalAlpha = s.fillOpacity;
+  ctx.fillStyle = s.fillColor;
+  ctx.fill();
+  ctx.globalAlpha = 1;
   ctx.lineWidth = s.weight;
   ctx.strokeStyle = s.color;
   ctx.stroke();

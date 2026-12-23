@@ -32,12 +32,13 @@ import {
   CircleMarkerSwatch,
   LineSwatch,
   PinSwatch,
+  RechargePointSwatch,
   StopSwatch,
   TrailSwatch,
   VehicleSwatch,
   type VehicleSymbol,
 } from '@/components/map/map-swatches';
-import { rechargeCenterPinHtml, rechargePointStyle } from '@/components/recharge-layer';
+import { rechargeCenterPinHtml } from '@/components/recharge-layer';
 import { useDetourDrawings } from '@/components/service-notice';
 import { useTacoDrawings } from '@/hooks/use-anomalies';
 import { SCHOOL_KIND_LABEL, schoolMarkerStyle } from '@/components/schools-layer';
@@ -468,10 +469,10 @@ const LAYER_KEYS: Partial<Record<MapLayerKey, LayerKeyBlock>> = {
       <Row swatch={<PinSwatch html={rechargeCenterPinHtml()} />} data-legend-symbol="recharge-center">
         Centro de atención
       </Row>
-      <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(true)} />} data-legend-symbol="recharge-sells">
+      <Row swatch={<RechargePointSwatch sellsCard />} data-legend-symbol="recharge-sells">
         Venta y recarga
       </Row>
-      <Row swatch={<CircleMarkerSwatch style={rechargePointStyle(false)} />} data-legend-symbol="recharge-point">
+      <Row swatch={<RechargePointSwatch sellsCard={false} />} data-legend-symbol="recharge-point">
         Solo recarga
       </Row>
     </>

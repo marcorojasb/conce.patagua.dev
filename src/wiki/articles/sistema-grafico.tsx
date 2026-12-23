@@ -9,7 +9,7 @@ import { PICTOGRAM_IDS, PICTOGRAMS, type PictogramGroup, type PictogramId } from
 import { AccessSymbol } from '@/components/access-symbol';
 import { Isotipo } from '@/components/brand/isotipo';
 import { ElectricSymbol, Pictogram } from '@/components/brand/pictogram';
-import { CircleMarkerSwatch, LineSwatch, PinSwatch, StopSwatch, VehicleSwatch } from '@/components/map/map-swatches';
+import { CircleMarkerSwatch, LineSwatch, PinSwatch, RechargePointSwatch, StopSwatch, VehicleSwatch } from '@/components/map/map-swatches';
 import {
   airportPinHtml,
   corridorPinHtml,
@@ -927,6 +927,18 @@ export default function SistemaGrafico() {
           </SampleRow>
           <SampleRow sample={<PinSwatch html={rechargeCenterPinHtml()} scale={1} />} title="Centro de recarga">
             Placa verde con el pictograma «recarga».
+          </SampleRow>
+          <SampleRow
+            sample={
+              <span className="flex gap-1.5">
+                <RechargePointSwatch sellsCard />
+                <RechargePointSwatch sellsCard={false} />
+              </span>
+            }
+            title="Comercio de recarga"
+          >
+            Cuadrado con borde gris, la forma de la placa en chico: lleno del verde de recarga si vende la tarjeta,
+            verde claro si solo la recarga. Crece con el zoom; un círculo verde se leía como una micro chica.
           </SampleRow>
           <SampleRow sample={<PinSwatch html={poiPinHtml('hospital', false)} scale={1} />} title="Lugar que no es de transporte">
             Hospital, universidad, centro comercial: círculo de color con un ícono de Lucide. No son pictogramas
