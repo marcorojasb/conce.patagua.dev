@@ -149,7 +149,15 @@ export interface Segment {
  * seguidos van en la misma dirección con distinto corrimiento, la línea da un
  * salto que tapa el disco del lugar.
  */
-export function offsetPolyline(segments: Segment[]): Array<[number, number]> {
+export function offsetPolyline(segments: Segment[], options: { octilinear?: boolean } = {}): Array<[number, number]> {
+  // Une dos puntas: derecho, o (en un plano de 8 direcciones) en diagonal y
+  // después derecho, para que la unión también vaya a 0, 45 o 90 grados.
+  const join = (from: [number, number], to: [number, number]): Array<[number, number]> => {
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    if (!options.octilinear || Math.abs(dx) < 0.01 || Math.abs(dy) < 0.01 || Math.abs(Math.abs(dx) - Math.abs(dy)) < 0.01) return [from, to];
+    const m = Math.min(Math.abs(dx), Math.abs(dy));
+    return [from, [from[0] + Math.sign(dx) * m, from[1] + Math.sign(dy) * m], to];
+  };
   const shifted = segments.map(({ from, to, offset }) => {
     const len = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
     const nx = -(to[1] - from[1]) / len;
@@ -166,14 +174,14 @@ export function offsetPolyline(segments: Segment[]): Array<[number, number]> {
     const q = shifted[i];
     const cross = p.d[0] * q.d[1] - p.d[1] * q.d[0];
     if (Math.abs(cross) < 1e-9) {
-      if (Math.hypot(p.b[0] - q.a[0], p.b[1] - q.a[1]) > 0.01) out.push(p.b, q.a);
+      if (Math.hypot(p.b[0] - q.a[0], p.b[1] - q.a[1]) > 0.01) out.push(...join(p.b, q.a));
       continue;
     }
     const t = ((q.a[0] - p.a[0]) * q.d[1] - (q.a[1] - p.a[1]) * q.d[0]) / cross;
     const corner: [number, number] = [p.a[0] + p.d[0] * t, p.a[1] + p.d[1] * t];
     // En una vuelta cerrada la esquina se iría lejos (una punta): se corta en bisel.
     const reach = Math.max(Math.abs(segments[i - 1].offset), Math.abs(segments[i].offset));
-    if (Math.hypot(corner[0] - p.b[0], corner[1] - p.b[1]) > 2 * reach + 0.5) out.push(p.b, q.a);
+    if (Math.hypot(corner[0] - p.b[0], corner[1] - p.b[1]) > 2 * reach + 0.5) out.push(...join(p.b, q.a));
     else out.push(corner);
   }
   out.push(shifted[shifted.length - 1].b);

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { BIOBIO_BRIDGES } from '@/data/biobio-bridges';
-import { WATER } from '@/data/network-diagram-layout';
 import { NETWORK_DIAGRAM } from '@/data/network-diagram.generated';
 import { MAP_BRIDGES } from '@/data/network-map-layout';
 import { NETWORK_MAP } from '@/data/network-map.generated';
@@ -67,7 +66,7 @@ describe('los puentes en los dos planos', () => {
   const ids = BIOBIO_BRIDGES.map((b) => b.id);
 
   it('van en el mismo orden (de la desembocadura hacia arriba) en el esquemático y sobre la ciudad', () => {
-    expect(WATER.bridges.map((b) => b.id)).toEqual(ids);
+    expect(NETWORK_DIAGRAM.bridges.map((b) => b.id)).toEqual(ids);
     expect(MAP_BRIDGES.map((b) => b.id)).toEqual(ids);
   });
 
