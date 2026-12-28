@@ -7,12 +7,13 @@
 // Extensiones futuras → `biotren-extensiones-proyectos`.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
+  Hatnote,
   IssueNotice,
   KeyValueList,
+  Lead,
   NewsPulse,
   PendingBanner,
   Section,
@@ -23,13 +24,16 @@ import {
 } from './_components';
 import { BIOTREN_FARE_SOURCES, BIOTREN_SAME_ZONE_ADULT, BIOTREN_ZONE_FARES } from '@/data/biotren-fares';
 import { formatClp } from '@/lib/fares';
-import { DiagramCard } from '@/wiki/diagram-card';
+import { DiagramFiles, DiagramThumb } from '@/wiki/diagram-card';
 import { MapLink } from '@/wiki/map-link';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
 export default function Biotren() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
+      <Hatnote>
+        Este artículo trata de las dos líneas en servicio. Las extensiones a Lota, Penco y Lirquén van en <a href="/wiki/biotren-extensiones-proyectos">Biotrén · extensiones y proyectos</a>.
+      </Hatnote>
       <VerifiedBanner>
         <strong>Verificado parcialmente con fuentes primarias.</strong>{' '}
         Estaciones, trazado, operador, tarifas Z1-Z10 hacia Concepción desde
@@ -39,51 +43,41 @@ export default function Biotren() {
         25-nov-2026).
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Líneas', value: 'L1 · L2' },
-          { label: 'Estaciones', value: '25 (OSM)' },
-          { label: 'Tarifa adulto', value: '$420–$970 según el tramo' },
-          { label: 'Operador', value: 'EFE Trenes Metropolitanos' },
-          { label: 'Trenes lun–vie', value: 'L1 37 · L2 104 (itinerario EFE)' },
-          { label: 'Mapa', value: <><MapLink route="L1">L1</MapLink>{' · '}<MapLink route="L2">L2</MapLink></> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Único tren urbano de Chile en operación regular fuera de Metro
-            Santiago; lo opera EFE Trenes Metropolitanos (EFE Sur).
-          </>,
-          <>
-            <strong>L1</strong> Hualqui ↔ Mercado de Talcahuano (12 estaciones)
-            y <strong>L2</strong> Coronel ↔ Concepción (14), con estación común
-            en Concepción.
-          </>,
-          <>
-            Se cobra por tramo, según la zona de subida y la de bajada
-            (<strong>Z1–Z10</strong> desde el 2-ene-2026; adulto $420–$970).
-            Se paga con tarjeta Conecta, no con BusPay.
-          </>,
-          <>
-            Itinerarios EFE desde el 15-jul-2026: en día hábil, L1 corre 37
-            trenes (cada ~30 min en punta) y L2 104 (cada ~12 min en punta).
-          </>,
-          <>
-            EFE no publica GTFS: el visor dibuja L1/L2 desde OSM y proyecta
-            cada tren según el itinerario oficial. No es GPS en vivo.
-          </>,
-          <>
-            Extensiones a Penco-Lirquén y Lota → {' '}
-            <a href="/wiki/biotren-extensiones-proyectos" className="underline underline-offset-2">
-              ficha de proyectos
-            </a>
-            .
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            image={<DiagramThumb view="biotren" />}
+            items={[
+              { label: 'Líneas', value: 'L1 · L2' },
+              { label: 'Estaciones', value: '25 (OSM)' },
+              { label: 'Tarifa adulto', value: '$420–$970 según el tramo' },
+              { label: 'Operador', value: 'EFE Trenes Metropolitanos' },
+              { label: 'Trenes lun–vie', value: 'L1 37 · L2 104 (itinerario EFE)' },
+              { label: 'Mapa', value: <><MapLink route="L1">L1</MapLink>{' · '}<MapLink route="L2">L2</MapLink></> },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>Biotrén</strong> es el tren urbano del Gran Concepción y el
+          único de Chile en operación regular fuera del Metro de Santiago. Lo
+          opera EFE Trenes Metropolitanos (EFE Sur) en dos líneas con estación
+          común en Concepción: la <strong>L1</strong>, Hualqui ↔ Mercado de
+          Talcahuano (12 estaciones), y la <strong>L2</strong>, Coronel ↔
+          Concepción (14). Se cobra por tramo, según la zona de subida y la de
+          bajada (Z1–Z10 desde el 2-ene-2026; adulto $420–$970), y se paga con
+          la tarjeta Conecta, no con BusPay.
+        </p>
+        <p>
+          Desde el 15-jul-2026 rigen los itinerarios de EFE: en día hábil la L1
+          corre 37 trenes (cada ~30 min en punta) y la L2 104 (cada ~12 min en
+          punta). EFE no publica GTFS, así que el visor dibuja las dos líneas
+          desde OSM y proyecta cada tren según el itinerario oficial; no es GPS
+          en vivo. Las extensiones a Penco-Lirquén y Lota están en{' '}
+          <a href="/wiki/biotren-extensiones-proyectos">Biotrén · extensiones y proyectos</a>.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[
@@ -133,14 +127,12 @@ export default function Biotren() {
       <Section title="Plano esquemático">
         <p>
           Las dos líneas con todas sus estaciones, sobre la costa y el río, en un afiche para ver o imprimir. Con las micros y los interurbanos, en el{' '}
-          <a href="/wiki/plano-red-gran-concepcion" className="underline underline-offset-2">
+          <a href="/wiki/plano-red-gran-concepcion">
             plano de la red
           </a>
           .
         </p>
-        <div className="max-w-[260px]">
-          <DiagramCard view="biotren" caption={false} />
-        </div>
+        <DiagramFiles view="biotren" />
       </Section>
 
       <Section title="Horario oficial y trenes en el mapa">
@@ -201,7 +193,7 @@ export default function Biotren() {
         <p>
           El <strong>Biotrén</strong> corre sobre la línea Concepción-Talcahuano
           de 1872, electrificada a 3 kV DC. A diferencia de los buses del feed{' '}
-          <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">
+          <a href="/wiki/gtfs-gran-concepcion">
             GTFS Gran Concepción
           </a>
           , no tiene GTFS: el visor toma estaciones y vía de OSM (relations
@@ -304,7 +296,7 @@ export default function Biotren() {
                 Sin integración tarifaria publicada: bus + tren paga dos
                 veces. El perímetro inicial de BusPay no incluye al Biotrén;
                 ver{' '}
-                <a href="/wiki/buspay" className="underline underline-offset-2">
+                <a href="/wiki/buspay">
                   BusPay
                 </a>
                 .
@@ -381,7 +373,7 @@ export default function Biotren() {
         <p className="text-[12px] text-muted-foreground">
           Concepción es la única estación común (transbordo en el mismo andén).
           Juan Pablo II conecta con los servicios a Santa Juana, ver{' '}
-          <a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">
+          <a href="/wiki/ruta-201-santa-juana">
             Ruta 201
           </a>
           .
@@ -427,7 +419,7 @@ export default function Biotren() {
         </Sources>
       </Section>
 
-      <CollapsibleSection title="Issues conocidos">
+      <CollapsibleSection title="Problemas conocidos">
         <div className="space-y-2">
           <IssueNotice title="Frecuencia a media jornada">
             Con el itinerario del 15-jul-2026, la L1 corre solo 2 o 3 trenes
@@ -448,7 +440,7 @@ export default function Biotren() {
             incluye al Biotrén (25-nov-2026). Los gremios de buses ven el
             subsidio al tren como competencia; la tensión crece con cada
             extensión (ver{' '}
-            <a href="/wiki/biotren-extensiones-proyectos" className="underline underline-offset-2">
+            <a href="/wiki/biotren-extensiones-proyectos">
               extensiones y proyectos
             </a>
             ).
@@ -456,25 +448,20 @@ export default function Biotren() {
         </div>
       </CollapsibleSection>
 
-      <Section title="Cobertura del visor">
+      <Section title="En el visor">
         <p className="text-[13px]">
-          L1 y L2 están en el visor con estaciones y trazado de OSM:{' '}
+          L1 y L2 están en el visor con sus estaciones y su trazado de OpenStreetMap:{' '}
           <MapLink route="L1">L1 Hualqui ↔ Talcahuano →</MapLink>{' '}·{' '}
-          <MapLink route="L2">L2 Coronel ↔ Concepción →</MapLink>. Regenerar con{' '}
-          <code className="font-mono">npm run sync:biotren</code> y{' '}
-          <code className="font-mono">sync:biotren-track</code>.
+          <MapLink route="L2">L2 Coronel ↔ Concepción →</MapLink>.
         </p>
         <p className="text-[13px] text-muted-foreground">
           No están: los servicios cortos de día hábil (Arenal, Leonera, Los
           Canelos, Cristo Redentor), atrasos y cancelaciones y las{' '}
-          <a href="/wiki/biotren-extensiones-proyectos" className="underline underline-offset-2">
-            extensiones propuestas
-          </a>
-          .
+          <a href="/wiki/biotren-extensiones-proyectos">extensiones propuestas</a>.
         </p>
       </Section>
 
-      <CollapsibleSection title="Historia y cronología">
+      <CollapsibleSection title="Cronología">
         <Timeline
           items={[
             {
@@ -527,57 +514,29 @@ export default function Biotren() {
         </PendingBanner>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Vínculos, datos pendientes y bibliografía">
-        <ul className="ml-5 list-disc space-y-1 text-[13px]">
-          <li>
-            <a href="/wiki/biotren-extensiones-proyectos" className="underline underline-offset-2">Biotrén · extensiones y proyectos</a>
-            : Penco-Lirquén, Lota, Tomé, Carriel Sur.
-          </li>
-          <li>
-            <a href="/wiki/openstreetmap-fuente-visor" className="underline underline-offset-2">OpenStreetMap como fuente del visor</a>
-            : método de estaciones y trazado.
-          </li>
-          <li>
-            <a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">Ruta 201</a>
-            {' '}(transbordo en Juan Pablo II),{' '}
-            <a href="/wiki/concepcion-coronel-lota" className="underline underline-offset-2">Concepción ↔ Coronel ↔ Lota</a>
-            {' '}(los buses llegan a Lota; el tren, hasta Coronel) y{' '}
-            <a href="/wiki/recorridos-interurbanos" className="underline underline-offset-2">recorridos interurbanos</a>
-            {' '}(Talcamávida, Unihue y Quilacoya por ferrocarril).
-          </li>
+      <CollapsibleSection title="Datos pendientes">
+        <ul className="ml-5 list-disc space-y-1">
+          <li>Cotejo oficial de la matriz entre zonas y del pasaje dentro de una misma zona.</li>
+          <li>Demanda diaria por línea y si sigue Biobici.</li>
+          <li>Fechas de inauguración de la L1 (1999 o 2005) y de la L2 (2009).</li>
+          <li>Subsidio anual del MTT, capacidad de los Xtrapolis y accidentes en pasos a nivel.</li>
+          <li>Integración con BusPay.</li>
         </ul>
-        <p className="text-[13px]">
-          <strong>Datos pendientes:</strong> cotejo oficial de la matriz entre
-          zonas y pasaje dentro de una misma zona; demanda diaria por línea; si sigue Biobici; fechas de inauguración L1 (1999 vs 2005)
-          y L2 (2009); subsidio MTT anual; capacidad de los Xtrapolis;
-          accidentalidad en pasos a nivel; integración con BusPay. Cierre:
-          Ley de Transparencia a EFE y SUBTRANS Biobío, cuadro tarifario en
-          estación, fichas IDI de MIDESO.
+        <p>
+          Dónde buscarlos: Ley de Transparencia a EFE y a la SUBTRANS, el
+          cuadro tarifario de las estaciones, las fichas IDI del MIDESO y la
+          memoria anual de EFE.
         </p>
-        <ul className="ml-5 list-disc space-y-1 text-[12px]">
-          <li>
-            <SourceLink href="https://www.efe.cl/proyectos/puente-bio-bio/">
-              EFE · Proyecto Puente Bío-Bío (1.ª vía 07/2025, inauguración nov-2025)
-            </SourceLink>
-          </li>
-          <li>
-            <SourceLink href="https://es.wikipedia.org/wiki/Ferrocarril_Concepci%C3%B3n-Talcahuano">
-              Wikipedia · Ferrocarril Concepción-Talcahuano (1872)
-            </SourceLink>
-          </li>
-          <li>
-            Datasets internos: <code className="font-mono">biotren.generated.ts</code>,{' '}
-            <code className="font-mono">biotren-track.generated.ts</code>,{' '}
-            <code className="font-mono">static-service-patterns.ts</code>.
-          </li>
-        </ul>
-        <p className="text-[13px]">
-          ¿Tienes el cuadro tarifario oficial Z1-Z10, la demanda 2025-2026 o la
-          memoria anual de EFE? Abre un pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/biotren.tsx">
-            github.com/marcorojasb/conce.patagua.dev
-          </SourceLink>
-          .
+      </CollapsibleSection>
+
+      <CollapsibleSection title="Para programadores" printable={false}>
+        <p>
+          Estaciones y trazado: <code className="font-mono">npm run sync:biotren</code> y{' '}
+          <code className="font-mono">npm run sync:biotren-track</code> (
+          <code className="font-mono">biotren.generated.ts</code>,{' '}
+          <code className="font-mono">biotren-track.generated.ts</code>). Horarios en{' '}
+          <code className="font-mono">src/data/static-service-patterns.ts</code> y tarifas en{' '}
+          <code className="font-mono">src/data/biotren-fares.ts</code>.
         </p>
       </CollapsibleSection>
     </div>

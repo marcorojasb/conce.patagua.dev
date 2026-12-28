@@ -291,7 +291,7 @@ export function TripGuideIsland({ guide, live }: { guide: TripGuide; live: LiveA
           {/* El nombre del lugar pasa de renglón: nunca se corta. */}
           <span className="flex min-w-0 items-start gap-2 pr-8">
             <StageIcon guide={guide} inverted={inverted} />
-            <span className="min-w-0 break-words text-destacado font-semibold leading-5" data-guide-title>
+            <span className="min-w-0 break-words font-display text-destacado font-bold leading-5" data-guide-title>
               {title}
             </span>
           </span>

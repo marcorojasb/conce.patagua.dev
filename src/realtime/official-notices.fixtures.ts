@@ -11,6 +11,11 @@
 // otros tres no: O'Carrol en San Pedro de la Paz, Andalién y Brasil esq.
 // Talcahuano, que ya terminó. Las horas son las de ese día: van con el reloj
 // en PODA_SATURDAY.
+//
+// Los de X (xNoticesFixture) son dos avisos de @TTIBiobio: el incendio real
+// de Chiguayante del lunes 21-12-2026, que corta Manuel Rodríguez (va con el
+// reloj en INCENDIO_MONDAY), y un choque junto al taco de ejemplo de 21 de
+// Mayo (anomaliesFixture), con sus horas.
 // Sin imports del visor: lo leen también los scripts de Playwright.
 
 import type { GpsDetoursFixture, GpsDetoursFixtureSection } from './gps-detours.fixtures';
@@ -18,9 +23,11 @@ import type { GpsDetoursFixture, GpsDetoursFixtureSection } from './gps-detours.
 /** El sábado 12-12-2026 a las 12:00 de Chile, la hora de las dos listas. */
 export const PODA_SATURDAY = '2026-12-12T12:00:00-03:00';
 
-/** Un aviso como lo deja el Worker (worker/velocidad.ts, readOfficialNotices). */
+/** Un aviso como lo deja el Worker (worker/velocidad.ts, readOfficialNotices y readXNotices). */
 export interface OfficialNoticeFixture {
   id: string;
+  source: 'transporte-informa' | 'x';
+  author: string | null;
   url: string;
   title: string;
   kind: string;
@@ -29,8 +36,10 @@ export interface OfficialNoticeFixture {
   publishedAt: string;
   modifiedAt: string;
   closes: boolean;
+  blocks: boolean;
   from: string | null;
   to: string | null;
+  estimatedEnd: boolean;
   points: [number, number][];
   lines: [number, number][][];
   placed: 'mapa' | 'calles' | null;
@@ -39,6 +48,8 @@ export interface OfficialNoticeFixture {
 /** La poda de Abdón Cifuentes, como la publicó Transporte Informa Biobío el viernes 11 a las 19:09. */
 export const PODA_NOTICE: OfficialNoticeFixture = {
   id: 'este-sabado-12-12-se-restringe-el-transito-vehicular-por-la-calle-abdon-cifuentes-en-santa-sabina-de-concepcion-por-trabajos-de-poda-entre-jeronimo-de-quiroga-y-sady-zanartu-de-0900-a-1600-hrs',
+  source: 'transporte-informa',
+  author: null,
   url: 'https://biobio.transporteinforma.cl/estado-de-la-movilidad/este-sabado-12-12-se-restringe-el-transito-vehicular-por-la-calle-abdon-cifuentes-en-santa-sabina-de-concepcion-por-trabajos-de-poda-entre-jeronimo-de-quiroga-y-sady-zanartu-de-0900-a-1600-hrs/',
   title: 'Este sábado 12/12 se restringe el tránsito vehicular por la calle Abdón Cifuentes en Santa Sabina de Concepción, por trabajos de poda entre Jerónimo de Quiroga y Sady Zañartu de 09:00 a 16:00 hrs.',
   kind: 'Trabajos',
@@ -47,8 +58,10 @@ export const PODA_NOTICE: OfficialNoticeFixture = {
   publishedAt: '2026-12-11T22:09:05.000Z',
   modifiedAt: '2026-12-11T22:09:05.000Z',
   closes: true,
+  blocks: true,
   from: '2026-12-12T12:00:00.000Z',
   to: '2026-12-12T19:00:00.000Z',
+  estimatedEnd: false,
   points: [
     [-36.7908839208851, -73.04583191871643],
     [-36.79030248612166, -73.04528474807739],
@@ -57,8 +70,93 @@ export const PODA_NOTICE: OfficialNoticeFixture = {
   placed: 'mapa',
 };
 
-export function officialNoticesFixture(): { fetchedAt: string; notices: OfficialNoticeFixture[] } {
-  return { fetchedAt: '2026-12-12T14:40:00.000Z', notices: [PODA_NOTICE] };
+export interface OfficialNoticesFixture {
+  fetchedAt: string | null;
+  xFetchedAt: string | null;
+  notices: OfficialNoticeFixture[];
+}
+
+export function officialNoticesFixture(): OfficialNoticesFixture {
+  return { fetchedAt: '2026-12-12T14:40:00.000Z', xFetchedAt: null, notices: [PODA_NOTICE] };
+}
+
+/** El lunes 21-12-2026 a las 11:30 de Chile, mientras se atendía un incendio en Manuel Rodríguez, en Chiguayante. */
+export const INCENDIO_MONDAY = '2026-12-21T11:30:00-03:00';
+
+/**
+ * El incendio, como lo dejaba el Worker a esa hora (readXNotices, con el
+ * post real de @TTIBiobio de las 10:58 y el lugar que le dio el recolector,
+ * Manuel Rodríguez esq. Guacolda): corta las dos vías, así que va entre los
+ * cortes de hoy. A las 11:30 nadie había dicho hasta cuándo (el tránsito
+ * volvió a las 12:28): su fin es el estimado, 3 h de una emergencia.
+ */
+export const INCENDIO_X_NOTICE: OfficialNoticeFixture = {
+  id: 'x-2135011983346880786',
+  source: 'x',
+  author: 'TTIBiobio',
+  url: 'https://x.com/TTIBiobio/status/2135011983346880786',
+  title:
+    'Atención de incendio estructural en local comercial de Chiguayante suspende el tránsito en ambas vías de la Av. Manuel Rodríguez con calle Guacolda y en dirección a 8 Oriente.',
+  kind: 'Emergencia',
+  comuna: 'Chiguayante',
+  streets: ['Manuel Rodríguez', 'Guacolda'],
+  publishedAt: '2026-12-21T13:58:18.000Z',
+  modifiedAt: '2026-12-21T13:58:18.000Z',
+  closes: true,
+  blocks: true,
+  from: '2026-12-21T13:58:00.000Z',
+  to: '2026-12-21T16:58:00.000Z',
+  estimatedEnd: true,
+  points: [
+    [-36.9195, -73.0274],
+    [-36.9182, -73.0279],
+  ],
+  lines: [
+    [
+      [-36.9195, -73.0274],
+      [-36.9187, -73.0279],
+      [-36.9182, -73.0279],
+    ],
+  ],
+  placed: 'calles',
+};
+
+/**
+ * Un choque en X junto al taco de 21 de Mayo de anomaliesFixture (desde
+ * Argomedo, src/realtime/anomalies.fixtures.ts), con las horas de `nowMs`
+ * como el taco: dicho 5 min antes de que empiece, sin hora de fin. El texto es
+ * el de un post real de @TTIBiobio (lunes 21-12-2026, 16:52); el lugar, la
+ * esquina del paradero 39637 (21 de Mayo esq. Argomedo), puesto aquí: el
+ * recolector no lo ubicó, porque en OpenStreetMap Argomedo no toca 21 de Mayo.
+ * Un choque no corta la calle: sale junto al taco, no entre los cortes.
+ */
+export function xChoqueNoticeFixture(nowMs: number): OfficialNoticeFixture {
+  const ago = (minutes: number) => new Date(Math.floor((nowMs - minutes * 60_000) / 60_000) * 60_000).toISOString();
+  return {
+    id: 'x-2135101359938834625',
+    source: 'x',
+    author: 'TTIBiobio',
+    url: 'https://x.com/TTIBiobio/status/2135101359938834625',
+    title: 'Colisión en la Av. 21 de Mayo con calle Argomedo del sector Lorenzo Arenas de Concepción.',
+    kind: 'Choque',
+    comuna: 'Concepción',
+    streets: ['21 de Mayo', 'Argomedo'],
+    publishedAt: ago(16),
+    modifiedAt: ago(16),
+    closes: true,
+    blocks: false,
+    from: ago(16),
+    to: ago(16 - 120),
+    estimatedEnd: true,
+    points: [[-36.8153, -73.0671]],
+    lines: [],
+    placed: 'calles',
+  };
+}
+
+/** Los avisos de X de ejemplo a `nowMs` (va con `clock: INCENDIO_MONDAY`): el incendio de Chiguayante y el choque de 21 de Mayo. */
+export function xNoticesFixture(nowMs: number): OfficialNoticesFixture {
+  return { fetchedAt: '2026-12-21T14:00:00.000Z', xFetchedAt: new Date(nowMs - 3 * 60_000).toISOString(), notices: [INCENDIO_X_NOTICE, xChoqueNoticeFixture(nowMs)] };
 }
 
 export function gpsPodaDetoursFixture(): GpsDetoursFixture {

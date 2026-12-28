@@ -5,17 +5,15 @@
 
 import { ROUTES, useRoutesVersion } from '@/data/routes';
 import { distanceMeters } from '@/lib/geo';
-import type { LatLngTuple } from '@/types/transport';
+import type { LatLngTuple, Route } from '@/types/transport';
 import { useMemo } from 'react';
 
 export interface OperatorStat {
   operator: string;
   routesCount: number;
   totalKm: number;
-  /** Stable sample color drawn from the first route of the operator. */
-  color: string;
-  /** Route ids belonging to this operator — used to bulk-toggle visibility. */
-  routeIds: string[];
+  /** Routes of this operator, by code — its badges, and what the checkbox toggles. */
+  routes: Route[];
 }
 
 function pathKm(path: LatLngTuple[]): number {
@@ -32,24 +30,22 @@ function pathKm(path: LatLngTuple[]): number {
 function compute(): OperatorStat[] {
   const acc = new Map<
     string,
-    { routes: number; km: number; color: string; ids: string[] }
+    { km: number; routes: Route[] }
   >();
   for (const r of ROUTES) {
     if (r.type !== 'micro') continue;
     const op = r.operator;
-    const entry = acc.get(op) ?? { routes: 0, km: 0, color: r.color, ids: [] };
-    entry.routes += 1;
+    const entry = acc.get(op) ?? { km: 0, routes: [] };
     entry.km += pathKm(r.path);
-    entry.ids.push(r.id);
+    entry.routes.push(r);
     acc.set(op, entry);
   }
   return Array.from(acc.entries())
     .map(([operator, data]) => ({
       operator,
-      routesCount: data.routes,
+      routesCount: data.routes.length,
       totalKm: data.km,
-      color: data.color,
-      routeIds: data.ids,
+      routes: data.routes.sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true })),
     }))
     .sort((a, b) => b.routesCount - a.routesCount || b.totalKm - a.totalKm);
 }

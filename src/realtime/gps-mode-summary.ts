@@ -17,6 +17,7 @@ function row(
   status: GpsLineStatus['status'],
   vehicles = 0,
   estimated = 0,
+  unmeasured = 0,
   lastSignalAgeMs?: number,
 ): GpsLineStatus {
   return {
@@ -26,6 +27,7 @@ function row(
     status,
     vehicles,
     estimated,
+    ...(unmeasured > 0 ? { unmeasured } : {}),
     ...(lastSignalAgeMs != null ? { lastSignalAgeMs } : {}),
   };
 }
@@ -61,6 +63,7 @@ export function summarizeGpsLines(
   statusByRoute: ReadonlyMap<string, { status: RouteGpsStatus; vehicles: number; lastSignalAgeMs?: number }>,
   coverage: GpsCoverage | null = null,
   estimatedByRoute: ReadonlyMap<string, number> = new Map(),
+  unmeasuredByRoute: ReadonlyMap<string, number> = new Map(),
 ): GpsLineStatus[] {
   const rows: GpsLineStatus[] = [];
   const statesByRoute = new Map<string, DirectionCoverage[]>();
@@ -78,15 +81,28 @@ export function summarizeGpsLines(
     if (!route) continue;
     const entry = statusByRoute.get(routeId);
     const status = lineStatus(entry?.status, statesByRoute.get(routeId) ?? []);
-    rows.push(row(route, status, entry?.vehicles ?? 0, estimatedByRoute.get(routeId) ?? 0, entry?.lastSignalAgeMs));
+    const estimated = estimatedByRoute.get(routeId) ?? 0;
+    rows.push(row(route, status, entry?.vehicles ?? 0, estimated, unmeasuredByRoute.get(routeId) ?? 0, entry?.lastSignalAgeMs));
   }
-  for (const route of selection.untracked) rows.push(row(route, 'untracked', 0, estimatedByRoute.get(route.id) ?? 0));
+  for (const route of selection.untracked) {
+    rows.push(row(route, 'untracked', 0, estimatedByRoute.get(route.id) ?? 0, unmeasuredByRoute.get(route.id) ?? 0));
+  }
   return rows;
 }
 
 /** Líneas que sí se consultan (las que pueden tener GPS). */
 export function queriedLines(lines: readonly GpsLineStatus[]): GpsLineStatus[] {
   return lines.filter((line) => line.status !== 'untracked');
+}
+
+/**
+ * El orden del detalle por línea: primero las que tienen micros con GPS en el
+ * mapa, después las que tienen solo estimadas y al final las que no tienen
+ * ninguna; dentro de cada grupo, el orden de las filas (estable).
+ */
+export function linesByMicros<T extends Pick<GpsLineStatus, 'vehicles' | 'estimated'>>(lines: readonly T[]): T[] {
+  const rank = (line: T) => (line.vehicles > 0 ? 0 : (line.estimated ?? 0) > 0 ? 1 : 2);
+  return [...lines].sort((a, b) => rank(a) - rank(b));
 }
 
 /**
@@ -97,12 +113,21 @@ export function gpsViewKey(view: GpsModeView): string {
   const lines = view.lines
     .map(
       (l) =>
-        `${l.routeId}:${l.status}:${l.vehicles}:${l.estimated ?? 0}:${l.lastSignalAgeMs == null ? '' : Math.floor(l.lastSignalAgeMs / 60_000)}`,
+        `${l.routeId}:${l.status}:${l.vehicles}:${l.estimated ?? 0}:${l.unmeasured ?? 0}:${l.lastSignalAgeMs == null ? '' : Math.floor(l.lastSignalAgeMs / 60_000)}`,
     )
     .join(',');
-  return [view.active, view.loading, view.failure, view.fetchedAt, view.vehicles, view.estimated, view.stale, view.sourceDown, lines].join(
-    '|',
-  );
+  return [
+    view.active,
+    view.loading,
+    view.failure,
+    view.fetchedAt,
+    view.vehicles,
+    view.estimated,
+    view.unmeasured,
+    view.stale,
+    view.sourceDown,
+    lines,
+  ].join('|');
 }
 
 /**

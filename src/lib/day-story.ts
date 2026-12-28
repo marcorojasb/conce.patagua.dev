@@ -135,12 +135,12 @@ export function dayVideoTexts(input: { title: string; day: string; from: number;
   if (xLength(x) > X_MAX) x = [lead, story.closing, VISOR_SITE].join(' ');
   const instagram = [
     `${title} · ${date}`,
-    `${capitalize(span)}, cada cuadrado verde es una micro con GPS en el Gran Concepción, por su recorrido.`,
+    `${capitalize(span)}, cada punto verde es una micro con GPS en el Gran Concepción, por su recorrido.`,
     [...story.scenes.map((s) => s.text), story.closing].join('\n'),
     `${MEASURED_BY_GPS} Mapa y llegadas en vivo: enlace en el perfil.`,
   ].join('\n\n');
   const altLead = [
-    `Video vertical de un mapa del Gran Concepción con las micros que vio el GPS el ${date}, ${span}, como cuadrados verdes que avanzan por sus calles; la cámara se acerca al centro y vuelve a alejarse.`,
+    `Video vertical de un mapa del Gran Concepción con las micros que vio el GPS el ${date}, ${span}, como puntos verdes que avanzan por sus calles; la cámara se acerca al centro y vuelve a alejarse.`,
     'Arriba, la hora y cuántas micros hay en la calle; abajo, una frase y la curva del rato.',
   ];
   // Sin cortar ninguna frase: si no cabe todo, sin las del medio.

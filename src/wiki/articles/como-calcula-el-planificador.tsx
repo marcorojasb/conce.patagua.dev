@@ -13,11 +13,11 @@ import { CompareBars, type CompareBar } from '@/components/ui/compare-bars';
 import { DataRows, type DataRow } from '@/components/ui/data-rows';
 import { FigureRow, type Figure } from '@/components/ui/figure-row';
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   KeyValueList,
+  Lead,
   Section,
   SourceLink,
   Sources,
@@ -39,7 +39,7 @@ const REPO = 'https://github.com/marcorojasb/conce.patagua.dev/blob/main';
 
 function WikiLink({ slug, children }: { slug: string; children: string }) {
   return (
-    <a href={`/wiki/${slug}`} className="underline underline-offset-2">
+    <a href={`/wiki/${slug}`}>
       {children}
     </a>
   );
@@ -53,7 +53,6 @@ const APP_ERROR_ROWS: [string, string, string, string][] = [
   ['10 a 20 min', '0,3', '3', '7,8'],
   ['20 min o más', '−0,1', '4,2', '9,8'],
 ];
-
 
 // Lo que se mira a pie (los mismos números del texto: el test los compara con journeys.ts y nearby.ts).
 const WALK_FIGURES: Figure[] = [
@@ -171,40 +170,38 @@ const PRIVACY_ROWS: DataRow[] = [
 export default function ComoCalculaElPlanificador() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
-      <FactStrip
-        snapshot="2026-12-11"
-        items={[
-          { label: 'Busca', value: 'Hasta 3 micros o trenes (2 cambios)' },
-          { label: 'A pie', value: 'Lo decide el costo; mira paraderos hasta 2 km y cambios hasta 600 m, por calles' },
-          { label: 'Minutos', value: 'GPS propio, últimos 21 días, por franja' },
-          { label: 'Horario', value: 'Biotrén (EFE) y 201 (operador)' },
-          { label: 'En vivo', value: 'Con «Ahora»: 3 paraderos por búsqueda' },
-          { label: 'Dónde corre', value: 'En tu navegador' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            El planificador busca las formas de ir de A a B con hasta tres micros o trenes y las compara por lo que demoran, lo
-            que se camina, los cambios y el pasaje.
-          </>,
-          <>
-            Los minutos salen de lo que tardaron de verdad las micros según su GPS en los últimos 21 días, a esa hora y ese tipo
-            de día; nunca del programa oficial de frecuencias. El Biotrén y la 201 van con su horario publicado.
-          </>,
-          <>Lo que se camina va por calles y veredas de OpenStreetMap, no en línea recta.</>,
-          <>
-            Con «Ahora», las tres primeras opciones esperan la micro que la app anuncia en vivo, con sus minutos corregidos por lo
-            que la app suele errar a esa hora, en esa línea y en ese paradero; los tramos llevan el taco de la última hora y no se
-            sube ni se baja donde una línea va desviada hoy.
-          </>,
-          <>
-            Todo se calcula en tu navegador: A, B y lo que escribes para buscarlos no salen a ningún servicio para armar el
-            viaje.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-12-11"
+            items={[
+              { label: 'Busca', value: 'Hasta 3 micros o trenes (2 cambios)' },
+              { label: 'A pie', value: 'Lo decide el costo; mira paraderos hasta 2 km y cambios hasta 600 m, por calles' },
+              { label: 'Minutos', value: 'GPS propio, últimos 21 días, por franja' },
+              { label: 'Horario', value: 'Biotrén (EFE) y 201 (operador)' },
+              { label: 'En vivo', value: 'Con «Ahora»: 3 paraderos por búsqueda' },
+              { label: 'Dónde corre', value: 'En tu navegador' },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>planificador</strong> del visor busca las formas de ir de A a B con hasta tres micros o trenes y
+          las compara por lo que demoran, lo que se camina, los cambios y el pasaje. Los minutos salen de lo que
+          tardaron de verdad las micros según su GPS en los últimos 21 días, a esa hora y ese tipo de día, nunca del
+          programa oficial de frecuencias; el Biotrén y la 201 van con su horario publicado.
+        </p>
+        <p>
+          Lo que se camina va por calles y veredas de <a href="/wiki/openstreetmap-fuente-visor">OpenStreetMap</a>, no
+          en línea recta. Con «Ahora», las tres primeras opciones esperan la micro que la app anuncia en vivo, con sus
+          minutos corregidos por lo que la app suele errar a esa hora, en esa línea y en ese paradero; los tramos
+          llevan el taco de la última hora y no se sube ni se baja donde una línea va desviada hoy.
+        </p>
+        <p>
+          Todo se calcula en tu navegador: A, B y lo que escribes para buscarlos no salen a ningún servicio para armar
+          el viaje.
+        </p>
+      </Lead>
 
       <Section title="Qué busca">
         <p>

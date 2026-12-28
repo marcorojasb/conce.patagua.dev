@@ -266,10 +266,26 @@ export function tacoExtraMinutes(taco: Pick<Taco, 'meters' | 'kmh' | 'typicalKmh
   return minutesAt(taco.kmh) - minutesAt(taco.typicalKmh);
 }
 
-/** Lo que toma recorrer el trecho a la velocidad de ahora y a la común, en minutos enteros (al menos 1) y con los km/h que dice el visor. */
+/** Lo que toma recorrer el trecho a la velocidad de ahora y a la común, en segundos y con los km/h que dice el visor. */
+export function tacoSeconds(taco: Pick<Taco, 'meters' | 'kmh' | 'typicalKmh'>): { now: number; usual: number } {
+  const secondsAt = (kmh: number) => (taco.meters * 3.6) / Math.max(1, Math.round(kmh));
+  return { now: secondsAt(taco.kmh), usual: secondsAt(taco.typicalKmh) };
+}
+
+/** Lo mismo en minutos enteros (al menos 1). */
 export function tacoMinutes(taco: Pick<Taco, 'meters' | 'kmh' | 'typicalKmh'>): { now: number; usual: number } {
-  const minutesAt = (kmh: number) => Math.max(1, Math.round((taco.meters * 60) / (Math.max(1, Math.round(kmh)) * 1000)));
-  return { now: minutesAt(taco.kmh), usual: minutesAt(taco.typicalKmh) };
+  const { now, usual } = tacoSeconds(taco);
+  const minutes = (seconds: number) => Math.max(1, Math.round(seconds / 60));
+  return { now: minutes(now), usual: minutes(usual) };
+}
+
+/** «21 min» y «1 min»; si en minutos enteros da lo mismo (un trecho corto), «45 s» y «15 s», de 5 en 5. */
+export function tacoTimeLabels(taco: Pick<Taco, 'meters' | 'kmh' | 'typicalKmh'>): { now: string; usual: string } {
+  const minutes = tacoMinutes(taco);
+  if (minutes.now > minutes.usual) return { now: `${minutes.now} min`, usual: `${minutes.usual} min` };
+  const seconds = tacoSeconds(taco);
+  const label = (value: number) => `${Math.max(5, Math.round(value / 5) * 5)} s`;
+  return { now: label(seconds.now), usual: label(seconds.usual) };
 }
 
 /** «21 min en vez de 1»; null si en minutos enteros da lo mismo. */

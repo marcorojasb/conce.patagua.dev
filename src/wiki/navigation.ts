@@ -19,6 +19,21 @@ export function wikiDepth(): number {
 
 export const wikiPath = (slug: string | null) => (slug ? `/wiki/${slug}` : '/wiki');
 
+/**
+ * Páginas del wiki que no son artículos, con la dirección de las de un wiki:
+ * la de cada categoría (/wiki/categoria:urbanos, como «Categoría:» de un wiki)
+ * y «Cambios recientes» (/wiki/cambios-recientes).
+ */
+const CATEGORY_PREFIX = 'categoria:';
+export const RECENT_CHANGES_SLUG = 'cambios-recientes';
+
+export const categorySlug = (id: string) => `${CATEGORY_PREFIX}${id}`;
+
+/** «categoria:urbanos» → «urbanos»; lo que no es una página de categoría, null. */
+export function categoryOfSlug(slug: string | null): string | null {
+  return slug?.startsWith(CATEGORY_PREFIX) ? slug.slice(CATEGORY_PREFIX.length) : null;
+}
+
 /** Abre un artículo (o la portada) con un ancla opcional, «#tarifas». */
 export function navigateTo(slug: string | null, hash = ''): void {
   const url = `${wikiPath(slug)}${hash}`;

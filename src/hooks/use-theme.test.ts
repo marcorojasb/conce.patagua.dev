@@ -22,7 +22,7 @@ function installEnv({ stored = null, systemDark = false, storageThrows = false }
   const storage = new Map<string, string>();
   if (stored != null) storage.set('conce.theme', stored);
   const classes = new Set<string>();
-  const metas = [{ content: '#ffffff' }, { content: '#09090b' }];
+  const metas = [{ content: '#09090b' }];
   vi.stubGlobal('window', {
     localStorage: {
       getItem: (key: string) => {
@@ -72,7 +72,8 @@ describe('store del tema', () => {
     expect(useTheme()[0]).toBe('dark');
     expect(useCurrentTheme()).toBe('dark');
     expect(env.classes.has('dark')).toBe(true);
-    expect(env.metas.map((m) => m.content)).toEqual(['#09090b', '#09090b']);
+    // La barra del navegador es de tinta en los dos temas, como la cabecera: no cambia.
+    expect(env.metas.map((m) => m.content)).toEqual(['#09090b']);
   });
 
   it('sin elección guardada usa la del sistema y no la guarda', async () => {
@@ -102,6 +103,7 @@ describe('store del tema', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(useCurrentTheme()).toBe('light');
     expect(env.classes.has('dark')).toBe(false);
+    expect(env.metas[0].content).toBe('#09090b');
   });
 
   it('si localStorage falla, el tema sale del sistema y alternar igual funciona', async () => {

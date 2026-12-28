@@ -1,6 +1,6 @@
-// Capturas deterministas del visor y del wiki: 25 estados, cada uno a 320 × 568
+// Capturas deterministas del visor y del wiki: 26 estados, cada uno a 320 × 568
 // (el teléfono más angosto), 390 × 664 (teléfono táctil), iPad Mini (768 ×
-// 1024) y 1280 × 800, en claro y oscuro (200 PNG). El reloj queda
+// 1024) y 1280 × 800, en claro y oscuro (208 PNG). El reloj queda
 // fijo un lunes a las 08:30 de Chile, la ubicación en la Plaza de la
 // Independencia, /api/* y el mapa base van por los fixtures del arnés y
 // cualquier consulta a /api que no conocen hace fallar la corrida.
@@ -175,7 +175,7 @@ const STATES: State[] = [
     options: { travelTimes: 'fixtures' },
     async ready(page) {
       await page.locator(DATA.plannerBar).first().waitFor({ timeout: 15_000 });
-      await page.getByRole('radiogroup', { name: 'Cuándo' }).getByRole('radio', { name: 'Llegar a las' }).click();
+      await page.getByRole('combobox', { name: 'Cuándo' }).selectOption({ label: 'Llegar a las' });
       await page.locator(DATA.plannerWhenTime).fill('09:00');
       await page.locator('[data-planner-journey]').first().getByText(/sal a las/).waitFor();
       await page.locator(DATA.plannerWhen).scrollIntoViewIfNeeded();
@@ -210,6 +210,7 @@ const STATES: State[] = [
   { id: 'wiki-indice', url: '/wiki', ready: (page) => page.locator('main h1').first().waitFor() },
   { id: 'wiki-biotren', url: '/wiki/biotren', ready: (page) => page.locator('main h1').first().waitFor() },
   { id: 'wiki-rurales', url: '/wiki/servicios-rurales-subsidiados', ready: (page) => page.locator('main h1').first().waitFor() },
+  { id: 'wiki-categoria', url: '/wiki/categoria:urbanos', ready: (page) => page.locator('main h1').first().waitFor() },
   {
     // El índice en el último artículo: en el teléfono y la tableta, abierto en su panel; en el computador, el
     // acoplado, con la última categoría abierta y el artículo a la vista.

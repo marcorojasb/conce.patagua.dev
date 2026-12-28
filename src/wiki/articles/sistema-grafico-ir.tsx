@@ -12,9 +12,8 @@ import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import type { GuideLeg, GuideStage, GuideTrip, TripGuide } from '@/lib/trip-guide';
 import { INITIAL_LIVE_STATE, type LiveArrival } from '@/realtime/live-arrivals';
 import { cn } from '@/lib/utils';
-import { ArticleSummary, CollapsibleSection, FactStrip, KeyValueList, Section } from './_components';
+import { CollapsibleSection, FactStrip, KeyValueList, Lead, Section } from './_components';
 
-const LINK = 'underline underline-offset-2';
 const CAPTION = 'text-[12px] leading-snug text-muted-foreground';
 
 const stop = (name: string) => ({ id: name, name, lat: -36.82, lng: -73.05 });
@@ -124,37 +123,28 @@ function Stage({ name, rule, children, dark = false }: { name: string; rule: Rea
 export default function SistemaGraficoIr() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
-      <FactStrip
-        items={[
-          { label: 'Etapas', value: 'camina, espera, arriba, bájate' },
-          { label: 'Isla', value: '320 px de ancho' },
-          { label: 'Aviso', value: 'una vez por bajada' },
-          { label: 'Datos', value: 'solo en el teléfono' },
-        ]}
-        snapshot="15 dic 2026"
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Cuarta parte del manual de normas gráficas (las otras son{' '}
-            <a href="/wiki/sistema-grafico" className={LINK}>
-              Sistema gráfico del visor
-            </a>
-            ,{' '}
-            <a href="/wiki/sistema-grafico-interfaz" className={LINK}>
-              la interfaz
-            </a>{' '}
-            y{' '}
-            <a href="/wiki/sistema-grafico-piezas" className={LINK}>
-              las piezas para compartir
-            </a>
-            ): cómo se ve y cómo habla «Ir», el modo del planificador que guía un viaje paso a paso.
-          </>,
-          <>Una instrucción a la vez y en grande, lo que falta en cifras y el viaje entero en una tira.</>,
-          <>Las muestras son la isla real del visor con un viaje inventado.</>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            items={[
+              { label: 'Etapas', value: 'camina, espera, arriba, bájate' },
+              { label: 'Isla', value: '320 px de ancho' },
+              { label: 'Aviso', value: 'una vez por bajada' },
+              { label: 'Datos', value: 'solo en el teléfono' },
+            ]}
+            snapshot="15 dic 2026"
+          />
+        }
+      >
+        <p>
+          <strong>Sistema gráfico · Ir paso a paso</strong> es la cuarta parte del manual de normas gráficas: cómo se
+          ve y cómo habla «Ir», el modo del planificador que guía un viaje paso a paso. Una instrucción a la vez y en
+          grande, lo que falta en cifras y el viaje entero en una tira. Las muestras son la isla real del visor con un
+          viaje inventado. Las otras partes son <a href="/wiki/sistema-grafico">Sistema gráfico del
+          visor</a>, <a href="/wiki/sistema-grafico-interfaz">la
+          interfaz</a> y <a href="/wiki/sistema-grafico-piezas">las piezas para compartir</a>.
+        </p>
+      </Lead>
 
       <Section title="Principios">
         <ul className="ml-5 list-disc space-y-1.5">

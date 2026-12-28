@@ -7,6 +7,11 @@
 // sentidos (fetchRouteVehicles). No hay tope propio de consultas: la fuente
 // aguantó unas 790 por minuto sin rechazos (sonda del recolector, 9-12-2026)
 // y la intermediaria frena sola si la fuente las rechaza (api/_transapp.ts).
+// Con más sentidos que los de una llamada («Toda la red», un paradero con
+// muchas líneas), primero se pide la foto de toda la red del recolector
+// (/api/network-vehicles, que consulta todos los sentidos cada 30–60 s): de
+// ella sale cada sentido que el recolector consultó hace poco y solo el resto
+// se consulta en tandas.
 //
 // Reglas:
 // - Un servicio sin micros ("machines" vacío) es "sin GPS ahora", nunca se
@@ -46,6 +51,14 @@ export const CLOCK_SKEW_TOLERANCE_MS = 60_000;
  * pares van en varias llamadas a la vez (routeVehiclesBatches).
  */
 export const GPS_PAIRS_PER_REQUEST = 45;
+/**
+ * Un sentido de la foto del recolector vale si se consultó a lo más esto
+ * antes de armarla: el recolector consulta cada 30 s los sentidos con micros
+ * y cada 60 s los sin micros, y la foto se guarda 10 s. Más viejo (el
+ * recolector frenado o fuera de su horario), se consulta en una tanda.
+ */
+export const NETWORK_SNAPSHOT_MAX_AGE_MS = 90_000;
+const NETWORK_VEHICLES_URL = '/api/network-vehicles';
 
 export interface GpsVehicle {
   /** Nombre del servicio en la fuente ("24F", "401I"). */
@@ -329,50 +342,85 @@ export function routeVehiclesUrl(pairs: readonly string[]): string {
 
 export type RouteVehiclesResult = { ok: true; response: RouteVehiclesResponse } | { ok: false; failure: LiveFailure };
 
+/** Una llamada (una tanda o la foto): su respuesta interpretada o su falla. Lanza si se aborta `signal`, salvo por su tiempo máximo. */
+async function fetchResult(url: string, signal: AbortSignal): Promise<RouteVehiclesResult> {
+  let res: Response;
+  try {
+    res = await fetch(url, { signal });
+  } catch (err) {
+    if (signal.aborted && !(err instanceof DOMException && err.name === 'TimeoutError')) throw err;
+    return { ok: false, failure: 'unavailable' };
+  }
+  let body: unknown = null;
+  try {
+    body = await res.json();
+  } catch {
+    body = null;
+  }
+  return readRouteVehiclesResult(res.status, body, Date.now());
+}
+
+/** Los pares pedidos que trae la foto del recolector, consultados hace a lo más NETWORK_SNAPSHOT_MAX_AGE_MS. */
+export function networkSnapshotPairs(response: RouteVehiclesResponse, pairs: readonly string[]): string[] {
+  return pairs.filter((pair) => {
+    const service = response.services[pair];
+    return service?.status === 'ok' && response.fetchedAt - service.fetchedAt <= NETWORK_SNAPSHOT_MAX_AGE_MS;
+  });
+}
+
 /**
- * Pide los pares a /api/route-vehicles, una llamada por tanda y todas a la
- * vez, y junta las respuestas. Si una tanda falla y otra no, los pares de la
- * que falló quedan "unavailable" o "rate_limited" (cada vista conserva lo
- * último bueno de ellos); si fallan todas, la falla, un rechazo de la fuente
- * antes que otra. Lanza si se aborta `signal`, salvo por su tiempo máximo
- * (DOMException "TimeoutError"), que cuenta como falla.
+ * Junta las llamadas de una vuelta, cada una con los pares que aporta. Si
+ * una falla y otra no, los pares de la que falló quedan "unavailable" o
+ * "rate_limited" (cada vista conserva lo último bueno de ellos); si fallan
+ * todas, la falla, un rechazo de la fuente antes que otra.
  */
-export async function fetchRouteVehicles(pairs: readonly string[], signal: AbortSignal): Promise<RouteVehiclesResult> {
-  const batches = routeVehiclesBatches(pairs);
-  const results = await Promise.all(
-    batches.map(async (batch): Promise<RouteVehiclesResult> => {
-      let res: Response;
-      try {
-        res = await fetch(routeVehiclesUrl(batch), { signal });
-      } catch (err) {
-        if (signal.aborted && !(err instanceof DOMException && err.name === 'TimeoutError')) throw err;
-        return { ok: false, failure: 'unavailable' };
-      }
-      let body: unknown = null;
-      try {
-        body = await res.json();
-      } catch {
-        body = null;
-      }
-      return readRouteVehiclesResult(res.status, body, Date.now());
-    }),
-  );
-  if (results.length > 0 && results.every((result) => !result.ok)) {
-    const failures = results.map((result) => (result.ok ? 'unavailable' : result.failure));
+export function combineRouteVehicles(parts: readonly { pairs: readonly string[]; result: RouteVehiclesResult }[], now: number): RouteVehiclesResult {
+  if (parts.length > 0 && parts.every((part) => !part.result.ok)) {
+    const failures = parts.map((part) => (part.result.ok ? 'unavailable' : part.result.failure));
     const first = (['rate_limited', 'unconfigured'] as const).find((failure) => failures.includes(failure));
     return { ok: false, failure: first ?? failures[0] };
   }
   const services: Record<string, ServiceGps> = {};
-  let fetchedAt = results.length > 0 ? Number.NEGATIVE_INFINITY : Date.now();
-  results.forEach((result, i) => {
+  let fetchedAt = parts.length > 0 ? Number.NEGATIVE_INFINITY : now;
+  for (const { pairs, result } of parts) {
     if (result.ok) {
-      Object.assign(services, result.response.services);
+      for (const pair of pairs) {
+        const service = result.response.services[pair];
+        if (service) services[pair] = service;
+      }
       fetchedAt = Math.max(fetchedAt, result.response.fetchedAt);
     } else {
-      for (const pair of batches[i]) services[pair] = { status: result.failure === 'rate_limited' ? 'rate_limited' : 'unavailable' };
+      for (const pair of pairs) services[pair] = { status: result.failure === 'rate_limited' ? 'rate_limited' : 'unavailable' };
     }
-  });
+  }
   return { ok: true, response: { fetchedAt, services } };
+}
+
+/**
+ * Pide los pares: si son más que los de una llamada, primero la foto de toda
+ * la red del recolector (/api/network-vehicles) y de ella los que trae al
+ * día (networkSnapshotPairs); el resto, a /api/route-vehicles, una llamada
+ * por tanda y todas a la vez. Si la foto falla, todos van en tandas, como
+ * sin ella. Lanza si se aborta `signal`, salvo por su tiempo máximo
+ * (DOMException "TimeoutError"), que cuenta como falla.
+ */
+export async function fetchRouteVehicles(pairs: readonly string[], signal: AbortSignal): Promise<RouteVehiclesResult> {
+  const wanted = normalizeGpsPairs(pairs);
+  const parts: { pairs: readonly string[]; result: RouteVehiclesResult }[] = [];
+  let rest = wanted;
+  if (wanted.length > GPS_PAIRS_PER_REQUEST) {
+    const network = await fetchResult(NETWORK_VEHICLES_URL, signal);
+    const taken = network.ok ? networkSnapshotPairs(network.response, wanted) : [];
+    if (taken.length > 0) {
+      parts.push({ pairs: taken, result: network });
+      const inSnapshot = new Set(taken);
+      rest = wanted.filter((pair) => !inSnapshot.has(pair));
+    }
+  }
+  const batches = routeVehiclesBatches(rest);
+  const results = await Promise.all(batches.map((batch) => fetchResult(routeVehiclesUrl(batch), signal)));
+  batches.forEach((batch, i) => parts.push({ pairs: batch, result: results[i] }));
+  return combineRouteVehicles(parts, Date.now());
 }
 
 // ── Estado acumulado entre consultas ────────────────────────────────────────

@@ -9,8 +9,9 @@
 // Es una estimación y se marca como tal (estela desde el último GPS y tooltip).
 // No se mueve una micro lejos de su trazado (desvío, depósito), con el rumbo
 // contrario al del sentido, en la cabecera (ahí esperan la salida), con un
-// reporte de hace pocos segundos, ni más allá del último paradero. Se proyecta a lo más AHEAD.maxMs: más viejo, el anillo
-// ámbar ya dice que la posición no es confiable.
+// reporte de hace pocos segundos, ni más allá del último paradero. Se proyecta
+// a lo más AHEAD.maxMs: más viejo, el punto ámbar ya dice que la posición no es
+// confiable.
 
 import type { BusSpeeds } from '@/lib/bus-speeds';
 import { GPS_STALE_AFTER_MS } from '@/realtime/route-vehicles';

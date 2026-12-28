@@ -47,9 +47,19 @@ describe('pictogramas', () => {
 });
 
 describe('isotipo', () => {
-  it('deja alrededor del dibujo un resguardo de al menos el radio del paradero menos una unidad', () => {
-    const { grid, stopRadius } = ISOTIPO_GEOMETRY;
+  it('deja alrededor de la placa el mismo resguardo por los cuatro lados', () => {
+    const { grid, plate } = ISOTIPO_GEOMETRY;
     const b = ISOTIPO_BOUNDS;
-    for (const margin of [b.x0, b.y0, grid - b.x1, grid - b.y1]) expect(margin).toBeGreaterThanOrEqual(stopRadius - 1);
+    for (const margin of [b.x0, b.y0, grid - b.x1, grid - b.y1]) expect(margin).toBe((grid - plate) / 2);
+  });
+
+  it('la «C» cabe en la placa con aire por los cuatro lados', () => {
+    const { cx, cy, radius, stroke, plate, plateRadius } = ISOTIPO_GEOMETRY;
+    const b = ISOTIPO_BOUNDS;
+    const outer = radius + stroke / 2;
+    expect(cx - outer - b.x0).toBeGreaterThanOrEqual(plateRadius / 2);
+    expect(cy - outer - b.y0).toBeGreaterThanOrEqual(plateRadius / 2);
+    expect(b.y1 - (cy + outer)).toBeGreaterThanOrEqual(plateRadius / 2);
+    expect(plate).toBeGreaterThan(outer * 2);
   });
 });

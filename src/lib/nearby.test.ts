@@ -48,6 +48,21 @@ describe('nearby', () => {
     expect(meters[meters.length - 1]).toBeLessThanOrEqual(800);
   });
 
+  it('la estación del Biotrén más cercana, a 1.500 m o menos', () => {
+    startMyLocation();
+    // En la Estación Concepción (L1 y L2).
+    fake.emit(-36.8301581, -73.0610353);
+    expect(getNearby()?.station?.station.name).toBe('Concepción');
+    expect(getNearby()!.station!.meters).toBeLessThan(30);
+    // Desde la Plaza de la Independencia, ~1,1 km: también Concepción.
+    fake.emit(PLAZA.latitude, PLAZA.longitude);
+    expect(getNearby()?.station?.station.name).toBe('Concepción');
+    expect(getNearby()!.station!.meters).toBeGreaterThan(800);
+    // En Pedro de Valdivia alto (cerro Caracol), a más de 2 km de toda estación: ninguna.
+    fake.emit(-36.8432, -73.0335);
+    expect(getNearby()?.station).toBeNull();
+  });
+
   it('moverse dentro de la misma celda no cambia el estado ni avisa', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeNearby(listener);

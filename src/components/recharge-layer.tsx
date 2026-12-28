@@ -1,33 +1,50 @@
 // Capa "Recarga BusApp": dónde comprar y cargar la tarjeta del pago
 // electrónico de las micros (marcha blanca desde el 1-dic-2026). Los ~470
-// comercios van como puntos en el único canvas del mapa (como Educación); los
-// centros de atención, que también venden la tarjeta de adulto mayor y
-// atienden reclamos, son pocos y van como pines DOM. Datos de la API pública
-// de mibusapp.cl (src/data/busapp-points.generated.ts), en un chunk diferido.
+// comercios van en el único canvas del mapa (como Educación), cada uno un
+// cuadrado que crece con el zoom (map-paint.ts: verde lleno si vende la
+// tarjeta, verde claro si solo la recarga); los centros de atención, que también venden la
+// tarjeta de adulto mayor y atienden reclamos, son pocos y van como pines DOM.
+// Datos de la API pública de mibusapp.cl (src/data/busapp-points.generated.ts),
+// en un chunk diferido.
 
 import { useEffect, type RefObject } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { cachedIcon, type MapActions } from '@/components/map/map-markers';
+import { rechargePointHalf, rechargePointStyle, traceRechargeSquare } from '@/components/map/map-paint';
 import { bindMapTooltip, hideMapTooltip } from '@/components/map/map-tooltip';
 import type { LayerStatusControls } from '@/lib/layer-load-status';
 import { rechargeCenterPinHtml } from '@/components/map/pin-html';
-import { RECHARGE_COLOR } from '@/lib/map-theme';
 import { loadRechargeData, rechargeDataNow, shortHours, tidyAddress, type RechargeData } from '@/lib/recharge-points';
+import type { Theme } from '@/types/transport';
 
 // Pin de un centro de atención (pin-html.ts): la leyenda lo importa desde aquí.
 export { rechargeCenterPinHtml };
 
-/** Punto de un comercio: algo más grande si también vende la tarjeta. */
-export function rechargePointStyle(sellsCard: boolean): {
-  radius: number;
-  color: string;
-  weight: number;
-  fillColor: string;
-  fillOpacity: number;
-} {
-  return { radius: sellsCard ? 5 : 3.5, color: '#ffffff', weight: 1.2, fillColor: RECHARGE_COLOR, fillOpacity: 0.92 };
+// Lo que usa de Leaflet un CircleMarker al proyectarse (sin tipos públicos).
+interface SquareInternals {
+  _map: L.Map;
+  _radius: number;
 }
+
+const circleProject = (L.CircleMarker.prototype as unknown as { _project(this: SquareInternals): void })._project;
+
+/**
+ * Un CircleMarker que se dibuja como el cuadrado de un comercio: el medio lado
+ * sigue el zoom (se fija al proyectar, antes de medir lo que ocupa, también en
+ * cada cuadro de un pellizco) y el canvas del mapa lo traza con su forma
+ * (`_traceShape` de live-zoom.ts), así el toque y el globo funcionan como en
+ * cualquier punto.
+ */
+const RechargeSquare = L.CircleMarker.extend({
+  _project(this: SquareInternals) {
+    this._radius = rechargePointHalf(this._map.getZoom());
+    circleProject.call(this);
+  },
+  _traceShape(ctx: CanvasRenderingContext2D, point: L.Point, half: number) {
+    traceRechargeSquare(ctx, point.x, point.y, half);
+  },
+}) as unknown as new (latlng: L.LatLngExpression, options: L.CircleMarkerOptions) => L.CircleMarker;
 
 function centerIcon(): L.DivIcon {
   return cachedIcon('recharge-center', () =>
@@ -37,12 +54,13 @@ function centerIcon(): L.DivIcon {
 
 interface Props {
   enabled: boolean;
+  theme: Theme;
   retryKey: number;
   loadStatus: LayerStatusControls;
   actions: RefObject<MapActions>;
 }
 
-export function RechargeLayer({ enabled, retryKey, loadStatus, actions }: Props) {
+export function RechargeLayer({ enabled, theme, retryKey, loadStatus, actions }: Props) {
   const map = useMap();
 
   useEffect(() => {
@@ -52,8 +70,9 @@ export function RechargeLayer({ enabled, retryKey, loadStatus, actions }: Props)
 
     const draw = ({ centers, points }: RechargeData) => {
       if (cancelled) return;
+      const zoom = map.getZoom();
       for (const p of points) {
-        const marker = L.circleMarker([p.lat, p.lng], rechargePointStyle(p.sellsCard));
+        const marker = new RechargeSquare([p.lat, p.lng], rechargePointStyle(p.sellsCard, theme, zoom));
         bindMapTooltip(marker, map, () => ({
           primary: 'Recarga BusApp',
           secondary: `${tidyAddress(p.address)}${p.sellsCard ? ' · también vende la tarjeta' : ''}`,
@@ -96,7 +115,7 @@ export function RechargeLayer({ enabled, retryKey, loadStatus, actions }: Props)
       });
       group.remove();
     };
-  }, [enabled, map, loadStatus, retryKey, actions]);
+  }, [enabled, theme, map, loadStatus, retryKey, actions]);
 
   return null;
 }

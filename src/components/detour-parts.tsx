@@ -99,7 +99,7 @@ export const NOTICE_ICONS = { obra: Construction, evento: Flag, otro: Megaphone 
 /**
  * «Aviso oficial · Abdón Cifuentes · 09:00–16:00», con el ícono de lo que es
  * (obras, un evento u otro corte). Con `link`, es el enlace a su ficha en
- * Transporte Informa Biobío, que abre otra pestaña; sin él, solo la etiqueta
+ * Transporte Informa Biobío o a su post en X, que abre otra pestaña; sin él, solo la etiqueta
  * (dentro del resumen plegable, que es un botón, no va un enlace).
  */
 export function OfficialChip({
@@ -109,7 +109,7 @@ export function OfficialChip({
   className,
   ...data
 }: {
-  notice: Pick<OfficialNoticeItem, 'url' | 'kind' | 'streets' | 'comuna' | 'from' | 'to'>;
+  notice: Pick<OfficialNoticeItem, 'url' | 'kind' | 'streets' | 'comuna' | 'from' | 'to'> & Partial<Pick<OfficialNoticeItem, 'source' | 'estimatedEnd'>>;
   now: number;
   link?: boolean;
   className?: string;
@@ -133,6 +133,7 @@ export function OfficialChip({
       href={notice.url}
       target="_blank"
       rel="noopener noreferrer"
+      title={notice.source === 'x' ? 'Ver el post en X' : 'Ver el aviso en Transporte Informa'}
       className={cn('group block w-fit max-w-full rounded-md focus-ring', className)}
     >
       {chip}
@@ -169,9 +170,18 @@ export function HistoryChip({
   return <CauseChip {...data} tone="muted" icon={<History aria-hidden />} label={label} details={details} className={className} />;
 }
 
-/** Un desvío que es novedad: no se sabe por qué. */
-export function NoNoticeChip({ className, ...data }: { className?: string } & DataAttributes) {
-  return <CauseChip {...data} tone="stale" icon={<AlertTriangle aria-hidden />} label="Puede no haber aviso oficial" details={[]} className={className} />;
+/** Un desvío que es novedad: no se sabe por qué. `brief`: «Nuevo», donde lo de que puede no haber aviso oficial ya va dicho arriba. */
+export function NoNoticeChip({ brief = false, className, ...data }: { brief?: boolean; className?: string } & DataAttributes) {
+  return (
+    <CauseChip
+      {...data}
+      tone="stale"
+      icon={<AlertTriangle aria-hidden />}
+      label={brief ? 'Nuevo' : 'Puede no haber aviso oficial'}
+      details={[]}
+      className={className}
+    />
+  );
 }
 
 /**
@@ -192,6 +202,9 @@ export function TenthsMeter({ leaving, className }: { leaving: number; className
 /** Hasta cuántos paraderos saltados van con su nombre; más, solo cuántos. */
 export const STRIP_NAMED_STOPS = 3;
 
+/** El disco de los paraderos saltados, centrado en la raya, para una fila hecha aparte (`middle`), que va 20 px a la derecha. */
+export const StripDot = () => <span aria-hidden className="absolute -left-[17.5px] top-1/2 size-[7px] -translate-y-1/2 rounded-full bg-muted-foreground" />;
+
 /** La raya entre dos paraderos: gris y cortada, centrada en los discos (6 px). */
 const RAIL = 'absolute left-[5px] border-l-2 border-dashed border-muted-foreground/50';
 
@@ -200,18 +213,19 @@ type StripRow = { kind: 'end' | 'skipped'; label: string; spoken: string; here?:
 /**
  * El tramo: `from` y `to`, los nombres de los paraderos donde dejan y retoman
  * el recorrido (null si no se sabe); `skipped`, los nombres de los paraderos
- * por donde no pasan, en orden; con `countOnly`, solo cuántos (la ficha de
- * avisos los lista debajo). `here`: el paradero de la ficha, si es uno de
+ * por donde no pasan, en orden. `here`: el paradero de la ficha, si es uno de
  * ellos: va con su nombre y «aquí» aunque los demás vayan contados (filas
  * «2 paraderos», «<nombre> aquí», «un paradero»). `partial`: de esas micros,
- * algunas siguen pasando.
+ * algunas siguen pasando. `middle`: lo que va en vez de la fila de los
+ * paraderos saltados (en la ficha de avisos, cuántos son y, al tocarlo, su
+ * lista entre las dos puntas).
  */
 export function DetourStrip({
   from,
   to,
   skipped,
   here,
-  countOnly = false,
+  middle,
   partial = false,
   plural,
   className,
@@ -220,7 +234,7 @@ export function DetourStrip({
   to: string | null;
   skipped: readonly string[];
   here?: string;
-  countOnly?: boolean;
+  middle?: ReactNode;
   partial?: boolean;
   plural: boolean;
   className?: string;
@@ -234,8 +248,9 @@ export function DetourStrip({
   const rows: StripRow[] = [];
   if (from) rows.push({ kind: 'end', label: from, spoken: `${verb('Deja', 'Dejan')} el recorrido después de ${from}` });
   // El paradero de la ficha va siempre con su nombre; los demás, contados si son muchos.
-  const at = here == null || countOnly ? -1 : skipped.indexOf(here);
-  if (skipped.length <= STRIP_NAMED_STOPS && !countOnly) rows.push(...skipped.map(named));
+  const at = here == null ? -1 : skipped.indexOf(here);
+  if (middle) rows.push({ kind: 'skipped', label: '', spoken: '' });
+  else if (skipped.length <= STRIP_NAMED_STOPS) rows.push(...skipped.map(named));
   else if (at >= 0) {
     if (at > 0) rows.push(counted(at));
     rows.push(named(skipped[at]));
@@ -249,6 +264,14 @@ export function DetourStrip({
         // El medio del primer renglón de la fila (12 px de letra a 1,375), de donde salen la raya y el disco.
         const center = i === 0 ? 8 : 12;
         const dot = row.kind === 'end' ? 10 : 7;
+        if (middle && row.kind === 'skipped') {
+          return (
+            <li key="middle" className="relative pl-5" data-strip-row="skipped">
+              <span aria-hidden className={cn(RAIL, 'inset-y-0')} />
+              {middle}
+            </li>
+          );
+        }
         return (
           <li key={`${row.kind}-${i}`} className={cn('relative pl-5', i > 0 && 'pt-1')} data-strip-row={row.kind}>
             {/* La raya gris cortada une los paraderos, como el tramo saltado en el mapa. */}

@@ -6,7 +6,7 @@
 // veces más micros de las que pasan: donde hay medición, manda esta. Con el
 // /service del recolector trae además la primera y la última pasada por cada
 // paradero y, por hora, en qué parte de sus rondas la app dio el sentido sin
-// GPS (`a`); mientras no tenga días, son las franjas de los tiempos de viaje
+// GPS (`a`) y cuánto dura el viaje de punta a punta (`t`); mientras no tenga días, son las franjas de los tiempos de viaje
 // repetidas en cada hora (`source`; ahí las horas 0 a 3 son las del día
 // calendario, no las de la madrugada siguiente: con pocas micros, casi igual).
 //
@@ -50,6 +50,18 @@ export interface MeasuredDirection {
    * pasa de 0). Con NO_GPS_HOUR_PCT o más, esa hora no tiene intervalo.
    */
   a?: readonly number[];
+  /**
+   * Por hora: cuánto dura el viaje de punta a punta, en segundos (mediana de
+   * los días, por la hora de la mitad del viaje); 0 = sin dato. Solo con
+   * `source` «service» y si alguna hora lo tiene.
+   */
+  t?: readonly number[];
+  /**
+   * Por hora: cuántas micros andan a la vez por el sentido, en promedio
+   * (mediana de los días); 0 = sin dato. Solo con `source` «service» y si
+   * alguna hora lo tiene.
+   */
+  r?: readonly number[];
   stops: MeasuredStopTimes | null;
 }
 
@@ -95,8 +107,13 @@ function parseDirection(raw: unknown): MeasuredDirection | null {
   const w = hourly(d.w);
   if (!h || !w) return null;
   const a = hourly(d.a);
+  const t = hourly(d.t);
+  const r = hourlyMicros(d.r);
   const direction: MeasuredDirection = { h, w, m: hourlyMicros(d.m), stops: parseStops(d) };
-  return a && a.every((v) => v <= 100) ? { ...direction, a } : direction;
+  if (a && a.every((v) => v <= 100)) direction.a = a;
+  if (t && t.some((v) => v > 0)) direction.t = t;
+  if (r && r.some((v) => v > 0)) direction.r = r;
+  return direction;
 }
 
 /** Lo que llega, validado; null si no hay medición (el recolector no la ha hecho o venció). */
@@ -128,6 +145,8 @@ export interface ServiceMoment {
   dayType: TravelDayType;
   /** Hora de reloj de Chile, 0 a 23. */
   hour: number;
+  /** Minuto del día de servicio, desde las 00:00 de su día (de madrugada pasa de 1440), como la primera y la última pasada. */
+  minute: number;
 }
 
 /** El tipo de día de servicio y la hora de Chile de `date`, como cuenta el recolector. */
@@ -137,7 +156,7 @@ export function serviceMoment(date: Date): ServiceMoment {
   const offset = hour < SERVICE_DAY_START_HOUR ? -1 : 0;
   const serviceDay = (day + 7 + offset) % 7;
   const dayType: TravelDayType = serviceDay === 6 || isChileHoliday(date, offset) ? 2 : serviceDay === 5 ? 1 : 0;
-  return { dayType, hour };
+  return { dayType, hour, minute: minutes + (offset < 0 ? 1440 : 0) };
 }
 
 export interface MeasuredHeadway {

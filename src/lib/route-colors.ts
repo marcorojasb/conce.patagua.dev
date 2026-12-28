@@ -134,28 +134,6 @@ function memo(key: string, compute: () => string): string {
   return out;
 }
 
-/** Paso de luminosidad OKLCH de la tinta oscura sobre la clara (fix-2). */
-const DARK_INK_LIFT = 0.05;
-
-/**
- * Relleno de la insignia de micro, siempre con aro y flecha blancos (≥ 3:1).
- * En claro es el color de la línea. En oscuro, el tono y el croma de la
- * línea oscura con la luminosidad de la tinta clara más un paso fijo: queda
- * más cerca de su línea (en oscuro, pastel) y conserva la separación entre
- * líneas que trae del claro. (Bajar la línea oscura justo hasta 3:1 dejaba
- * todas las tintas con la misma luminancia: el Biotrén y las micros a Tomé
- * salían del mismo celeste.) Si la flecha queda bajo 3:1 (421), se baja lo
- * justo.
- */
-export function inkRouteColor(color: string, theme: Theme): string {
-  if (theme === 'light') return displayRouteColor(color, 'light');
-  return memo(`ink|${color}`, () => {
-    const [L] = toOklch(displayRouteColor(color, 'light'));
-    const [, C, hue] = toOklch(displayRouteColor(color, 'dark'));
-    return darkenUntil(fromOklch(L + DARK_INK_LIFT, C, hue), (hex) => 1.05 / (luminance(hex) + 0.05) >= 3);
-  });
-}
-
 /**
  * Luminosidad OKLCH de la píldora en oscuro: la de la línea oscura (0,70 a
  * 0,82; las curadas, hasta 0,86) pasa a `DARK_PILL_FROM + (L − 0,70) ×
@@ -167,12 +145,13 @@ const DARK_PILL_FROM = 0.64;
 const DARK_PILL_SCALE = 0.75;
 
 /**
- * Fondo de la píldora con el código (RouteBadge). En claro: el color de la
+ * Fondo de la píldora con el código (RouteBadge) y de la micro en el mapa
+ * (vehicle-symbol.ts). En claro: el color de la
  * línea, oscurecido (mismo tono) hasta que el texto blanco sea el legible.
  * Así toda la columna de píldoras lleva texto blanco; antes L1 y 421 salían
  * con texto negro junto a L2 y 401 con blanco. En oscuro: el tono y el croma
  * de la línea oscura, un poco menos luminosa (DARK_PILL_FROM), siempre con
- * texto negro sobre 4,5:1. Solo la píldora: la línea del mapa conserva su color.
+ * texto negro sobre 4,5:1. La línea del mapa conserva su color.
  */
 export function pillRouteColor(color: string, theme: Theme): string {
   if (theme === 'dark') {
@@ -210,7 +189,7 @@ export function routeColorVars(color: string): RouteColorVars {
   };
 }
 
-/** Mezcla por canal sRGB, `a + (b − a)·t` (GPS viejo: color de la línea desteñido hacia la tierra). */
+/** Mezcla por canal sRGB, `a + (b − a)·t` (GPS viejo: color de la micro desteñido hacia la superficie). */
 export function mixHex(a: string, b: string, t: number): string {
   const from = parseColor(a);
   const to = parseColor(b);

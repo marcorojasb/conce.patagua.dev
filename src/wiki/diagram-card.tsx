@@ -9,7 +9,8 @@ import { useCurrentTheme } from '@/hooks/use-theme';
 
 const LINK = 'underline underline-offset-2';
 
-const ALT: Record<PosterId, string> = {
+/** Texto alternativo de cada afiche (también la imagen del artículo destacado en la portada). */
+export const DIAGRAM_ALT: Record<PosterId, string> = {
   red: 'Plano esquemático de la red de transporte público del Gran Concepción: Biotrén, micros urbanas e interurbanos.',
   biotren: 'Plano esquemático del Biotrén: líneas L1 y L2 con todas sus estaciones, sobre la costa y el río Biobío.',
   urbanos: 'Plano esquemático de las micros urbanas: los corredores entre lugares clave, más anchos mientras más recorridos llevan.',
@@ -24,7 +25,7 @@ export function DiagramCard({ view, caption = true }: { view: PosterId; caption?
   return (
     <figure className="space-y-1.5">
       <a href={files.png} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-md border bg-white focus-ring dark:bg-background">
-        <img src={files.svg} alt={ALT[view]} width={1190} height={1684} loading="lazy" decoding="async" className="block h-auto w-full" />
+        <img src={files.svg} alt={DIAGRAM_ALT[view]} width={1190} height={1684} loading="lazy" decoding="async" className="block h-auto w-full" />
       </a>
       <figcaption className="text-[12px] leading-snug text-muted-foreground">
         {caption && <span className="font-medium text-foreground">{label}</span>}
@@ -69,5 +70,37 @@ export function PosterDownloads({
         SVG
       </a>
     </>
+  );
+}
+
+/**
+ * El plano en la ficha de un artículo, como la imagen de la ficha de un
+ * wiki: la miniatura abre el PNG grande y el pie lo nombra. Las descargas
+ * quedan en la sección «Plano esquemático» del artículo.
+ */
+export function DiagramThumb({ view }: { view: PosterId }) {
+  const files = diagramFiles(view, useCurrentTheme());
+  return (
+    <figure className="space-y-1.5 text-center">
+      <a href={files.png} target="_blank" rel="noreferrer" className="wiki-plain block bg-white focus-ring dark:bg-background">
+        <img src={files.svg} alt={DIAGRAM_ALT[view]} width={1190} height={1684} loading="lazy" decoding="async" className="block h-auto w-full" />
+      </a>
+      <figcaption className="text-[12px] leading-snug text-muted-foreground">Plano esquemático · {POSTERS[view].title.replace('\n', ' ')}</figcaption>
+    </figure>
+  );
+}
+
+/**
+ * Las descargas de un afiche en los dos temas, para la sección «Plano
+ * esquemático» de un artículo que ya lleva el plano en su ficha.
+ */
+export function DiagramFiles({ view }: { view: PosterId }) {
+  return (
+    <p className="text-[13px] text-muted-foreground">
+      Descargar <DiagramDownloads view={view} theme="light" />
+      <span className="block">
+        Versión oscura: <DiagramDownloads view={view} theme="dark" />
+      </span>
+    </p>
   );
 }

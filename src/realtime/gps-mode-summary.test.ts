@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
-import { gpsHeadline, gpsViewKey, noGpsText, queriedLines, selectedLineToName, summarizeGpsLines } from '@/realtime/gps-mode-summary';
+import { gpsHeadline, gpsViewKey, linesByMicros, noGpsText, queriedLines, selectedLineToName, summarizeGpsLines } from '@/realtime/gps-mode-summary';
 import {
   INITIAL_ROUTE_VEHICLES_STATE,
   applyRouteVehicles,
@@ -112,14 +112,19 @@ describe('summarizeGpsLines', () => {
       [byCode('421').id, 4],
       [byCode('L1').id, 3],
     ]);
-    const rows = summarizeGpsLines(selection, BY_ID, gpsStatusByRoute(selection.routeByPair, state, NOW), coverage, estimated);
-    expect(rows.map((r) => [r.code, r.status, r.vehicles, r.estimated])).toEqual([
-      ['24MF', 'live', 5, 2],
-      ['401', 'no-gps', 0, 0],
-      ['411', 'off', 0, 0],
+    // Sin medición propia: una de la 421 y las tres del Biotrén.
+    const unmeasured = new Map([
+      [byCode('421').id, 1],
+      [byCode('L1').id, 3],
+    ]);
+    const rows = summarizeGpsLines(selection, BY_ID, gpsStatusByRoute(selection.routeByPair, state, NOW), coverage, estimated, unmeasured);
+    expect(rows.map((r) => [r.code, r.status, r.vehicles, r.estimated, r.unmeasured ?? 0])).toEqual([
+      ['24MF', 'live', 5, 2, 0],
+      ['401', 'no-gps', 0, 0, 0],
+      ['411', 'off', 0, 0, 0],
       // La consulta falló: se estima y se dice por qué.
-      ['421', 'unavailable', 0, 4],
-      ['L1', 'untracked', 0, 3],
+      ['421', 'unavailable', 0, 4, 1],
+      ['L1', 'untracked', 0, 3, 3],
     ]);
   });
 
@@ -134,6 +139,22 @@ describe('summarizeGpsLines', () => {
   });
 });
 
+describe('linesByMicros: el orden del detalle por línea', () => {
+  it('primero las con GPS, después las con solo estimadas y al final las sin micros, cada grupo en su orden', () => {
+    const rows = [
+      { code: '421', vehicles: 0, estimated: 0 },
+      { code: '401', vehicles: 0 },
+      { code: '24MF', vehicles: 5, estimated: 0 },
+      { code: '302', vehicles: 0, estimated: 36 },
+      { code: '10T', vehicles: 2, estimated: 4 },
+      { code: 'L1', vehicles: 0, estimated: 3 },
+    ];
+    expect(linesByMicros(rows).map((r) => r.code)).toEqual(['24MF', '10T', '302', 'L1', '421', '401']);
+    // No cambia la lista que recibe.
+    expect(rows[0].code).toBe('421');
+  });
+});
+
 describe('gpsViewKey', () => {
   const base: GpsModeView = {
     active: true,
@@ -143,6 +164,7 @@ describe('gpsViewKey', () => {
     lines: [{ routeId: 'r', code: '24MF', color: '#000', status: 'live', vehicles: 2, estimated: 0 }],
     vehicles: 2,
     estimated: 0,
+    unmeasured: 0,
     stale: 0,
     sourceDown: false,
   };
@@ -155,9 +177,11 @@ describe('gpsViewKey', () => {
       { ...base, fetchedAt: NOW + 30_000 },
       { ...base, stale: 1 },
       { ...base, estimated: 4 },
+      { ...base, estimated: 4, unmeasured: 4 },
       { ...base, sourceDown: true },
       { ...base, lines: [{ ...base.lines[0], status: 'no-gps' as const, vehicles: 0 }] },
       { ...base, lines: [{ ...base.lines[0], estimated: 3 }] },
+      { ...base, lines: [{ ...base.lines[0], estimated: 3, unmeasured: 1 }] },
     ]) {
       expect(gpsViewKey(changed)).not.toBe(gpsViewKey(base));
     }

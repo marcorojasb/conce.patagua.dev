@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { vehicleDotStyle } from '@/components/map/map-paint';
 import { MAP_THEME } from '@/lib/map-theme';
 import {
   blendViews,
@@ -77,11 +76,8 @@ const FRAME: DayVideoFrame = {
 const BACKDROP = { base: {} as CanvasImageSource };
 
 describe('colores', () => {
-  it('son los del mapa del visor en tema claro: la micro con GPS sobre la tierra', () => {
-    const gps = vehicleDotStyle({ kind: 'gps', stale: false, ink: '#000000', theme: 'light' });
-    expect(gps.shape).toBe('square');
-    expect(DAY_VIDEO_COLORS.live).toBe(gps.fill);
-    expect(DAY_VIDEO_COLORS.border).toBe(gps.stroke);
+  it('son los del mapa del visor en tema claro: el verde del GPS sobre la tierra', () => {
+    expect(DAY_VIDEO_COLORS.border).toBe(MAP_THEME.light.stopFill);
     expect(DAY_VIDEO_COLORS.live).toBe(MAP_THEME.light.live);
     expect(DAY_VIDEO_COLORS.land).toBe(MAP_THEME.light.land);
   });

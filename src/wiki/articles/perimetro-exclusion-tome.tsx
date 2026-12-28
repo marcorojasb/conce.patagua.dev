@@ -12,12 +12,13 @@
 // TNE/AM y fecha de vencimiento del contrato.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
+  Hatnote,
   IssueNotice,
   KeyValueList,
+  Lead,
   NewsPulse,
   PendingBanner,
   Section,
@@ -27,13 +28,15 @@ import {
   VerifiedBanner,
 } from './_components';
 
-const LINK = 'underline underline-offset-2';
 const RES_2731 = 'https://dtpr.gob.cl/wp-content/uploads/2026/06/02-06ModRes-22-Tome_recaudo-electronico_firmado_LDGC.pdf';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
 export default function PerimetroExclusionTome() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
+      <Hatnote>
+        Este artículo trata del contrato y sus reglas. Los recorridos, horarios y tarifas van en <a href="/wiki/concepcion-tome">Concepción ↔ Tomé</a>.
+      </Hatnote>
       <VerifiedBanner>
         <strong>Verificado con fuente primaria de la DTPR (jun-2026) y
         prensa regional.</strong> Resolución de creación, condiciones de
@@ -43,41 +46,32 @@ export default function PerimetroExclusionTome() {
         fecha exacta del acto de 2016, polinomio, tarifas TNE y adulto
         mayor, y vencimiento del contrato. La operación del corredor
         está en{' '}
-        <a href="/wiki/concepcion-tome" className={LINK}>Concepción ↔ Tomé</a>.
+        <a href="/wiki/concepcion-tome">Concepción ↔ Tomé</a>.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Operación desde', value: '10-mar-2022' },
-          { label: 'Operador', value: 'Soc. de Transportes Tomé SpA' },
-          { label: 'Servicios', value: '401 · 401Y · 411 · 421' },
-          { label: 'Tarifa', value: '$780 Tomé · $830 Dichato' },
-          { label: 'Vigencia', value: '60 meses' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Segundo perímetro del Biobío (art. 3° de la Ley 18.696).
-            Creado por la <strong>Res. Ex. 1929/2016</strong> del MTT,
-            con operación desde el <strong>10-mar-2022</strong>.
-          </>,
-          <>
-            <strong>Operador único</strong>: Sociedad de Transportes Tomé
-            SpA, con los servicios 401, 401Y, 411 y 421.
-          </>,
-          <>
-            Tarifa desde el 23-feb-2025: <strong>$780</strong>{' '}
-            Concepción ↔ Tomé y <strong>$830</strong> Concepción ↔ Dichato.
-          </>,
-          <>
-            Tomé está en el pago electrónico, financiado por el MTT. Ver{' '}
-            <a href="/wiki/buspay" className={LINK}>BusPay</a>.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            items={[
+              { label: 'Operación desde', value: '10-mar-2022' },
+              { label: 'Operador', value: 'Soc. de Transportes Tomé SpA' },
+              { label: 'Servicios', value: '401 · 401Y · 411 · 421' },
+              { label: 'Tarifa', value: '$780 Tomé · $830 Dichato' },
+              { label: 'Vigencia', value: '60 meses' },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>Perímetro de Exclusión de Tomé</strong> es el segundo del Biobío (art. 3° de la Ley 18.696). Lo
+          creó la <strong>Res. Ex. 1929/2016</strong> del MTT y opera desde el <strong>10-mar-2022</strong> con un
+          operador único, Sociedad de Transportes Tomé SpA, que corre los servicios 401, 401Y, 411 y 421
+          del <a href="/wiki/concepcion-tome">corredor norte</a>. La tarifa desde el 23-feb-2025 es
+          de <strong>$780</strong> Concepción ↔ Tomé y <strong>$830</strong> Concepción ↔ Dichato. Tomé está en el
+          pago electrónico, financiado por el MTT: ver <a href="/wiki/buspay">BusPay</a>.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[
@@ -106,7 +100,7 @@ export default function PerimetroExclusionTome() {
           Régimen del MTT que rige el corredor norte{' '}
           <strong>Concepción ↔ Penco ↔ Lirquén ↔ Tomé ↔ Dichato</strong>.
           Usa la misma facultad que el{' '}
-          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>
+          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024">
             PE Gran Concepción 2024
           </a>
           : el art. 3° de la Ley 18.696
@@ -154,7 +148,7 @@ export default function PerimetroExclusionTome() {
           Entre Concepción, Penco y Lirquén el eje lo cubren también los
           servicios urbanos del PE Gran Concepción ($580). El PE Tomé es
           exclusivo en Lirquén → Tomé → Dichato. Detalle en{' '}
-          <a href="/wiki/concepcion-tome" className={LINK}>Concepción ↔ Tomé</a>.
+          <a href="/wiki/concepcion-tome">Concepción ↔ Tomé</a>.
         </p>
         <Sources>
           <SourceLink href="https://www.bcn.cl/siit/reportescomunales/comunas_v.html?anno=2017&idcom=8111">
@@ -173,7 +167,7 @@ export default function PerimetroExclusionTome() {
             ['RUT y RNTPP', 'Pendientes.'],
             ['Portavoz', 'Bernardo Montoya (declaraciones, may-2025).'],
             ['Flota', '71 buses a fines de 2024 (Wikipedia; sin cotejo con el padrón DTPR).'],
-            ['Servicios', <>401, 401Y, 411 y 421. Detalle en <a href="/wiki/concepcion-tome" className={LINK}>Concepción ↔ Tomé</a>.</>],
+            ['Servicios', <>401, 401Y, 411 y 421. Detalle en <a href="/wiki/concepcion-tome">Concepción ↔ Tomé</a>.</>],
             ['Terminal', 'Angol esquina Manuel Rodríguez, Concepción.'],
           ]}
         />
@@ -286,7 +280,7 @@ export default function PerimetroExclusionTome() {
           ). Hay un centro de atención en Tomé (Ignacio Serrano 1225). La
           marcha blanca parte el 1-dic-2026. Detalle, tarifas y recarga
           en{' '}
-          <a href="/wiki/buspay" className={LINK}>BusPay</a>.
+          <a href="/wiki/buspay">BusPay</a>.
         </p>
         <Sources>
           <SourceLink href="https://www.biobiochile.cl/noticias/nacional/region-del-bio-bio/2026/01/28/gobierno-adjudica-operacion-del-sistema-de-pago-electronico-en-micros-del-gran-concepcion.shtml">
@@ -311,11 +305,11 @@ export default function PerimetroExclusionTome() {
             Tomé al día · nov-2025
           </SourceLink>
           ). Detalle en{' '}
-          <a href="/wiki/corredores-transporte-publico-mop-biobio" className={LINK}>
+          <a href="/wiki/corredores-transporte-publico-mop-biobio">
             Corredores MOP del Biobío
           </a>{' '}
           y en{' '}
-          <a href="/wiki/concepcion-tome" className={LINK}>Concepción ↔ Tomé</a>.
+          <a href="/wiki/concepcion-tome">Concepción ↔ Tomé</a>.
         </p>
         <Sources>
           <SourceLink href="https://concesiones.mop.gob.cl/hoy-se-recibieron-las-ofertas-tecnicas-y-economicas-para-proyecto-corredores-de-transporte-publico-en-ruta-150-y-autopista-concepcion-talcahuano-tramo-ii/">
@@ -330,7 +324,7 @@ export default function PerimetroExclusionTome() {
             <strong>Sin competencia interna.</strong> Si el operador baja
             la frecuencia, no hay alternativa dentro del régimen. La
             fiscalización recae en la Seremi y la DTPR (
-            <a href="/wiki/seremitt-dtpr-biobio" className={LINK}>Seremitt y DTPR</a>
+            <a href="/wiki/seremitt-dtpr-biobio">Seremitt y DTPR</a>
             ).
           </li>
           <li>
@@ -368,11 +362,11 @@ export default function PerimetroExclusionTome() {
         </PendingBanner>
       </Section>
 
-      <Section title="Cobertura del visor">
+      <Section title="En el visor">
         <p>
           La DTPR publica un GTFS propio (<code className="font-mono">tome.zip</code>,
           versión Tomé20230308) y el{' '}
-          <a href="/wiki/gtfs-gran-concepcion" className={LINK}>GTFS de Gran Concepción</a>{' '}
+          <a href="/wiki/gtfs-gran-concepcion">GTFS de Gran Concepción</a>{' '}
           (20250228), que trae los mismos cuatro servicios. El visor usa
           este último: desde el 24-nov-2026 los servicios de Tomé
           muestran trazado por sentido, paraderos y horario programado,
@@ -388,7 +382,7 @@ export default function PerimetroExclusionTome() {
         </Sources>
       </Section>
 
-      <CollapsibleSection title="Cronología institucional">
+      <CollapsibleSection title="Cronología">
         <Timeline
           items={[
             {
@@ -440,7 +434,7 @@ export default function PerimetroExclusionTome() {
         />
         <p className="text-[12px] text-muted-foreground">
           La cronología operacional del corredor está en{' '}
-          <a href="/wiki/concepcion-tome" className={LINK}>Concepción ↔ Tomé</a>.
+          <a href="/wiki/concepcion-tome">Concepción ↔ Tomé</a>.
         </p>
       </CollapsibleSection>
 
@@ -454,17 +448,12 @@ export default function PerimetroExclusionTome() {
           <li>Contenido del Indicador N° 4 (mar-2025 a feb-2026) y multas aplicadas.</li>
           <li>Número de validadores y cronograma en la flota de Tomé.</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Vía principal: Ley de Transparencia a la DTPR Biobío y al MTT.
-          Aportes por pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/perimetro-exclusion-tome.tsx">
-            GitHub
-          </SourceLink>
-          .
+        <p>
+          Dónde buscarlos: Ley de Transparencia a la DTPR Biobío y al MTT.
         </p>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Bibliografía y vínculos">
+      <CollapsibleSection title="Bibliografía">
         <Sources>
           <SourceLink href="https://www.bcn.cl/leychile/navegar?idNorma=1005871">
             BCN · Ley 18.696 (art. 3°)
@@ -482,14 +471,6 @@ export default function PerimetroExclusionTome() {
             Wikipedia · Transporte público en el Gran Concepción
           </SourceLink>
         </Sources>
-        <ul className="ml-5 list-disc space-y-1 text-[13px]">
-          <li><a href="/wiki/concepcion-tome" className={LINK}>Concepción ↔ Tomé</a>, operación del corredor.</li>
-          <li><a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>PE Gran Concepción 2024</a>, el perímetro hermano.</li>
-          <li><a href="/wiki/buspay" className={LINK}>BusPay</a>, pago electrónico.</li>
-          <li><a href="/wiki/corredores-transporte-publico-mop-biobio" className={LINK}>Corredores MOP del Biobío</a>.</li>
-          <li><a href="/wiki/gtfs-gran-concepcion" className={LINK}>GTFS Gran Concepción</a>.</li>
-          <li><a href="/wiki/biotren-extensiones-proyectos" className={LINK}>Biotrén · extensiones y proyectos</a>.</li>
-        </ul>
       </CollapsibleSection>
     </div>
   );

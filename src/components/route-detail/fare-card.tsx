@@ -51,7 +51,7 @@ function FareNote({ note }: { note: string }) {
 }
 
 const linkClass =
-  'inline-flex min-h-8 items-center gap-1 font-medium text-foreground underline decoration-foreground/30 underline-offset-2 transition-colors hover:decoration-foreground focus-ring max-md:min-h-10';
+  'inline-flex min-h-8 items-center gap-1 font-medium text-foreground underline decoration-foreground/30 underline-offset-2 transition-colors hover:decoration-foreground focus-ring max-md:min-h-10 coarse:min-h-11';
 
 /**
  * Cómo se cobra el tramo, en dos pasos unidos por una flecha: «valida [al
@@ -137,13 +137,13 @@ function BusappHowToPay({
         </button>
       </div>
       <details className="group text-muted-foreground" data-fare-how>
-        <DisclosureSummary className="min-h-8 items-center hover:text-foreground max-md:min-h-10">
+        <DisclosureSummary className="min-h-8 items-center hover:text-foreground max-md:min-h-10 coarse:min-h-11">
           Cómo pagar
         </DisclosureSummary>
         <DataRows rows={ways} className="mt-1 pl-5" />
         <a
           href={wikiUrl('buspay')}
-          className="ml-5 mt-1 inline-flex min-h-8 items-center underline decoration-foreground/20 underline-offset-2 transition-colors hover:text-foreground focus-ring max-md:min-h-10"
+          className="ml-5 mt-1 inline-flex min-h-8 items-center underline decoration-foreground/20 underline-offset-2 transition-colors hover:text-foreground focus-ring max-md:min-h-10 coarse:min-h-11"
         >
           Más en el wiki
         </a>

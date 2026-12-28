@@ -70,7 +70,7 @@ describe('globo compartido con el dedo', () => {
     const { map, pointer, tap, globe } = setup();
     tap(false);
     const elsewhere = { latlng: L.latLng(-36.83, -73.06) };
-    map.fire('zoomanim', { center: map.getCenter(), zoom: 14, noUpdate: false });
+    map.fire('zoomstart');
     pointer('pointerdown', 'touch');
     map.fire('preclick', elsewhere);
     expect(globe()).toContain('Paradero Plaza');

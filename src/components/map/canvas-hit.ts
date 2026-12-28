@@ -18,6 +18,7 @@
 // último descartado se atiende al terminar la espera.
 
 import L from 'leaflet';
+import { LiveCanvas } from '@/components/map/live-zoom';
 
 export interface HitCandidate<T> {
   item: T;
@@ -113,7 +114,7 @@ function hitLayer(renderer: CanvasInternals, point: L.Point, accept: (layer: L.P
 
 // Copias de Canvas._onClick y Canvas._handleMouseHover de Leaflet 1.9.4 con la
 // elección de arriba en lugar de "la última que contiene el punto".
-const HitCanvasClass = L.Canvas.extend({
+const HitCanvasClass = LiveCanvas.extend({
   _onClick(this: CanvasInternals, e: MouseEvent) {
     const map = this._map;
     const point = map.mouseEventToLayerPoint(e);
@@ -155,7 +156,7 @@ const HitCanvasClass = L.Canvas.extend({
   },
 });
 
-/** L.canvas con la elección de arriba para el cursor, el mouseover y el clic. */
+/** El canvas de líneas y paraderos (LiveCanvas) con la elección de arriba para el cursor, el mouseover y el clic. */
 export function hitCanvas(options: L.RendererOptions): L.Canvas {
   return new (HitCanvasClass as unknown as new (o: L.RendererOptions) => L.Canvas)(options);
 }

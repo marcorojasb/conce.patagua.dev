@@ -30,7 +30,7 @@ const SIZE_UTILITY = /(?<![\w-])((?:[a-z0-9-]+:)*)text-(\[\d+(?:\.\d+)?(?:px|rem
 const WEIGHT_UTILITY = /(?<![\w-])font-(thin|extralight|light|normal|medium|semibold|bold|extrabold|black|\[\d+\])(?![\w-])/g;
 
 // Excepciones con su porqué (ver type-scale.ts).
-const INPUT_FILES = new Set(['src/components/ui/input-variants.ts', 'src/components/ui/command.tsx']);
+const INPUT_FILES = new Set(['src/components/ui/input-variants.ts', 'src/components/ui/command.tsx', 'src/components/ui/select-chip.tsx']);
 
 describe('escala de letras', () => {
   it('tailwind.config.js tiene los mismos tamaños con nombre', () => {
@@ -57,7 +57,7 @@ describe('escala de letras', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('el visor usa tres grosores; el 700 solo en la letra de la insignia', () => {
+  it('el visor usa tres grosores; el 700 solo en la letra de la insignia y de los títulos', () => {
     const offenders: string[] = [];
     for (const file of sourceFiles(SRC)) {
       const rel = relative(ROOT, file);
@@ -65,7 +65,7 @@ describe('escala de letras', () => {
         for (const m of cls.matchAll(WEIGHT_UTILITY)) {
           const weight = m[1];
           if (weight === 'normal' || weight === 'medium' || weight === 'semibold') continue;
-          if (weight === 'bold' && /(?<![\w-])font-condensed(?![\w-])/.test(cls)) continue;
+          if (weight === 'bold' && /(?<![\w-])font-(condensed|display)(?![\w-])/.test(cls)) continue;
           offenders.push(`${rel}: ${m[0]}`);
         }
       }
@@ -77,11 +77,14 @@ describe('escala de letras', () => {
     const css = readFileSync(join(SRC, 'index.css'), 'utf8');
     const allowed = new Set(TYPE_SCALE.map((step) => step.px));
     // Créditos del mapa (10 px), la cifra de la calidad del aire en su círculo de 20 px (9 px)
-    // y el texto del wiki (16 y 15 px, su escala de lectura).
+    // y el texto del wiki (16 y 15 px, su escala de lectura, con el título del artículo y los de
+    // sus secciones en la letra angosta de los títulos).
     const exceptions = new Map([
       ['.leaflet-control-attribution', [10]],
       ['.aq-marker', [9]],
       ['.wiki-body > div', [16, 15]],
+      ['.wiki-title', [30, 36]],
+      ['.wiki-h2', [22, 24]],
     ]);
     const offenders: string[] = [];
     for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {

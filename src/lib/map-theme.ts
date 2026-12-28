@@ -20,16 +20,15 @@ export interface MapThemeColors {
   stopFill: string;
   /** Paraderos GTFS sin línea visible; respaldo. */
   neutralStop: string;
-  /** Anillo GPS y punto en vivo. */
+  /** Punto en vivo. */
   live: string;
-  /** Anillo del GPS viejo. */
+  /** Punto de la micro con GPS viejo y puntas de un desvío. */
   stale: string;
-  /** Lengüeta de las micros. */
+  /** Papel: el relleno de una micro estimada y el fondo de los nombres. */
   surface: string;
-  tabBorder: string;
-  /** Texto de la lengüeta. */
+  /** Texto sobre el papel. */
   text: string;
-  /** Texto de la lengüeta con dato viejo. */
+  /** Texto secundario; paraderos y tramo que se salta un desvío. */
   muted: string;
   /** Paradero elegido en el canvas. */
   selection: string;
@@ -53,7 +52,6 @@ export const MAP_THEME: Record<Theme, MapThemeColors> = {
     live: '#047857',
     stale: '#b45309',
     surface: '#ffffff',
-    tabBorder: '#d4d4d8',
     text: '#09090b',
     muted: '#71717a',
     selection: '#09090b',
@@ -71,7 +69,6 @@ export const MAP_THEME: Record<Theme, MapThemeColors> = {
     live: '#36d399',
     stale: '#fbbd23',
     surface: '#18181b',
-    tabBorder: '#52525b',
     text: '#fafafa',
     muted: '#a1a1aa',
     selection: '#fafafa',
@@ -81,9 +78,6 @@ export const MAP_THEME: Record<Theme, MapThemeColors> = {
     woodland: '#465c4c',
   },
 };
-
-/** Tinta de las insignias de ejemplo de la leyenda, igual en ambos temas. */
-export const MAP_SAMPLE_INK = '#52525b';
 
 // Lugares (capa Centros de atracción) y educación: un color por categoría para
 // el mapa, la leyenda y el fondo de pantalla (antes cada uno tenía los suyos).

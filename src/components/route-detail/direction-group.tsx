@@ -39,10 +39,9 @@ export function DirectionGroup({
               <span className="to-word">a</span> {d.destination}
             </span>
           ) : (
-            <span className="flex min-w-0 max-w-full flex-col items-center gap-0.5 py-0.5">
-              <RouteBadge code={d.code} color={route.color} />
-              {/* El espacio no se pinta (columna flex), pero separa código y destino en el nombre. */}{' '}
-              <span className="max-w-full whitespace-normal text-balance text-nota leading-tight">
+            <span className="flex min-w-0 max-w-full items-center justify-center gap-1.5">
+              <RouteBadge code={d.code} color={route.color} size="sm" />{' '}
+              <span className="min-w-0 whitespace-normal text-balance text-left text-nota leading-tight">
                 <span className="to-word">a</span> {d.destination}
               </span>
             </span>
@@ -53,12 +52,9 @@ export function DirectionGroup({
           title: `${d.code} a ${d.destination}`,
         })),
       ]}
-      // Una sola fila: «Ambos» a su ancho y cada sentido en dos líneas, la
-      // insignia arriba y «a destino» abajo a todo el ancho del segmento. En
-      // dos filas el selector ocupaba ~75 px de la hoja y, con el destino al
-      // lado de la insignia, este quedaba en 5–7 letras ("Higuer…"). El
-      // destino lleva el peso del segmento (negrita en el elegido) y la «a»,
-      // el peso normal.
+      // Una sola fila: «Ambos» a su ancho y, en cada sentido, la insignia chica
+      // con «a destino» al lado, en dos renglones si no cabe. El destino lleva el
+      // peso del segmento (negrita en el elegido) y la «a», el peso normal.
       className="shrink-0 max-md:[&>button]:min-h-11 [&>button:first-child]:flex-none [&>button:first-child]:px-3"
     />
   );

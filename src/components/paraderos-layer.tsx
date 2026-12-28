@@ -43,7 +43,7 @@ interface Applied {
 
 // setStyle de L.CircleMarker también aplica el radio.
 function styleFor(selected: boolean, dim: boolean, theme: Theme): L.CircleMarkerOptions {
-  return paraderoMarkerStyle({ selected, dim, theme });
+  return { ...paraderoMarkerStyle({ selected, dim, theme }), minZoom: PARADEROS_MIN_ZOOM };
 }
 
 export function ParaderosLayer({ enabled, selectedId, dim, theme, actions }: Props) {
@@ -95,9 +95,17 @@ export function ParaderosLayer({ enabled, selectedId, dim, theme, actions }: Pro
         group.remove();
       }
     };
+    // En medio de un zoom los puntos aparecen al pasar su nivel y, al alejarse,
+    // el canvas deja de dibujarlos (minZoom). La primera vez, recién al
+    // terminar: crearlos cuesta más que un cuadro.
+    const onZoomFrame = () => {
+      if (markers && map.getZoom() >= PARADEROS_MIN_ZOOM && !map.hasLayer(group)) syncZoom();
+    };
     syncZoom();
+    map.on('zoom', onZoomFrame);
     map.on('zoomend', syncZoom);
     return () => {
+      map.off('zoom', onZoomFrame);
       map.off('zoomend', syncZoom);
       group.eachLayer((layer) => {
         layer.off();

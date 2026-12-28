@@ -7,22 +7,39 @@
 //     institucional, sanciones DTPR). Todo dato regulatorio aquí enlaza a esa ficha.
 
 import { FigureRow } from '@/components/ui/figure-row';
-import { ArticleSummary, CollapsibleSection, DataTable, FactStrip, IssueNotice, KeyValueList, NewsPulse, PendingBanner, Section, ServiceCode, SourceLink, Sources, Timeline, VerifiedBanner } from './_components';
+import {
+  CollapsibleSection,
+  DataTable,
+  FactStrip,
+  Hatnote,
+  IssueNotice,
+  KeyValueList,
+  Lead,
+  NewsPulse,
+  PendingBanner,
+  Section,
+  ServiceCode,
+  SourceLink,
+  Sources,
+  Timeline,
+  VerifiedBanner,
+} from './_components';
 import { MapLink } from '@/wiki/map-link';
-
-const LINK = 'underline underline-offset-2';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
 export default function ConcepcionTome() {
   return (
     <div className="space-y-5 text-[14px] leading-relaxed">
+      <Hatnote>
+        Este artículo trata del corredor y sus buses. El contrato que los regula va en <a href="/wiki/perimetro-exclusion-tome">Perímetro de Exclusión de Tomé</a>.
+      </Hatnote>
       <VerifiedBanner>
         <strong>Verificado parcialmente con fuentes primarias.</strong>{' '}
         Trazado, paraderos y programa de salidas de 401, 401Y, 411 y 421 salen
         del GTFS oficial de la DTPR (programa del 28-feb-2025, cotejado el
         24-nov-2026). El régimen (decreto MTT, operador, tarifa, BusPay) está
         en{' '}
-        <a href="/wiki/perimetro-exclusion-tome" className={LINK}>
+        <a href="/wiki/perimetro-exclusion-tome">
           Perímetro de Exclusión de Tomé
         </a>
         . <strong>Pendientes</strong>: horario vigente 2026 y de festivos,
@@ -30,50 +47,36 @@ export default function ConcepcionTome() {
         reconfirmada.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Servicios', value: '401 · 401Y · 411 · 421' },
-          { label: 'Tarifa adulto', value: '$780 Tomé · $830 Dichato' },
-          { label: 'Operador', value: 'Transportes Tomé SpA' },
-          { label: 'Distancia', value: '~30 km a Tomé' },
-          { label: 'Pago electrónico', value: 'marcha blanca 1-dic-2026' },
-          { label: 'Mapa', value: <MapLink route="401">401</MapLink> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            El corredor une Concepción con Penco, Lirquén, Tomé y Dichato por
-            la <strong>Ruta 150</strong>. Los servicios <strong>401, 401Y, 411
-            y 421</strong> los opera <strong>Transportes Tomé</strong> bajo el{' '}
-            <a href="/wiki/perimetro-exclusion-tome" className={LINK}>
-              Perímetro de Exclusión de Tomé
-            </a>
-            .
-          </>,
-          <>
-            El visor los dibuja con el GTFS de la app Transapp (trazado,
-            paraderos y horario de servicio, desde el 8-dic-2026) y la
-            frecuencia del programa de la DTPR (a intervalo fijo, no un
-            itinerario). Sin llegadas en vivo.
-          </>,
-          <>
-            Tarifa vigente conocida: <strong>$780</strong> a Tomé y{' '}
-            <strong>$830</strong> a Dichato, desde el 23-feb-2025; sin alzas
-            posteriores documentadas.
-          </>,
-          <>
-            Refuerzo de mayo de 2025: 70 salidas en la punta de la tarde
-            Concepción → Tomé (+11 %).
-          </>,
-          <>
-            El Biotrén no llega al corredor; la extensión a Penco-Lirquén
-            sigue en estudio.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            items={[
+              { label: 'Servicios', value: '401 · 401Y · 411 · 421' },
+              { label: 'Tarifa adulto', value: '$780 Tomé · $830 Dichato' },
+              { label: 'Operador', value: 'Transportes Tomé SpA' },
+              { label: 'Distancia', value: '~30 km a Tomé' },
+              { label: 'Pago electrónico', value: 'marcha blanca 1-dic-2026' },
+              { label: 'Mapa', value: <MapLink route="401">401</MapLink> },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>corredor norte</strong> une Concepción con Penco, Lirquén, Tomé y Dichato por la Ruta 150. Sus
+          servicios 401, 401Y, 411 y 421 los opera Transportes Tomé bajo
+          el <a href="/wiki/perimetro-exclusion-tome">Perímetro de Exclusión de Tomé</a>. La tarifa vigente conocida
+          es de <strong>$780</strong> a Tomé y <strong>$830</strong> a Dichato desde el 23-feb-2025, sin alzas
+          posteriores documentadas. En mayo de 2025 se reforzó con 70 salidas en la punta de la tarde Concepción →
+          Tomé (+11 %).
+        </p>
+        <p>
+          El visor los dibuja con el GTFS de la app Transapp (trazado, paraderos y horario de servicio, desde el
+          8-dic-2026) y la frecuencia del programa de la DTPR, que es a intervalo fijo y no un itinerario; no hay
+          llegadas en vivo. El <a href="/wiki/biotren">Biotrén</a> no llega al corredor:
+          la <a href="/wiki/biotren-extensiones-proyectos">extensión a Penco-Lirquén</a> sigue en estudio.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[
@@ -109,62 +112,6 @@ export default function ConcepcionTome() {
           },
         ]}
       />
-
-      <Section title="Cobertura del visor">
-        <div className="rounded-md border bg-card p-3">
-          <div className="text-[12px] font-medium">
-            Interurbanos 401, 401Y, 411 y 421 (PE Tomé)
-          </div>
-          <p className="mt-1 text-[12px] text-muted-foreground">
-            La DTPR los publica en el mismo{' '}
-            <a href="/wiki/gtfs-gran-concepcion" className={LINK}>
-              GTFS de Gran Concepción
-            </a>{' '}
-            que usa el visor (versión del 28-feb-2025). Aparecen rotulados
-            «Interurbano Tomé», con sus dos sentidos (la 401Y, uno solo),
-            paraderos y programa de salidas. La DTPR publica además un GTFS
-            propio del PE Tomé (versión Tomé20230308) con los mismos cuatro
-            códigos. Antes del 24-nov-2026 se dibujaban desde trazados OSM
-            hechos a mano. Contexto institucional en{' '}
-            <a href="/wiki/perimetro-exclusion-tome" className={LINK}>
-              PE Tomé · GTFS y cobertura del visor
-            </a>
-            .
-          </p>
-          <p className="mt-1 text-[12px]">
-            Nodo en Concepción: <strong>terminal a Tomé</strong> (OSM way
-            425356582, Manuel Rodríguez 2424 aprox.,{' '}
-            <code className="font-mono">−36.8191, −73.0620</code>).{' '}
-            <MapLink route="401">Ver la 401 en el mapa →</MapLink>
-          </p>
-        </div>
-        <div className="rounded-md border bg-card p-3">
-          <div className="text-[12px] font-medium">
-            Urbanos hasta Penco y Lirquén (PE Gran Concepción, tarifa $580)
-          </div>
-          <p className="mt-1 text-[12px] text-muted-foreground">
-            Una variante por sentido; entre paréntesis, la que va al norte:{' '}
-            <strong>17MC</strong> (17M, Montahue-Penco),{' '}
-            <strong>30MB / 30NC</strong> (30B, 30C, Penco-Lirquén),{' '}
-            <strong>30QE</strong> (30E, Penco Chico), <strong>31DF</strong>{' '}
-            (31F, Lirquén), <strong>50YP</strong> (50Y, Cosmito) y{' '}
-            <strong>62HM</strong> (62H, Lirquén). Entraron al perímetro del
-            Gran Concepción el <strong>1-ene-2024</strong>, tras caducar la
-            licitación 2002 el 31-mar-2024. Operadores según el letrero de
-            cada viaje en el GTFS: Expresos Chiguayante (17MC), Ruta Las
-            Playas (30MB, 30NC, 30QE), Ruta del Mar (31DF), Denavi Sur (50YP)
-            y Mi Expreso (62HM).
-          </p>
-        </div>
-        <Sources>
-          <SourceLink href="https://es.wikipedia.org/wiki/Per%C3%ADmetro_de_Exclusi%C3%B3n_del_Gran_Concepci%C3%B3n">
-            Wikipedia · Perímetro de Exclusión del Gran Concepción
-          </SourceLink>
-          <SourceLink href="https://es.wikipedia.org/wiki/Buses_licitados_del_Gran_Concepci%C3%B3n">
-            Wikipedia · Buses licitados Gran Concepción, fin licitación 2002 (31-mar-2024)
-          </SourceLink>
-        </Sources>
-      </Section>
 
       <Section title="Programa del GTFS oficial">
         <p>
@@ -225,7 +172,7 @@ export default function ConcepcionTome() {
           Los presta el operador único <strong>Transportes Tomé</strong>
           (fusión de Buses Costa Azul S.A. y otros; flota declarada de 71
           buses en 2024, sin cotejo con el padrón DTPR). Detalle en{' '}
-          <a href="/wiki/perimetro-exclusion-tome" className={LINK}>
+          <a href="/wiki/perimetro-exclusion-tome">
             PE Tomé · Operador único
           </a>
           .
@@ -317,7 +264,7 @@ export default function ConcepcionTome() {
         />
         <p className="text-[12px] text-muted-foreground">
           Polinomio y tarifas TNE y adulto mayor en{' '}
-          <a href="/wiki/perimetro-exclusion-tome" className={LINK}>
+          <a href="/wiki/perimetro-exclusion-tome">
             PE Tomé · Tarifa y polinomio de ajuste
           </a>
           .
@@ -333,7 +280,7 @@ export default function ConcepcionTome() {
                 No llega a Tomé, Lirquén ni Penco: su terminal norte es
                 Mercado de Talcahuano. La extensión a Penco-Lirquén sigue en
                 estudio EFE, ver{' '}
-                <a href="/wiki/biotren-extensiones-proyectos" className={LINK}>
+                <a href="/wiki/biotren-extensiones-proyectos">
                   Biotrén · extensiones y proyectos
                 </a>
                 .
@@ -351,7 +298,7 @@ export default function ConcepcionTome() {
               'Colectivos y urbanos',
               <>
                 En Penco, Lirquén, Tomé y Dichato, los{' '}
-                <a href="/wiki/taxis-colectivos-gran-concepcion" className={LINK}>
+                <a href="/wiki/taxis-colectivos-gran-concepcion">
                   taxis colectivos
                 </a>{' '}
                 cubren la última milla, sin integración tarifaria. Los urbanos
@@ -363,8 +310,8 @@ export default function ConcepcionTome() {
               <>
                 Marcha blanca desde el 1-dic-2026 sobre la flota de
                 Transportes Tomé. Ver{' '}
-                <a href="/wiki/buspay" className={LINK}>BusPay</a> y{' '}
-                <a href="/wiki/perimetro-exclusion-tome" className={LINK}>
+                <a href="/wiki/buspay">BusPay</a> y{' '}
+                <a href="/wiki/perimetro-exclusion-tome">
                   PE Tomé · Integración con BusPay
                 </a>
                 .
@@ -397,11 +344,11 @@ export default function ConcepcionTome() {
         </p>
         <p>
           Estado, inversión y calendario en{' '}
-          <a href="/wiki/corredores-transporte-publico-mop-biobio" className={LINK}>
+          <a href="/wiki/corredores-transporte-publico-mop-biobio">
             Corredores de Transporte Público MOP del Biobío
           </a>
           ; tensión con el perímetro en{' '}
-          <a href="/wiki/perimetro-exclusion-tome" className={LINK}>
+          <a href="/wiki/perimetro-exclusion-tome">
             PE Tomé · Tensión con Corredor MOP Ruta 150
           </a>
           .
@@ -419,7 +366,7 @@ export default function ConcepcionTome() {
         </Sources>
       </Section>
 
-      <Section title="Problemas operacionales conocidos">
+      <Section title="Problemas conocidos">
         <div className="space-y-2">
           <IssueNotice title="Congestión de la Ruta 150 en punta">
             El bypass Penco-Lirquén-Tomé es doble vía sin pista exclusiva y se
@@ -435,7 +382,7 @@ export default function ConcepcionTome() {
             Si Transportes Tomé baja frecuencia, el pasajero no tiene
             alternativa dentro del régimen: queda la presión vecinal y la
             fiscalización DTPR. Ver{' '}
-            <a href="/wiki/perimetro-exclusion-tome" className={LINK}>
+            <a href="/wiki/perimetro-exclusion-tome">
               PE Tomé · Fiscalización y riesgo monopólico
             </a>
             .
@@ -563,7 +510,114 @@ export default function ConcepcionTome() {
         </Sources>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Línea de tiempo">
+      <CollapsibleSection title="Comparación con los otros corredores">
+        <DataTable columns={['Dimensión', 'Conce ↔ Tomé', '201 Santa Juana', 'Conce ↔ Florida']}>
+          <tr>
+            <td className="px-3 py-2 font-medium">Instrumento</td>
+            <td className="px-3 py-2">Perímetro de exclusión propio (dec. jul-2016, op. 2022)</td>
+            <td className="px-3 py-2">Licitación pública DTPR ELC0007 (2024)</td>
+            <td className="px-3 py-2">Privados + capas subsidiadas puntuales</td>
+          </tr>
+          <tr>
+            <td className="px-3 py-2 font-medium">Operadores</td>
+            <td className="px-3 py-2">Uno · Transportes Tomé</td>
+            <td className="px-3 py-2">Uno · Soc. Transp. Pasajeros Santa Juana SpA</td>
+            <td className="px-3 py-2">Cuatro privados + capas subsidiadas</td>
+          </tr>
+          <tr>
+            <td className="px-3 py-2 font-medium">Tarifa adulto</td>
+            <td className="px-3 py-2">$780 (Tomé) / $830 (Dichato)</td>
+            <td className="px-3 py-2">$1.000 fijo</td>
+            <td className="px-3 py-2">$1.700-$2.500 privado / $400-$1.500 subsidiado</td>
+          </tr>
+          <tr>
+            <td className="px-3 py-2 font-medium">Eje y distancia</td>
+            <td className="px-3 py-2">Ruta 150, ~30 km a Tomé · ~42 km a Dichato</td>
+            <td className="px-3 py-2">Ruta 156, ~52 km</td>
+            <td className="px-3 py-2">Ruta 148 + Ruta del Itata, ~42-50 km</td>
+          </tr>
+          <tr>
+            <td className="px-3 py-2 font-medium">GTFS publicado</td>
+            <td className="px-3 py-2">Sí (oficial DTPR de Gran Concepción y propio del PE Tomé)</td>
+            <td className="px-3 py-2">Sí (201 y 201-AU en el GTFS oficial)</td>
+            <td className="px-3 py-2">No</td>
+          </tr>
+          <tr>
+            <td className="px-3 py-2 font-medium">Conexión Biotrén</td>
+            <td className="px-3 py-2">No directa</td>
+            <td className="px-3 py-2">Sí, en Juan Pablo II</td>
+            <td className="px-3 py-2">No directa</td>
+          </tr>
+        </DataTable>
+        <p className="text-[12px] text-muted-foreground">
+          Tomé fue el primer ensayo regional de «perímetro de exclusión +
+          operador único» y, con{' '}
+          <a href="/wiki/ruta-201-santa-juana">Santa Juana</a>,
+          forma la primera ola de modernización;{' '}
+          <a href="/wiki/concepcion-florida">Florida</a>{' '}
+          sigue pendiente. Panorama en el{' '}
+          <a href="/wiki/recorridos-interurbanos">
+            índice de recorridos interurbanos
+          </a>{' '}
+          y{' '}
+          <a href="/wiki/sobre-este-wiki">sobre este wiki</a>.
+        </p>
+      </CollapsibleSection>
+
+      <Section title="En el visor">
+        <div className="rounded-md border bg-card p-3">
+          <div className="text-[12px] font-medium">
+            Interurbanos 401, 401Y, 411 y 421 (PE Tomé)
+          </div>
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            La DTPR los publica en el mismo{' '}
+            <a href="/wiki/gtfs-gran-concepcion">
+              GTFS de Gran Concepción
+            </a>{' '}
+            que usa el visor (versión del 28-feb-2025). Aparecen rotulados
+            «Interurbano Tomé», con sus dos sentidos (la 401Y, uno solo),
+            paraderos y programa de salidas. La DTPR publica además un GTFS
+            propio del PE Tomé (versión Tomé20230308) con los mismos cuatro
+            códigos. Antes del 24-nov-2026 se dibujaban desde trazados OSM
+            hechos a mano. Contexto institucional en{' '}
+            <a href="/wiki/perimetro-exclusion-tome">Perímetro de exclusión de Tomé</a>.
+          </p>
+          <p className="mt-1 text-[12px]">
+            Nodo en Concepción: <strong>terminal a Tomé</strong> (OSM way
+            425356582, Manuel Rodríguez 2424 aprox.,{' '}
+            <code className="font-mono">−36.8191, −73.0620</code>).{' '}
+            <MapLink route="401">Ver la 401 en el mapa →</MapLink>
+          </p>
+        </div>
+        <div className="rounded-md border bg-card p-3">
+          <div className="text-[12px] font-medium">
+            Urbanos hasta Penco y Lirquén (PE Gran Concepción, tarifa $580)
+          </div>
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            Una variante por sentido; entre paréntesis, la que va al norte:{' '}
+            <strong>17MC</strong> (17M, Montahue-Penco),{' '}
+            <strong>30MB / 30NC</strong> (30B, 30C, Penco-Lirquén),{' '}
+            <strong>30QE</strong> (30E, Penco Chico), <strong>31DF</strong>{' '}
+            (31F, Lirquén), <strong>50YP</strong> (50Y, Cosmito) y{' '}
+            <strong>62HM</strong> (62H, Lirquén). Entraron al perímetro del
+            Gran Concepción el <strong>1-ene-2024</strong>, tras caducar la
+            licitación 2002 el 31-mar-2024. Operadores según el letrero de
+            cada viaje en el GTFS: Expresos Chiguayante (17MC), Ruta Las
+            Playas (30MB, 30NC, 30QE), Ruta del Mar (31DF), Denavi Sur (50YP)
+            y Mi Expreso (62HM).
+          </p>
+        </div>
+        <Sources>
+          <SourceLink href="https://es.wikipedia.org/wiki/Per%C3%ADmetro_de_Exclusi%C3%B3n_del_Gran_Concepci%C3%B3n">
+            Wikipedia · Perímetro de Exclusión del Gran Concepción
+          </SourceLink>
+          <SourceLink href="https://es.wikipedia.org/wiki/Buses_licitados_del_Gran_Concepci%C3%B3n">
+            Wikipedia · Buses licitados Gran Concepción, fin licitación 2002 (31-mar-2024)
+          </SourceLink>
+        </Sources>
+      </Section>
+
+      <CollapsibleSection title="Cronología">
         <Timeline
           items={[
             {
@@ -611,68 +665,14 @@ export default function ConcepcionTome() {
         <p className="text-[12px] text-muted-foreground">
           Cronología institucional (decreto 2016, fusión de operadores,
           reajuste de feb-2025, adjudicación BusPay del 28-ene-2026) en{' '}
-          <a href="/wiki/perimetro-exclusion-tome" className={LINK}>
+          <a href="/wiki/perimetro-exclusion-tome">
             PE Tomé · Cronología institucional
           </a>
           .
         </p>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Comparación con los otros corredores">
-        <DataTable columns={['Dimensión', 'Conce ↔ Tomé', '201 Santa Juana', 'Conce ↔ Florida']}>
-          <tr>
-            <td className="px-3 py-2 font-medium">Instrumento</td>
-            <td className="px-3 py-2">Perímetro de exclusión propio (dec. jul-2016, op. 2022)</td>
-            <td className="px-3 py-2">Licitación pública DTPR ELC0007 (2024)</td>
-            <td className="px-3 py-2">Privados + capas subsidiadas puntuales</td>
-          </tr>
-          <tr>
-            <td className="px-3 py-2 font-medium">Operadores</td>
-            <td className="px-3 py-2">Uno · Transportes Tomé</td>
-            <td className="px-3 py-2">Uno · Soc. Transp. Pasajeros Santa Juana SpA</td>
-            <td className="px-3 py-2">Cuatro privados + capas subsidiadas</td>
-          </tr>
-          <tr>
-            <td className="px-3 py-2 font-medium">Tarifa adulto</td>
-            <td className="px-3 py-2">$780 (Tomé) / $830 (Dichato)</td>
-            <td className="px-3 py-2">$1.000 fijo</td>
-            <td className="px-3 py-2">$1.700-$2.500 privado / $400-$1.500 subsidiado</td>
-          </tr>
-          <tr>
-            <td className="px-3 py-2 font-medium">Eje y distancia</td>
-            <td className="px-3 py-2">Ruta 150, ~30 km a Tomé · ~42 km a Dichato</td>
-            <td className="px-3 py-2">Ruta 156, ~52 km</td>
-            <td className="px-3 py-2">Ruta 148 + Ruta del Itata, ~42-50 km</td>
-          </tr>
-          <tr>
-            <td className="px-3 py-2 font-medium">GTFS publicado</td>
-            <td className="px-3 py-2">Sí (oficial DTPR de Gran Concepción y propio del PE Tomé)</td>
-            <td className="px-3 py-2">Sí (201 y 201-AU en el GTFS oficial)</td>
-            <td className="px-3 py-2">No</td>
-          </tr>
-          <tr>
-            <td className="px-3 py-2 font-medium">Conexión Biotrén</td>
-            <td className="px-3 py-2">No directa</td>
-            <td className="px-3 py-2">Sí, en Juan Pablo II</td>
-            <td className="px-3 py-2">No directa</td>
-          </tr>
-        </DataTable>
-        <p className="text-[12px] text-muted-foreground">
-          Tomé fue el primer ensayo regional de «perímetro de exclusión +
-          operador único» y, con{' '}
-          <a href="/wiki/ruta-201-santa-juana" className={LINK}>Santa Juana</a>,
-          forma la primera ola de modernización;{' '}
-          <a href="/wiki/concepcion-florida" className={LINK}>Florida</a>{' '}
-          sigue pendiente. Panorama en el{' '}
-          <a href="/wiki/recorridos-interurbanos" className={LINK}>
-            índice de recorridos interurbanos
-          </a>{' '}
-          y{' '}
-          <a href="/wiki/sobre-este-wiki" className={LINK}>sobre este wiki</a>.
-        </p>
-      </CollapsibleSection>
-
-      <CollapsibleSection title="Datos operacionales pendientes">
+      <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Horario oficial 2026 lun-vie / sáb / dom / festivos de 401, 411 y 421. Los festivos 2026 no se pudieron verificar.</li>
           <li>Tarifa 2026 reconfirmada (la última fuente es de feb-2025).</li>
@@ -689,18 +689,15 @@ export default function ConcepcionTome() {
           <li>Conductores, refuerzo de temporada alta observado, reclamos OIRS y conteo de pasajeros posterior a may-2025.</li>
           <li>Quién compra los 8 buses eléctricos anunciados para 2027.</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Vías de cierre: foto del cartel en la terminal Manuel Rodríguez o en
-          Tomé Alto, conteo en paradero, observación en verano. Los pendientes
-          institucionales viven en{' '}
-          <a href="/wiki/perimetro-exclusion-tome" className={LINK}>
-            PE Tomé · Datos institucionales pendientes
-          </a>
-          .
+        <p>
+          Dónde buscarlos: foto del cartel en el terminal de Manuel Rodríguez o en
+          Tomé Alto, conteo en un paradero y observación en verano. Los pendientes
+          del contrato están en{' '}
+          <a href="/wiki/perimetro-exclusion-tome">Perímetro de exclusión de Tomé</a>.
         </p>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Bibliografía y cómo contribuir">
+      <CollapsibleSection title="Bibliografía">
         <ul className="ml-5 list-disc space-y-1 text-[12px]">
           <li><SourceLink href="https://es.wikipedia.org/wiki/Per%C3%ADmetro_de_Exclusi%C3%B3n_del_Gran_Concepci%C3%B3n">Wikipedia · Perímetro de Exclusión del Gran Concepción</SourceLink></li>
           <li><SourceLink href="https://es.wikipedia.org/wiki/Transporte_p%C3%BAblico_en_el_Gran_Concepci%C3%B3n">Wikipedia · Transporte público en el Gran Concepción</SourceLink></li>
@@ -717,14 +714,6 @@ export default function ConcepcionTome() {
           <li><SourceLink href="https://es.wikipedia.org/wiki/Tom%C3%A9">Wikipedia · Tomé (Chile)</SourceLink></li>
           <li><SourceLink href="https://pordondevalamicro.wordpress.com/recorridos-micros-licitadas/tome/concepcion-%E2%86%92-tome-%E2%86%92-dichato/">PorDóndeVaLaMicro · Trazado Conce → Tomé → Dichato</SourceLink></li>
         </ul>
-        <p className="mt-2 text-[12px]">
-          ¿Tienes una foto del cartel de horarios o un conteo de pasajeros?
-          Abre un pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/concepcion-tome.tsx">
-            concepcion-tome.tsx
-          </SourceLink>
-          . Toda contribución se cita en el commit con autoría.
-        </p>
       </CollapsibleSection>
     </div>
   );

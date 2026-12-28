@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { ArrivalRow, stopDetourOf } from './live-arrivals-block';
+import { ArrivalRow, LiveArrivalsBlock, stopDetourOf } from './live-arrivals-block';
 import { List } from '@/components/ui/list';
 import { ROUTES } from '@/data/routes';
 import type { StopDetourKind } from '@/lib/stop-schedule-list';
-import { indexLiveServices, type ArrivalGroup, type LiveArrival } from '@/realtime/live-arrivals';
+import { indexLiveServices, INITIAL_LIVE_STATE, type ArrivalGroup, type LiveArrival } from '@/realtime/live-arrivals';
 
 afterEach(cleanup);
 
@@ -227,5 +227,41 @@ describe('ArrivalRow con una micro que solo ve el GPS', () => {
     cleanup();
     // En Cerca de ti (compacta) no hay detalle: tampoco la marca.
     expect(row({ next: arrival({ gps }), later: [] }, true, undefined, () => {}).querySelector('[data-on-map-mark]')).toBeNull();
+  });
+});
+
+describe('las que la app no anuncia', () => {
+  const block = (listed: LiveArrival[], fromGps: LiveArrival[] = []) => {
+    const fetchedAt = Date.now();
+    const at = (a: LiveArrival) => ({ ...a, arrivalAt: a.arrivalAt - NOW + fetchedAt, seenAt: fetchedAt, gps: a.gps && { ...a.gps, positionAt: a.gps.positionAt - NOW + fetchedAt } });
+    return render(
+      <LiveArrivalsBlock
+        live={{
+          stopId: 'gtfs-stop-20318',
+          stopCode: 'P20318',
+          loading: false,
+          state: {
+            ...INITIAL_LIVE_STATE,
+            snapshot: { fetchedAt, arrivals: listed.map(at), routeInfo: [], alerts: [] },
+            gps: { fetchedAt, arrivals: fromGps.map(at), passed: [] },
+          },
+        }}
+        routes={ROUTES.filter((r) => r.code === '201')}
+        micros="on"
+        onShowMicros={() => {}}
+      />,
+    ).container;
+  };
+
+  it('el título de la lista dice cuántas y cada una lleva su marca', () => {
+    const container = block([], [seen()]);
+    expect(container.querySelector('[data-unlisted-count]')!.textContent).toBe('1 sin anunciar en la app');
+    expect(container.querySelectorAll('[data-unlisted-mark]')).toHaveLength(1);
+  });
+
+  it('si la app las anuncia todas, nada', () => {
+    const container = block([arrival()]);
+    expect(container.querySelector('[data-realtime]')).not.toBeNull();
+    expect(container.querySelector('[data-unlisted-count]')).toBeNull();
   });
 });

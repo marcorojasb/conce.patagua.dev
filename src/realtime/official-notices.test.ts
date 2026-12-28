@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OFFICIAL_NOTICE_PAGE, parseOfficialNotices, resetOfficialNotices, useOfficialNotices } from '@/realtime/official-notices';
-import { officialNoticesFixture, PODA_NOTICE } from '@/realtime/official-notices.fixtures';
+import { OFFICIAL_NOTICE_PAGE, parseOfficialNotices, resetOfficialNotices, useOfficialNotices, X_POST_PAGE } from '@/realtime/official-notices';
+import { INCENDIO_MONDAY, INCENDIO_X_NOTICE, officialNoticesFixture, PODA_NOTICE, xNoticesFixture } from '@/realtime/official-notices.fixtures';
 
 afterEach(() => {
   cleanup();
@@ -36,6 +36,33 @@ describe('parseOfficialNotices', () => {
     // Un id que no es el final de una dirección de la ficha no pasa.
     expect(parseOfficialNotices({ notices: [{ ...PODA_NOTICE, id: '../../otra-cosa' }] })).toEqual([]);
     expect(parseOfficialNotices({ notices: [{ ...PODA_NOTICE, id: 'x'.repeat(241) }] })).toEqual([]);
+  });
+
+  it('los de X: el enlace a su post, armado con la cuenta y el id; si corta una calle y si su fin es el estimado', () => {
+    const [incendio, choque] = parseOfficialNotices(xNoticesFixture(Date.parse(INCENDIO_MONDAY)))!;
+    expect(incendio).toMatchObject({
+      id: 'x-2135011983346880786',
+      source: 'x',
+      url: 'https://x.com/TTIBiobio/status/2135011983346880786',
+      kind: 'Emergencia',
+      closes: true,
+      blocks: true,
+      estimatedEnd: true,
+      placed: 'calles',
+    });
+    expect(choque).toMatchObject({ source: 'x', blocks: false, estimatedEnd: true });
+    // La dirección nunca es la que llega; sin cuenta válida o con otro id, fuera.
+    const [post] = parseOfficialNotices({ notices: [{ ...INCENDIO_X_NOTICE, url: 'https://otro.example/' }] })!;
+    expect(post.url).toBe(`${X_POST_PAGE}TTIBiobio/status/2135011983346880786`);
+    expect(parseOfficialNotices({ notices: [{ ...INCENDIO_X_NOTICE, author: 'evil.example/x' }] })).toEqual([]);
+    expect(parseOfficialNotices({ notices: [{ ...INCENDIO_X_NOTICE, author: null }] })).toEqual([]);
+    expect(parseOfficialNotices({ notices: [{ ...INCENDIO_X_NOTICE, id: 'x-123' }] })).toEqual([]);
+    expect(parseOfficialNotices({ notices: [{ ...INCENDIO_X_NOTICE, id: 'incendio-en-chiguayante' }] })).toEqual([]);
+    expect(parseOfficialNotices({ notices: [{ ...INCENDIO_X_NOTICE, source: 'otra' }] })).toEqual([]);
+    // Uno de Transporte Informa del Worker de antes (sin las marcas): corta la calle si corta el tránsito, con su fin dicho.
+    const { source: _s, author: _a, blocks: _b, estimatedEnd: _e, ...old } = PODA_NOTICE;
+    expect(parseOfficialNotices({ notices: [old] })![0]).toMatchObject({ source: 'transporte-informa', blocks: true, estimatedEnd: false });
+    expect(parseOfficialNotices({ notices: [{ ...old, closes: false }] })![0]).toMatchObject({ blocks: false });
   });
 
   it('deja fuera lo que no calza y no repite un aviso', () => {

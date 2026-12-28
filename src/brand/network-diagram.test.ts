@@ -3,25 +3,26 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BIOTREN_L1_STOPS, BIOTREN_L2_STOPS } from '@/data/biotren.generated';
 import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
-import { BIOTREN_STATIONS, BOTTOM, DIAGRAM_NODES, DIAGRAM_UNIT, EXTRA_EDGES, MIN_CORRIDOR_ROUTES, STREET_LABELS, TOP } from '@/data/network-diagram-layout';
+import { BIOTREN_STATIONS, BOTTOM, DIAGRAM_NODES, DIAGRAM_UNIT, STREET_LABELS, TOP } from '@/data/network-diagram-layout';
 import { NETWORK_DIAGRAM } from '@/data/network-diagram.generated';
-import { networkDiagramParts } from '@/lib/network-diagram-edges';
+import { diagramInterchanges, networkDiagramParts } from '@/lib/network-diagram-edges';
 import { BRAND_COLORS } from './isotipo';
 import { POSTER_THEMES } from './network-diagram-files';
 import { DIAGRAM_MIN_TEXT, DIAGRAM_VIEWS, diagramFiles, networkDiagramScene, networkDiagramSvg, type DiagramBox, type DiagramView } from './network-diagram';
 import { WORDMARK_CONCE } from './wordmark';
 
+const timesIn = (svg: string, color: string) => svg.toLowerCase().split(color.toLowerCase()).length - 1;
+
 const VIEWS = Object.keys(DIAGRAM_VIEWS) as DiagramView[];
 
 describe('plano esquemático de la red: datos', () => {
   it('el generado es lo que sale hoy del GTFS (si no: npm run diagram:build)', () => {
-    const parts = networkDiagramParts(
-      GTFS_BUS_ROUTES.map((r) => ({ code: r.ref, network: r.network, directions: r.directions ?? [] })),
-      DIAGRAM_NODES,
-      { minRoutes: MIN_CORRIDOR_ROUTES, extraEdges: EXTRA_EDGES },
-    );
+    const routes = GTFS_BUS_ROUTES.map((r) => ({ code: r.ref, network: r.network, directions: r.directions ?? [] }));
+    const parts = networkDiagramParts(routes, DIAGRAM_NODES, { center: 'centro' });
+    const stations = [...BIOTREN_L1_STOPS, ...BIOTREN_L2_STOPS].map((s) => ({ name: s.name, at: [s.lat, s.lng] as const }));
     expect(NETWORK_DIAGRAM.corridors).toEqual(parts.corridors);
     expect(NETWORK_DIAGRAM.interurban).toEqual(parts.interurban);
+    expect(NETWORK_DIAGRAM.interchanges).toEqual(diagramInterchanges(routes, DIAGRAM_NODES, stations));
     expect(NETWORK_DIAGRAM.urbanRoutes).toBe(parts.urbanRoutes);
     expect(NETWORK_DIAGRAM.biotren.L1).toEqual([...BIOTREN_L1_STOPS].reverse().map((s) => s.name));
     expect(NETWORK_DIAGRAM.biotren.L2).toEqual([...BIOTREN_L2_STOPS].reverse().map((s) => s.name));
@@ -129,6 +130,14 @@ describe.each(VIEWS)('plano esquemático (%s): dibujo', (view) => {
     const side = (o: number[], p: number[], q: number[]) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
     const gap = (a: number[], b: number[], c: number[], d: number[]) =>
       side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0 ? 0 : Math.min(near(a, c, d), near(b, c, d), near(c, a, b), near(d, a, b));
+    // Dos segmentos sobre la misma recta que se traslapan.
+    const shareSegment = (a: number[], b: number[], c: number[], d: number[]) => {
+      if (Math.abs(side(a, b, c)) > 0.01 || Math.abs(side(a, b, d)) > 0.01) return false;
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const len = dx * dx + dy * dy;
+      const t = (p: number[]) => ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len;
+      return Math.max(t(c), t(d)) > 0.01 && Math.min(t(c), t(d)) < 0.99;
+    };
     const hits: string[] = [];
     for (const { edge, text } of STREET_LABELS) {
       // Cada plano nombra solo las calles de lo que dibuja.
@@ -136,8 +145,13 @@ describe.each(VIEWS)('plano esquemático (%s): dibujo', (view) => {
       if (view === 'red') expect(label, text).toBeDefined();
       if (!label) continue;
       const [a, b] = label.points;
+      // Otro tramo que va por la misma calle (el mismo tubo) no cuenta.
+      const own = scene.strokes.filter((s) => s.what === `tramo ${edge}`);
+      const sameStreet = (stroke: (typeof scene.strokes)[number]) =>
+        stroke.what.startsWith('tramo ') &&
+        stroke.points.slice(1).some((q, i) => own.some((o) => o.points.slice(1).some((v, j) => shareSegment(stroke.points[i], q, o.points[j], v))));
       for (const stroke of scene.strokes) {
-        if (stroke === label || stroke.what === `tramo ${edge}`) continue;
+        if (stroke === label || stroke.what === `tramo ${edge}` || sameStreet(stroke)) continue;
         const d = Math.min(...stroke.points.slice(1).map((q, i) => gap(a, b, stroke.points[i], q)));
         if (d < (label.width + stroke.width) / 2 + PAD) hits.push(`${text} / ${stroke.what}`);
       }
@@ -152,13 +166,16 @@ describe.each(VIEWS)('plano esquemático (%s): dibujo', (view) => {
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(DIAGRAM_MIN_TEXT);
   });
 
-  it.each(POSTER_THEMES)('lleva el logotipo, «Visor ciudadano» y la fuente, y no usa el turquesa de la marca en el mapa (%s)', (theme) => {
+  it.each(POSTER_THEMES)('lleva la insignia a color, «Visor ciudadano» y la fuente, y el turquesa solo en la insignia (%s)', (theme) => {
     const svg = networkDiagramSvg(NETWORK_DIAGRAM, view, theme);
     expect(svg).toContain('Visor ciudadano');
     expect(svg).toContain(view === 'biotren' ? 'Fuente: estaciones del Biotrén' : 'Fuente: GTFS de la app Transapp');
     expect(svg).toContain('OpenStreetMap');
     expect(svg).toContain(WORDMARK_CONCE.d);
-    for (const turquoise of [BRAND_COLORS.turquesa, BRAND_COLORS.turquesaPapel]) expect(svg.toLowerCase()).not.toContain(turquoise.toLowerCase());
+    // El bloque de la insignia es la única forma turquesa: la del fondo de cada tema, y la otra nunca.
+    const [own, other] = theme === 'dark' ? [BRAND_COLORS.turquesa, BRAND_COLORS.turquesaPapel] : [BRAND_COLORS.turquesaPapel, BRAND_COLORS.turquesa];
+    expect(timesIn(svg, own)).toBe(1);
+    expect(timesIn(svg, other)).toBe(0);
   });
 
   it('el oscuro es el mismo dibujo que el de papel, con otros colores', () => {

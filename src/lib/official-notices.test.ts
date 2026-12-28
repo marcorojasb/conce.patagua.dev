@@ -11,7 +11,7 @@ import {
   officialNoticesAt,
 } from '@/lib/official-notices';
 import { parseOfficialNotices, type OfficialNoticeItem } from '@/realtime/official-notices';
-import { officialNoticesFixture, PODA_SATURDAY } from '@/realtime/official-notices.fixtures';
+import { INCENDIO_MONDAY, INCENDIO_X_NOTICE, officialNoticesFixture, PODA_SATURDAY, xNoticesFixture } from '@/realtime/official-notices.fixtures';
 import type { Route } from '@/types/transport';
 
 const MIN = 60_000;
@@ -96,6 +96,16 @@ describe('noticeHours', () => {
     expect(noticeHours(day('2026-12-01T08:00:00-03:00', '2026-12-20T18:00:00-03:00'), SATURDAY)).toMatch(/^hasta .*20/);
     expect(noticeHours({ from: null, to: null }, SATURDAY)).toBe('');
   });
+
+  it('de 00:00 a 24:00, todo el día; sin fin dicho (un choque en X), desde cuándo', () => {
+    expect(noticeHours(day('2026-12-12T00:00:00-03:00', '2026-12-13T00:00:00-03:00'), SATURDAY)).toBe('todo el día');
+    expect(noticeHours(day('2026-12-13T00:00:00-03:00', '2026-12-14T00:00:00-03:00'), SATURDAY)).toBe('mañana · todo el día');
+    // El incendio de Chiguayante del lunes 21-12-2026: a las 11:30 nadie había dicho hasta cuándo.
+    const [incendio] = parseOfficialNotices({ notices: [INCENDIO_X_NOTICE] })!;
+    expect(noticeHours(incendio, Date.parse(INCENDIO_MONDAY))).toBe('desde las 10:58');
+    expect(noticeHours(incendio, Date.parse(INCENDIO_MONDAY) + 1440 * MIN)).toBe('desde ayer a las 10:58');
+    expect(noticeHours({ ...incendio, estimatedEnd: false }, Date.parse(INCENDIO_MONDAY))).toBe('10:58–13:58');
+  });
 });
 
 describe('noticeKind', () => {
@@ -124,6 +134,16 @@ describe('cortes avisados de hoy', () => {
     // Sin hora, o si avisa que vuelve el tránsito, no.
     expect(cortesOfDay([notice({ from: null, to: null })], at('12', '10:00'))).toEqual([]);
     expect(cortesOfDay([notice({ closes: false })], at('12', '10:00'))).toEqual([]);
+  });
+
+  it('de X, solo lo que corta una calle: el incendio de Chiguayante sí, un choque no (sale junto a lo que ve el GPS)', () => {
+    const now = Date.parse(INCENDIO_MONDAY);
+    const [incendio, choque] = parseOfficialNotices(xNoticesFixture(now))!;
+    expect(cortesOfDay([incendio, choque], now)).toEqual([incendio]);
+    expect(corteSoon(incendio, now)).toBe(true);
+    // El choque explica el taco de 21 de Mayo (desde Argomedo) que empezó 11 min antes de ahora.
+    const argomedo: [number, number] = [-36.8152523, -73.0672585];
+    expect(officialNoticesAt([argomedo], now - 11 * MIN, now, [incendio, choque])).toEqual([choque]);
   });
 
   it('el chip lo cuenta desde dos horas antes de que empiece hasta que termina', () => {

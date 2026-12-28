@@ -420,9 +420,10 @@ function ServiceWindowsByDay({
       {/* Una sola grilla para todos los sentidos: el día, sus horas y la tira, a la misma escala en cada fila. */}
       <ul className="-mt-1 grid grid-cols-[auto_auto_1fr] gap-x-3 divide-y">
         {directions.map((direction) => (
-          <li key={direction.key} className="col-span-3 grid grid-cols-subgrid py-2">
+          // El letrero y sus tres días: también toman las filas de la lista (LINE_SUBGRID dice por qué).
+          <li key={direction.key} className="col-span-3 row-span-4 grid grid-cols-subgrid grid-rows-subgrid py-2">
             <DirectionSign route={route} direction={direction} className="col-span-3 text-cuerpo font-medium leading-tight" />
-            <dl className="col-span-3 mt-1 grid grid-cols-subgrid items-center gap-y-0.5 text-detalle tabular-nums">
+            <dl className="col-span-3 row-span-3 mt-1 grid grid-cols-subgrid grid-rows-subgrid items-center gap-y-0.5 text-detalle tabular-nums">
               {DAY_GROUPS.map((group) => {
                 const spans = mergeWindows(direction.serviceWindows![representativeDay(group.id, today)]);
                 const windows = formatWindows(spans);

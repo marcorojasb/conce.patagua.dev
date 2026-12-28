@@ -66,7 +66,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El pago electrónico en las micros del Gran Concepción: medios de pago, marcha blanca desde el 1-dic-2026, dónde comprar y recargar la tarjeta, montos de recarga y qué comunas cubre.',
     section: 'estructural',
-    updated: '2026-12-02',
+    updated: '2026-12-10',
     keywords: ['busapp', 'recarga', 'saldo', 'tarifa', 'pasaje', 'tne', 'estudiante', 'adulto mayor', 'persona mayor'],
     Component: lazy(() => import('./articles/buspay')),
   },
@@ -181,6 +181,17 @@ export const ARTICLES: ArticleMeta[] = [
     Component: lazy(() => import('./articles/recorrido-80tc-las-galaxias')),
   },
   {
+    slug: 'viaducto-chacabuco',
+    title: 'Viaducto Chacabuco · Puente Bicentenario ↔ Av. Chacabuco',
+    navTitle: 'Viaducto Chacabuco',
+    summary:
+      'El viaducto que une el Puente Bicentenario con Av. Chacabuco, abierto el 22-dic-2026: el cambio en el viraje de Costanera a Esmeralda, los ocho servicios de micros que lo hacen y lo que ve el GPS desde que abrió.',
+    section: 'urbanos',
+    updated: '2026-12-23',
+    keywords: ['Puente Chacabuco', 'Puente Bicentenario', 'Costanera', 'Esmeralda', 'San Pedro de la Paz', 'MOP', '20J', '21Q', '22J', '22R', '22S', '22X', '40N', '63G', '40G', '63I', '22C', 'desvío'],
+    Component: lazy(() => import('./articles/viaducto-chacabuco')),
+  },
+  {
     slug: 'micros-alto-estandar',
     title: 'Micros de alto estándar',
     summary:
@@ -194,9 +205,9 @@ export const ARTICLES: ArticleMeta[] = [
     slug: 'plano-red-gran-concepcion',
     title: 'Plano esquemático de la red',
     summary:
-      'La red del Gran Concepción en una hoja: Biotrén, los corredores con más micros urbanas e interurbanos, en un plano propio a 0, 45 y 90 grados generado desde el GTFS, y otro sobre la ciudad, por las calles que recorren. Para ver en línea o descargar en PDF, PNG y SVG.',
+      'La red del Gran Concepción en una hoja: Biotrén, los tramos de micros urbanas entre lugares clave e interurbanos, en un plano propio a 0, 45 y 90 grados generado desde el GTFS, y otro sobre la ciudad, por las calles que recorren. Para ver en línea o descargar en PDF, PNG y SVG.',
     section: 'urbanos',
-    updated: '2026-12-11',
+    updated: '2026-12-23',
     Component: lazy(() => import('./articles/plano-red-gran-concepcion')),
     wide: true,
   },

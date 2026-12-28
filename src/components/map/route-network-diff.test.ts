@@ -5,6 +5,7 @@ import {
   networkStopsMinZoom,
   planNetworkDiff,
   planNetworkState,
+  isFarZoom,
   routeStyleFor,
   stopStyleForZoom,
   topPaintedRef,
@@ -132,6 +133,9 @@ describe('routeStyleFor', () => {
         line: { weight: 6, opacity: 1 },
         stopOpacity: 1,
       });
+      // Desde lejos, más delgada: las vueltas de un barrio no se juntan en una mancha.
+      expect(routeStyleFor({ focus: true, dim: false }, theme, isFarZoom(11.75)).line.weight).toBe(4);
+      expect(routeStyleFor({ focus: true, dim: false }, theme, isFarZoom(12)).line.weight).toBe(6);
       expect(routeStyleFor({ focus: false, dim: true }, theme)).toEqual({
         casing: { weight: 7, opacity: 0.08 },
         line: { weight: 4, opacity: 0.16 },

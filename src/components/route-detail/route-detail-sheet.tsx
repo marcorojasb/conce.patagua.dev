@@ -6,15 +6,15 @@ import { FloatingInfoPanel } from '@/components/floating-info-panel';
 import { FavoriteButton } from '@/components/favorite-button';
 import { routeSymbolsNode, useRouteSymbols } from '@/components/route-access-mark';
 import { RouteBadge } from '@/components/route-badge';
-import { CenterOnMapButton, SheetActions } from '@/components/sheet-actions';
+import { CenterOnMapButton, TitleActions } from '@/components/sheet-actions';
 import { SHEET_TOOL, useSheet } from '@/components/sheet-context';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { StatusChip } from '@/components/ui/status-chip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DirectionGroup } from '@/components/route-detail/direction-group';
-import { InfoTab } from '@/components/route-detail/info-tab';
+import { InfoTab, useRouteNowStatus } from '@/components/route-detail/info-tab';
 import { ScheduleTab } from '@/components/route-detail/schedule-tab';
-import { pathKilometers, routeDirections } from '@/components/route-detail/schedule-data';
+import { pathKilometers, routeDirections, type NowStatus } from '@/components/route-detail/schedule-data';
 import { routeShareCard } from '@/components/route-detail/route-share-card';
 import { StopsTab } from '@/components/route-detail/stops-tab';
 import { useRouteSchedule } from '@/components/route-detail/use-route-schedule';
@@ -35,6 +35,7 @@ import {
 } from '@/lib/route-labels';
 import { routeReportMailto } from '@/lib/contact';
 import { cn } from '@/lib/utils';
+import type { Route } from '@/types/transport';
 import type { RouteDetailSheetProps, RouteTab } from '@/types/ui-contracts';
 
 // El diálogo y el dibujo de la pieza se cargan solo al abrirlo.
@@ -106,6 +107,7 @@ export function RouteDetailSheet({
   const modeLabel = lineName && fold(lineName) === fold(ROUTE_MODE_LABEL[mode]) ? null : ROUTE_MODE_LABEL[mode];
   const [shareCard, setShareCard] = useState<LineShareCard | null>(null);
   const symbols = useRouteSymbols(route);
+  const nowStatus = useRouteNowStatus(route, directions, schedule, now);
 
   return (
     <FloatingInfoPanel
@@ -121,6 +123,7 @@ export function RouteDetailSheet({
         ) : undefined
       }
       scroll={false}
+      summary={nowStatus ? <RouteNowSummary route={route} status={nowStatus} /> : undefined}
       eyebrowLine="badge"
       eyebrow={
         // Una sola línea, la de la insignia (30 px), a la altura de los íconos de
@@ -143,14 +146,14 @@ export function RouteDetailSheet({
         </div>
       }
       headerTools={<RouteHeaderTools code={route.code} onShare={() => setShareCard(routeShareCard(route, new Date()))} />}
-      actions={<RouteActions membership={membership} onFocusRoute={onFocusRoute} />}
+      titleActions={<RouteActions membership={membership} onFocusRoute={onFocusRoute} />}
     >
       <SheetTabs value={tab} onValueChange={onTabChange}>
         {/* Zona fija: con la pestaña desplazada lleva un borde abajo (data-scrolled,
             de FloatingInfoPanel), justo donde se corta el contenido. */}
         <div
           data-scroll-edge
-          className="-mx-5 flex shrink-0 flex-col gap-3 border-b border-transparent px-5 pb-3 transition-colors duration-150 motion-reduce:transition-none data-[scrolled=true]:border-border"
+          className="-mx-5 flex shrink-0 flex-col gap-2 border-b border-transparent px-5 pb-2 transition-colors duration-150 motion-reduce:transition-none data-[scrolled=true]:border-border"
         >
           <TabsList className="grid grid-cols-3">
             <TabsTrigger value="info">Info</TabsTrigger>
@@ -158,7 +161,8 @@ export function RouteDetailSheet({
             <TabsTrigger value="horarios">Horarios</TabsTrigger>
           </TabsList>
 
-          {twoWay && (
+          {/* En Info los dos sentidos ya son filas que se tocan: el selector va donde cambia la lista. */}
+          {twoWay && tab !== 'info' && (
             <DirectionGroup
               route={route}
               directions={gtfsDirections}
@@ -169,7 +173,7 @@ export function RouteDetailSheet({
         </div>
 
         <TabsContent value="info" className="mt-0 min-h-0 flex-1">
-          <ScrollArea className="h-full pr-2 scroll-fade-y">
+          <TabScroll>
             <RouteDetourNotice route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
             <RouteGpsAlertNote route={route} className="mb-4" />
             <RouteAnomalyNote route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
@@ -183,11 +187,12 @@ export function RouteDetailSheet({
               onShowDirection={showDirection}
               onShowRecharge={onShowRecharge}
             />
-          </ScrollArea>
+            <RouteReportLink code={route.code} />
+          </TabScroll>
         </TabsContent>
 
         <TabsContent value="recorrido" className="mt-0 min-h-0 flex-1">
-          <ScrollArea className="h-full pr-2 scroll-fade-y">
+          <TabScroll>
             <RouteDetourNotice route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
             <RouteGpsAlertNote route={route} className="mb-4" />
             <RouteAnomalyNote route={route} directionId={twoWay ? directionId : null} onDirectionChange={onDirectionChange} className="mb-4" />
@@ -200,11 +205,11 @@ export function RouteDetailSheet({
               now={now}
               onSelectStop={onSelectStop}
             />
-          </ScrollArea>
+          </TabScroll>
         </TabsContent>
 
         <TabsContent value="horarios" className="mt-0 min-h-0 flex-1">
-          <ScrollArea className="h-full pr-2 scroll-fade-y">
+          <TabScroll>
             <ScheduleTab
               route={route}
               directions={directions}
@@ -212,7 +217,7 @@ export function RouteDetailSheet({
               schedule={schedule}
               now={now}
             />
-          </ScrollArea>
+          </TabScroll>
         </TabsContent>
       </SheetTabs>
       {shareCard && (
@@ -221,6 +226,30 @@ export function RouteDetailSheet({
         </Suspense>
       )}
     </FloatingInfoPanel>
+  );
+}
+
+/**
+ * Con la hoja asomada en el teléfono: la insignia (el eyebrow no se ve) y lo
+ * que dice «Ahora» en Info, en un renglón.
+ */
+function RouteNowSummary({ route, status }: { route: Route; status: NowStatus }) {
+  return (
+    <span className="flex flex-wrap items-center gap-x-1.5" data-route-now>
+      <RouteBadge code={routePillCode(route)} color={route.color} size="sm" />
+      <span className="font-medium">{status.value}</span>
+      <span className="whitespace-nowrap text-muted-foreground">· {status.detail}</span>
+    </span>
+  );
+}
+
+/** El contenido de una pestaña, que se desplaza. En el teléfono llega hasta el borde de la hoja y el aire va al final, no fijo abajo. */
+function TabScroll({ children }: { children: ReactNode }) {
+  return (
+    <ScrollArea className="h-full pr-2 scroll-fade-y">
+      {children}
+      <div aria-hidden className="h-5 sm:hidden" />
+    </ScrollArea>
   );
 }
 
@@ -244,7 +273,12 @@ function SheetTabs({
   useEffect(() => {
     if (shownTab.current === value) return;
     shownTab.current = value;
-    reveal(rootRef.current?.querySelector('[role="tabpanel"][data-state="active"]') ?? null);
+    // Un cuadro después: en este, la pestaña que se va todavía ocupa su alto y
+    // la nueva mediría la mitad.
+    const frame = requestAnimationFrame(() =>
+      reveal(rootRef.current?.querySelector('[role="tabpanel"][data-state="active"]') ?? null),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [value, reveal]);
   return (
     <Tabs
@@ -253,7 +287,7 @@ function SheetTabs({
       onValueChange={(next) => {
         if (isRouteTab(next)) onValueChange(next);
       }}
-      className="flex h-full min-h-0 flex-col px-5 pb-5 pt-4"
+      className="flex h-full min-h-0 flex-col px-5 pt-3 sm:pb-5 sm:pt-4"
     >
       {children}
     </Tabs>
@@ -279,7 +313,7 @@ function OutOfServiceChip({ first }: { first: boolean }) {
   );
 }
 
-/** Favorito, compartir (enlace o imagen), wiki y reportar: secundarios, como íconos junto a la "×". */
+/** Favorito, compartir (enlace o imagen) y wiki: secundarios, como íconos junto a la "×". */
 function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void }) {
   return (
     <>
@@ -297,27 +331,27 @@ function RouteHeaderTools({ code, onShare }: { code: string; onShare: () => void
         <span className="sr-only">Compartir</span>
       </Button>
       <WikiLinkButton kind="route" code={code} iconOnly />
-      <Button
-        asChild
-        size="icon"
-        variant="ghost"
-        className={SHEET_TOOL}
-        title="Reportar un problema con este recorrido"
-      >
-        {/* Un correo con la línea y su enlace ya escritos: no hace falta cuenta en ningún sitio. */}
-        <a href={routeReportMailto(code)} data-route-report>
-          <Flag className="size-[18px]" aria-hidden />
-          <span className="sr-only">Reportar un problema con este recorrido (abre el correo)</span>
-        </a>
-      </Button>
     </>
   );
 }
 
-/**
- * Acciones de la ficha: las de todas las fichas (SheetActions), con borde y
- * del mismo ancho. «Centrar» dice «Centrar en el mapa» en su nombre accesible.
- */
+/** «Reportar un problema», al pie de Info: no es de todos los días y en la cabecera le quitaba lugar a la insignia. */
+function RouteReportLink({ code }: { code: string }) {
+  return (
+    // Un correo con la línea y su enlace ya escritos: no hace falta cuenta en ningún sitio.
+    <a
+      href={routeReportMailto(code)}
+      className="mb-1 mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-sm text-detalle text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-ring md:min-h-0"
+      data-route-report
+    >
+      <Flag className="size-3.5 shrink-0" aria-hidden />
+      Reportar un problema
+      <span className="sr-only"> con este recorrido (abre el correo)</span>
+    </a>
+  );
+}
+
+/** Acciones de la ficha, al lado del título: poner o sacar la línea del mapa y centrarla. */
 function RouteActions({
   membership,
   onFocusRoute,
@@ -325,20 +359,21 @@ function RouteActions({
   membership: RouteDetailSheetProps['membership'];
   onFocusRoute: () => void;
 }) {
+  const [name, label, Icon] = membership.onMap ? (['Quitar del mapa', 'Quitar', EyeOff] as const) : (['Agregar al mapa', 'Agregar', Plus] as const);
   return (
-    <SheetActions>
-      {membership.onMap ? (
-        <Button size="sm" variant="outline" onClick={membership.onRemove}>
-          <EyeOff className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">Quitar del mapa</span>
-        </Button>
-      ) : (
-        <Button size="sm" variant="outline" onClick={membership.onAdd}>
-          <Plus className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">Agregar al mapa</span>
-        </Button>
-      )}
-      <CenterOnMapButton onClick={onFocusRoute} />
-    </SheetActions>
+    <TitleActions>
+      <Button
+        size="sm"
+        variant="outline"
+        className="px-2.5"
+        aria-label={name}
+        title={name}
+        onClick={membership.onMap ? membership.onRemove : membership.onAdd}
+      >
+        <Icon className="size-3.5 shrink-0 max-[299px]:hidden" aria-hidden />
+        {label}
+      </Button>
+      <CenterOnMapButton iconOnly onClick={onFocusRoute} />
+    </TitleActions>
   );
 }

@@ -12,11 +12,11 @@
 // subsidiados, el 2026-12-07 con las bases y decretos de la DTPR.
 
 import {
-  ArticleSummary,
   CollapsibleSection,
   FactStrip,
   IssueNotice,
   KeyValueList,
+  Lead,
   OperatorTable,
   PendingBanner,
   Section,
@@ -40,49 +40,37 @@ export default function ConcepcionFlorida() {
         fuente abierta.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-11-25"
-        items={[
-          { label: 'Operadores', value: '4 privados' },
-          { label: 'Distancia', value: '~42–50 km' },
-          { label: 'Viaje', value: '50 min–1 h 10' },
-          { label: 'Tarifa adulto', value: '$1.700–$2.500 (referencial)' },
-          { label: 'GTFS', value: 'No hay' },
-          { label: 'Mapa', value: <MapLink corridor="concepcion-florida">Corredor Florida</MapLink> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            Servicio rural-interurbano <strong>privado</strong> entre Florida
-            (~10.624 hab., 60,19 % rural) y Concepción, por la cuesta de la
-            Cordillera de la Costa. El MTT no puede obligar a los operadores a
-            subir la frecuencia.
-          </>,
-          <>
-            Todos terminan en el paradero Colo-Colo / Av. Los Carrera. El
-            Terminal Camilo Henríquez, cabecera histórica, aparece en obra en{' '}
-            <SourceLink href="https://www.openstreetmap.org/way/114474600">OSM</SourceLink>{' '}
-            desde el 31-may-2026.
-          </>,
-          <>
-            Hay dos contratos subsidiados: el <strong>CTR0345</strong>, con el
-            nocturno Florida ↔ Concepción (desde sept. 2022) y el Puente
-            Seis–Roa ↔ Concepción de martes y jueves, y el{' '}
-            <strong>CTA0691</strong> Rahuil Alto ↔ Florida, la «zona norte»
-            (desde oct. 2025). Fichas en{' '}
-            <a href="/wiki/servicios-rurales-subsidiados" className="underline underline-offset-2">buses rurales subsidiados</a>.
-          </>,
-          <>
-            No está en el{' '}
-            <a href="/wiki/gtfs-gran-concepcion" className="underline underline-offset-2">GTFS</a>{' '}
-            ni en BusPay. Distinto de la{' '}
-            <a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">201 Santa Juana</a>,
-            que va por la costa (Ruta 156).
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-11-25"
+            items={[
+              { label: 'Operadores', value: '4 privados' },
+              { label: 'Distancia', value: '~42–50 km' },
+              { label: 'Viaje', value: '50 min–1 h 10' },
+              { label: 'Tarifa adulto', value: '$1.700–$2.500 (referencial)' },
+              { label: 'GTFS', value: 'No hay' },
+              { label: 'Mapa', value: <MapLink corridor="concepcion-florida">Corredor Florida</MapLink> },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>corredor de El Pimentón</strong> es el servicio rural-interurbano <strong>privado</strong> entre
+          Florida (~10.624 hab., 60,19 % rural) y Concepción, por la cuesta de la Cordillera de la Costa; el MTT no
+          puede obligar a los operadores a subir la frecuencia. Todos terminan en el paradero Colo-Colo / Av. Los
+          Carrera. El Terminal Camilo Henríquez, su cabecera histórica, aparece en obra
+          en <SourceLink href="https://www.openstreetmap.org/way/114474600">OSM</SourceLink> desde el 31-may-2026.
+        </p>
+        <p>
+          Hay dos contratos subsidiados: el <strong>CTR0345</strong>, con el nocturno Florida ↔ Concepción (desde
+          sep-2022) y el Puente Seis–Roa ↔ Concepción de martes y jueves, y el <strong>CTA0691</strong> Rahuil Alto ↔
+          Florida, la «zona norte» (desde oct-2025); sus fichas están
+          en <a href="/wiki/servicios-rurales-subsidiados">buses rurales subsidiados</a>. No está en
+          el <a href="/wiki/gtfs-gran-concepcion">GTFS</a> ni en <a href="/wiki/buspay">BusPay</a>. Es distinto de
+          la <a href="/wiki/ruta-201-santa-juana">201 Santa Juana</a>, que va por la costa (Ruta 156).
+        </p>
+      </Lead>
 
       <Section title="Trazado">
         <p>
@@ -202,9 +190,9 @@ export default function ConcepcionFlorida() {
           Horarios y tarifas son los de las bases de la licitación, el mínimo
           que exige el contrato; los festivos corren como el día de la semana.
           Detalle en{' '}
-          <a href="/wiki/servicios-rurales-subsidiados#ctr0345" className="underline underline-offset-2">CTR0345</a>{' '}
+          <a href="/wiki/servicios-rurales-subsidiados#ctr0345">CTR0345</a>{' '}
           y{' '}
-          <a href="/wiki/servicios-rurales-subsidiados#cta0691" className="underline underline-offset-2">CTA0691</a>.
+          <a href="/wiki/servicios-rurales-subsidiados#cta0691">CTA0691</a>.
         </p>
         <Sources>
           <SourceLink href="https://dtpr.gob.cl/wp-content/uploads/2026/06/Ficha-Biobio-2026-vdef.pdf">DTPR · Ficha Biobío 2026 (jun-2026)</SourceLink>
@@ -218,8 +206,8 @@ export default function ConcepcionFlorida() {
         <p className="text-[12px] text-muted-foreground">
           Sobre BusPay: Florida no está en el perímetro inicial (Gran
           Concepción, Santa Juana y{' '}
-          <a href="/wiki/concepcion-tome" className="underline underline-offset-2">Tomé</a>
-          ); ver <a href="/wiki/buspay" className="underline underline-offset-2">BusPay</a>.
+          <a href="/wiki/concepcion-tome">Tomé</a>
+          ); ver <a href="/wiki/buspay">BusPay</a>.
         </p>
       </Section>
 
@@ -252,7 +240,7 @@ export default function ConcepcionFlorida() {
         </PendingBanner>
       </Section>
 
-      <Section title="Issues recientes">
+      <Section title="Problemas conocidos">
         <div className="space-y-2">
           <IssueNotice title="27-jul-2024 · El MTT no puede obligar a los privados">
             El SEREMI Silva: <em>"La regulación es muy genérica y no nos
@@ -319,7 +307,32 @@ export default function ConcepcionFlorida() {
         </Sources>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Línea de tiempo">
+      <CollapsibleSection title="Sobre el topónimo «El Pimentón»">
+        <p>
+          "El Pimentón" es uso popular, no oficial: en{' '}
+          <SourceLink href="https://nominatim.openstreetmap.org/search?q=Pimenton&countrycodes=cl&format=json&limit=10">Nominatim</SourceLink>{' '}
+          solo aparece en Valparaíso, y las monografías históricas ni la
+          municipalidad de Hualqui (
+          <SourceLink href="https://hualqui.com/caracteristicas/">altitudes 4-677 m</SourceLink>
+          ) lo mencionan. Lo tratamos como nombre paraguas del corredor hasta
+          que una fuente IGM, municipal o comunitaria lo confirme.
+        </p>
+      </CollapsibleSection>
+
+      <Section title="En el visor">
+        <p>
+          No es un recorrido del visor: son buses privados sin GTFS. La capa de corredores
+          interurbanos lo dibuja con un trazado aproximado por sus dos caminos, la Ruta del Itata y
+          la Ruta 148, de Colo-Colo con Los Carrera a Florida, sin paraderos ni horario. Su ficha
+          repite los operadores, el tiempo de viaje y la tarifa de referencia de este artículo. Los
+          dos servicios subsidiados van en la capa de buses rurales.
+        </p>
+        <p className="text-[13px]">
+          <MapLink corridor="concepcion-florida">Ver corredor Florida en el mapa →</MapLink>
+        </p>
+      </Section>
+
+      <CollapsibleSection title="Cronología">
         <Timeline
           items={[
             { date: '12-dic-2019', event: 'Se habilita el enlace Florida ↔ Ruta del Itata (-30 min).' },
@@ -344,18 +357,6 @@ export default function ConcepcionFlorida() {
         />
       </CollapsibleSection>
 
-      <CollapsibleSection title='Sobre el topónimo "El Pimentón"'>
-        <p>
-          "El Pimentón" es uso popular, no oficial: en{' '}
-          <SourceLink href="https://nominatim.openstreetmap.org/search?q=Pimenton&countrycodes=cl&format=json&limit=10">Nominatim</SourceLink>{' '}
-          solo aparece en Valparaíso, y las monografías históricas ni la
-          municipalidad de Hualqui (
-          <SourceLink href="https://hualqui.com/caracteristicas/">altitudes 4-677 m</SourceLink>
-          ) lo mencionan. Lo tratamos como nombre paraguas del corredor hasta
-          que una fuente IGM, municipal o comunitaria lo confirme.
-        </p>
-      </CollapsibleSection>
-
       <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Razón social, RUT y N° RNTPP de los 4 operadores.</li>
@@ -365,11 +366,9 @@ export default function ConcepcionFlorida() {
           <li>Cumplimiento del acuerdo de tecnología (GPS, cámaras, app).</li>
           <li>Demanda diaria (no hay encuesta O/D pública 2020+).</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Vías de cierre: Ley de Transparencia a la DTPR Biobío, consulta SII y
-          foto del cartel en Colo-Colo. Aportes por pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/concepcion-florida.tsx">concepcion-florida.tsx</SourceLink>
-          .
+        <p>
+          Dónde buscarlos: Ley de Transparencia a la DTPR Biobío, consulta al SII y
+          foto del cartel en Colo-Colo.
         </p>
       </CollapsibleSection>
     </div>

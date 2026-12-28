@@ -71,7 +71,7 @@ interface SurfaceHostProps {
   onSelect: (selection: Selection, origin: SelectOrigin) => void;
   onRefineRoute: (patch: { tab?: RouteTab; dir?: DirectionId | null }) => void;
   onSetLineVisible: (id: string, visible: boolean) => void;
-  onShowOperatorRoutes: (operator: string) => void;
+  onSetOperatorVisible: (operator: string, visible: boolean) => void;
   /** Muestra las micros en el mapa (si estaban ocultas) desde la ficha del paradero. */
   onShowMicros: () => void;
   /** "Dónde recargar": enciende la capa Recarga BusApp. */
@@ -131,7 +131,7 @@ function renderSurface({
   onSelect,
   onRefineRoute,
   onSetLineVisible,
-  onShowOperatorRoutes,
+  onSetOperatorVisible,
   onShowMicros,
   onShowRecharge,
   onPlanFrom,
@@ -155,7 +155,7 @@ function renderSurface({
         tool={panel}
         chrome={chrome}
         planner={planner}
-        onShowOperatorRoutes={onShowOperatorRoutes}
+        onSetOperatorVisible={onSetOperatorVisible}
         onSelectRoute={selectRoute(onSelect)}
         visibleRouteIds={visibleRouteIds}
         theme={theme}

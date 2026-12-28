@@ -3,14 +3,14 @@ import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area';
 import { cn } from '@/lib/utils';
 
 /**
- * `data-at-end` en la raíz: "false" mientras queda contenido abajo. Es el
- * respaldo de `scroll-fade-y` (index.css) donde no hay animation-timeline
- * (Safari, Firefox): ahí el degradado de abajo sale solo con "false". Se
- * recalcula al desplazarse y cuando cambia el alto del área o de su contenido
- * (la hoja cambia de altura, se abre un desplegable) sin desplazarse. Solo en
- * las áreas con ese degradado: en las demás nadie lee la marca.
+ * `data-at-start` y `data-at-end` en la raíz: "false" mientras queda contenido
+ * arriba o abajo. De ahí salen los degradados de `scroll-fade-y` (index.css).
+ * Se recalcula al desplazarse y cuando cambia el alto del área o de su
+ * contenido (la hoja cambia de altura, se abre un desplegable) sin
+ * desplazarse. Solo en las áreas con ese degradado: en las demás nadie lee la
+ * marca.
  */
-function useAtEndFlag(viewportRef: React.RefObject<HTMLDivElement | null>, enabled: boolean) {
+function useEdgeFlags(viewportRef: React.RefObject<HTMLDivElement | null>, enabled: boolean) {
   React.useEffect(() => {
     if (!enabled) return undefined;
     const viewport = viewportRef.current;
@@ -18,7 +18,9 @@ function useAtEndFlag(viewportRef: React.RefObject<HTMLDivElement | null>, enabl
     if (!viewport || !root) return undefined;
     const mark = () => {
       // 1 px de holgura: con DPR fraccional scrollTop no llega justo al final.
+      const atStart = String(viewport.scrollTop <= 1);
       const atEnd = String(viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 1);
+      if (root.dataset.atStart !== atStart) root.dataset.atStart = atStart;
       if (root.dataset.atEnd !== atEnd) root.dataset.atEnd = atEnd;
     };
     const resize = new ResizeObserver(mark);
@@ -42,7 +44,7 @@ export const ScrollArea = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root>
 >(({ className, children, ...props }, ref) => {
   const viewportRef = React.useRef<HTMLDivElement>(null);
-  useAtEndFlag(viewportRef, className?.split(/\s+/).includes('scroll-fade-y') ?? false);
+  useEdgeFlags(viewportRef, className?.split(/\s+/).includes('scroll-fade-y') ?? false);
   return (
     <ScrollAreaPrimitive.Root
       ref={ref}

@@ -16,6 +16,7 @@ import {
   readRouteVehiclesResult,
   retainGpsPairs,
   fetchRouteVehicles,
+  NETWORK_SNAPSHOT_MAX_AGE_MS,
   routeVehiclesBatches,
   routeVehiclesUrl,
   sourceClock,
@@ -323,11 +324,14 @@ describe('fetchRouteVehicles: varias llamadas, una respuesta', () => {
     const urls: string[] = [];
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
       urls.push(String(input));
+      // Sin la foto del recolector, todo va en tandas.
+      if (String(input) === '/api/network-vehicles') return reply({ error: 'upstream' }, 502);
       const pairs = servicesOf(String(input));
       return reply(okFor(pairs, pairs[0] === 'S000:I' ? NOW : NOW + 1_000));
     });
     const result = await fetchRouteVehicles(pairsOf(55), new AbortController().signal);
-    expect(urls).toHaveLength(2);
+    expect(urls[0]).toBe('/api/network-vehicles');
+    expect(urls.slice(1).map((url) => servicesOf(url).length)).toEqual([28, 27]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(Object.keys(result.response.services)).toHaveLength(55);
@@ -347,6 +351,53 @@ describe('fetchRouteVehicles: varias llamadas, una respuesta', () => {
       servicesOf(String(input))[0] === 'S000:I' ? reply({ error: 'rate_limited' }, 429) : reply({}, 502),
     );
     expect(await fetchRouteVehicles(pairsOf(55), new AbortController().signal)).toEqual({ ok: false, failure: 'rate_limited' });
+  });
+
+  it('con más de una tanda, toma de la foto del recolector los sentidos al día y consulta en tandas solo el resto', async () => {
+    const asked: string[][] = [];
+    const snapshot = {
+      fetchedAt: NOW,
+      services: {
+        ...okFor(pairsOf(50), NOW - 30_000).services,
+        // Consultado por el recolector hace más de NETWORK_SNAPSHOT_MAX_AGE_MS: se pide de nuevo.
+        'S010:I': { status: 'ok', fetchedAt: NOW - NETWORK_SNAPSHOT_MAX_AGE_MS - 1, vehicles: [] },
+        'S011:I': { status: 'unavailable' },
+        // Uno que el mapa no pidió no entra.
+        'Z99:I': { status: 'ok', fetchedAt: NOW, vehicles: [] },
+      },
+    };
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/network-vehicles') return reply(snapshot);
+      asked.push(servicesOf(String(input)));
+      return reply(okFor(servicesOf(String(input)), NOW + 2_000));
+    });
+    const result = await fetchRouteVehicles(pairsOf(55), new AbortController().signal);
+    expect(asked).toEqual([['S010:I', 'S011:I', 'S050:I', 'S051:I', 'S052:I', 'S053:I', 'S054:I']]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(Object.keys(result.response.services).sort()).toEqual(pairsOf(55));
+    expect(result.response.services['S000:I']).toMatchObject({ status: 'ok', fetchedAt: NOW - 30_000 });
+    expect(result.response.services['S010:I']).toMatchObject({ status: 'ok', fetchedAt: NOW + 2_000 });
+    expect(result.response.fetchedAt).toBe(NOW + 2_000);
+
+    // Si las tandas fallan, lo de la foto vale y lo demás queda sin dato.
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) =>
+      String(input) === '/api/network-vehicles' ? reply(snapshot) : reply({ error: 'rate_limited' }, 429),
+    );
+    const partial = await fetchRouteVehicles(pairsOf(55), new AbortController().signal);
+    expect(partial.ok && partial.response.services['S000:I'].status).toBe('ok');
+    expect(partial.ok && partial.response.services['S050:I']).toEqual({ status: 'rate_limited' });
+  });
+
+  it('con una sola tanda (una línea, un paradero común) no pide la foto', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return reply(okFor(servicesOf(String(input)), NOW));
+    });
+    await fetchRouteVehicles(pairsOf(45), new AbortController().signal);
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toMatch(/^\/api\/route-vehicles\?/);
   });
 
   it('se corta si se aborta (cambió el paradero o las líneas), no si vence su tiempo', async () => {

@@ -30,7 +30,7 @@ export function DataRows({ rows, className }: { rows: readonly DataRow[]; classN
           </dt>
           <dd className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-center gap-1">{row.value}</div>
-            {row.note != null && <p className="mt-0.5">{row.note}</p>}
+            {row.note != null && <p className="mt-0.5 break-words">{row.note}</p>}
           </dd>
         </div>
       ))}

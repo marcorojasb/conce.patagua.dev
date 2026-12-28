@@ -203,7 +203,7 @@ export function WikiSearchResults({
                   large
                     ? 'py-2'
                     : // Como las filas del índice: el fondo sobresale a la izquierda, el texto queda alineado.
-                      '-ml-2 min-h-11 px-2 py-2 transition-colors duration-150 hover:bg-muted/60 motion-reduce:transition-none lg:min-h-0',
+                      '-ml-2 min-h-11 px-2 py-2 transition-colors duration-150 hover:bg-muted/60 motion-reduce:transition-none lg:min-h-0 lg:coarse:min-h-11',
                 )}
               >
                 {!large && (

@@ -14,10 +14,13 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // /wiki/... y cualquier otra ruta del visor reciben index.html (SPA).
-    "not_found_handling": "single-page-application",
-    // Solo /api/* y la portada pasan por el Worker; los demás archivos del
-    // build se sirven directo. En `/` el Worker pone la vista previa del enlace
+    // Lo que no es un archivo del build lo responde el Worker (handleMissing):
+    // index.html a /wiki/... y 404 a un archivo que falta. Con
+    // "single-page-application", un archivo de /assets/ que aún no llegaba a un
+    // centro de datos salía como index.html con un año de caché.
+    "not_found_handling": "none",
+    // /api/* y la portada pasan siempre por el Worker; los archivos del build
+    // se sirven directo. En `/` el Worker pone la vista previa del enlace
     // de `?route=…` (worker/link-preview.ts); cada visita a la portada cuenta
     // como una llamada al Worker.
     "run_worker_first": ["/api/*", "/"]
@@ -31,7 +34,8 @@
   // esto, /api/* corre en el centro de datos del visitante (desde Chile, a
   // veces Río) y cada consulta sin caché cruza el continente varias veces;
   // así corre al lado de la fuente. Los archivos siguen saliendo del centro
-  // de datos del visitante: solo /api/* ejecuta el Worker.
+  // de datos del visitante: el Worker solo corre para /api/*, la portada y lo
+  // que no es un archivo (la wiki).
   "placement": { "region": "aws:us-east-1" },
   // Recolector de velocidades de las micros (Worker privado "conce-velocidad",
   // sin URL pública): /api/speeds y /api/speed-segments lo leen por aquí

@@ -1,75 +1,49 @@
-// Dibujo de las micros en el canvas propio (vehicle-canvas-layer.ts). Las
-// estimadas y las con GPS nunca se parecen, a ningún zoom: las formas las
-// pinta map-paint.ts (insignia redonda y plana, cuadrada con anillo verde,
-// cuadrada desteñida con anillo ámbar), el mismo código que usa la leyenda.
-// Las funciones de selección (recorte, orden, nivel de detalle) son puras y
-// tienen pruebas; las de dibujo agrupan para pintar miles de micros con pocas
-// llamadas al canvas.
+// Dibujo de las micros en el canvas propio (vehicle-canvas-layer.ts), con el
+// símbolo de vehicle-symbol.ts, el mismo código que usa la leyenda. Las
+// funciones de selección (recorte, orden, nivel de detalle, cuáles caben) son
+// puras y tienen pruebas; las de dibujo copian sprites para pintar miles de
+// micros con pocas llamadas al canvas.
 
+import { paintTrail, trailDotDiameter } from '@/components/map/map-paint';
 import {
   accessBadgeOrigin,
   BEARING_STEPS,
+  CODE_MIN_DIAMETER,
   electricBadgeOrigin,
+  MINI_DIAMETER,
   paintElectricSymbol,
   paintVehicleSymbol,
-  paintTrail,
-  paintVehicleTab,
-  trailDotDiameter,
-  traceVehicleDot,
-  vehicleDotStyle,
-  type VehicleDotStyle,
+  PICTOGRAM_MIN_DIAMETER,
   vehicleDiameterForZoom,
+  vehicleEdgeColor,
+  vehicleRouteColor,
   vehicleSpriteHalf,
   vehicleSymbolRadius,
-  vehicleTabLayout,
-  VEHICLE_TAB_FONT,
-  VEHICLE_TAB_HEIGHT,
-} from '@/components/map/map-paint';
-import type { HitShape, VehicleHitGrid } from '@/components/map/vehicle-hit-grid';
+} from '@/components/map/vehicle-symbol';
+import type { VehicleHitGrid } from '@/components/map/vehicle-hit-grid';
 import { paintAccessSymbol } from '@/lib/access-symbol';
-import { inkRouteColor } from '@/lib/route-colors';
 import { VEHICLE_STYLE, type DirectionId, type MapFocus, type MapVehicle } from '@/types/ui-contracts';
 import type { Theme } from '@/types/transport';
 
 /**
- * icon: insignia con rumbo (≤ 14; Ø16 lejos, a zoom 12 o menos). pill:
- * insignia con lengüeta del código (≥ 15). dot: puntos, solo lejos y con
- * muchas micros, salvo las del recorrido o paradero elegido y las con acceso
- * universal, que siguen como insignia de Ø20.
+ * full: cada micro del tamaño que le toca al zoom (vehicleDiameterForZoom).
+ * mini: gotas chicas, solo lejos y con muchas micros, salvo las del recorrido
+ * o paradero elegido y las con acceso universal.
  *
- * Lejos los puntos se leían como paradas sobre la línea; una insignia con su
- * flecha no. Con más de FAR_BADGES_MAX micros en el mapa, o con `dense`
- * (estimadas de toda la red, ~3.000; puntos también a zoom 13), las
- * insignias serían una alfombra que tapa líneas y calles: ahí van puntos.
+ * Con más de FAR_FULL_MAX micros en el mapa, o con `dense` (estimadas de toda
+ * la red, ~3.000; también a zoom 13), las gotas del tamaño normal serían una
+ * alfombra que tapa líneas y calles.
  */
-export type VehicleLod = 'dot' | 'icon' | 'pill';
+export type VehicleLod = 'mini' | 'full';
 
-/** Lejos, con hasta tantas micros en el mapa se dibujan insignias chicas; con más, puntos. */
-export const FAR_BADGES_MAX = 200;
+/** Lejos, con hasta tantas micros en el mapa van del tamaño normal; con más, chicas. */
+export const FAR_FULL_MAX = 200;
 
 export function lodForZoom(zoom: number, dense = false, vehicles = 0): VehicleLod {
-  if (zoom >= 15) return 'pill';
-  if (zoom >= 14) return 'icon';
-  if (dense) return 'dot';
-  if (zoom >= 13) return 'icon';
-  return vehicles > FAR_BADGES_MAX ? 'dot' : 'icon';
-}
-
-/**
- * Qué se pinta como punto y qué como sprite (insignia, con o sin lengüeta) en
- * un nivel de detalle. Con puntos, las del foco y las con acceso universal
- * van como insignia (el símbolo se ve a todo zoom); las atenuadas nunca
- * llevan lengüeta.
- */
-export function splitForLod<T extends Pick<DrawItem, 'emphasis'> & { vehicle: Pick<MapVehicle, 'universalAccess'> }>(
-  items: readonly T[],
-  lod: VehicleLod,
-): { dots: T[]; sprites: T[] } {
-  if (lod !== 'dot') return { dots: [], sprites: [...items] };
-  const dots: T[] = [];
-  const sprites: T[] = [];
-  for (const item of items) (item.emphasis === 'focus' || item.vehicle.universalAccess ? sprites : dots).push(item);
-  return { dots, sprites };
+  if (zoom >= 14) return 'full';
+  if (dense) return 'mini';
+  if (zoom >= 13) return 'full';
+  return vehicles > FAR_FULL_MAX ? 'mini' : 'full';
 }
 
 export interface LatLngBox {
@@ -134,8 +108,7 @@ function drawRank(item: Pick<DrawItem, 'emphasis'> & { vehicle: Pick<MapVehicle,
 
 /**
  * Orden de pintado: atenuadas abajo, después las con dato viejo, las normales
- * y arriba las del foco. Dentro de cada grupo, por color, para pintar en lotes
- * (los puntos lejanos de las estimadas van por tinta).
+ * y arriba las del foco. Dentro de cada grupo, por color y por orden de llegada.
  */
 export function sortForDraw<T extends Pick<DrawItem, 'emphasis'> & { vehicle: Pick<MapVehicle, 'stale' | 'color'> }>(
   items: readonly T[],
@@ -150,22 +123,69 @@ export function sortForDraw<T extends Pick<DrawItem, 'emphasis'> & { vehicle: Pi
     .map(({ item }) => item);
 }
 
+// ── Cuáles caben ────────────────────────────────────────────────────────────
+
+/** Cuánto pueden montarse dos gotas antes de que una se achique (en diámetros, de centro a centro). */
+const ROOM = 0.9;
+
+/**
+ * Las micros que se dibujan de su tamaño: las que caben sin montarse sobre
+ * otra. En una fila de micros (O'Higgins a media tarde) una tapaba el código de
+ * la otra y no se leía ninguna; así las que no caben quedan chicas, en su
+ * lugar, y vuelven a crecer al acercarse. Tienen prioridad las de encima
+ * (`items` viene en el orden de pintado) y, entre ellas, las que ya estaban de
+ * su tamaño en el cuadro anterior (`kept`): sin eso, dos micros vecinas se
+ * turnarían en cada actualización.
+ */
+export function fitsWhole<T extends Pick<DrawItem, 'x' | 'y' | 'emphasis'> & { vehicle: Pick<MapVehicle, 'id' | 'stale'> }>(
+  items: readonly T[],
+  diameter: number,
+  kept: ReadonlySet<string>,
+): Set<T> {
+  const room = diameter * ROOM;
+  const cells = new Map<number, T[]>();
+  const key = (cx: number, cy: number) => (cx + 1_048_576) * 2_097_152 + (cy + 1_048_576);
+  const whole = new Set<T>();
+  const place = (item: T) => {
+    const cx = Math.floor(item.x / room);
+    const cy = Math.floor(item.y / room);
+    for (let x = cx - 1; x <= cx + 1; x++) {
+      for (let y = cy - 1; y <= cy + 1; y++) {
+        for (const other of cells.get(key(x, y)) ?? []) {
+          if (Math.hypot(other.x - item.x, other.y - item.y) < room) return;
+        }
+      }
+    }
+    const k = key(cx, cy);
+    const cell = cells.get(k);
+    if (cell) cell.push(item);
+    else cells.set(k, [item]);
+    whole.add(item);
+  };
+  // De encima hacia abajo; en cada grupo del orden de pintado, primero las de antes.
+  for (let end = items.length; end > 0; ) {
+    const rank = drawRank(items[end - 1]);
+    let start = end;
+    while (start > 0 && drawRank(items[start - 1]) === rank) start -= 1;
+    for (let i = end - 1; i >= start; i--) if (kept.has(items[i].vehicle.id)) place(items[i]);
+    for (let i = end - 1; i >= start; i--) if (!kept.has(items[i].vehicle.id)) place(items[i]);
+    end = start;
+  }
+  return whole;
+}
+
 // ── Dibujo ──────────────────────────────────────────────────────────────────
 //
-// Las insignias, las lengüetas y los puntos lejanos se pintan una vez en un
-// sprite (canvas chico en caché) y después solo se copian con drawImage: en
-// un navegador sin GPU, rasterizar 2.000 aros costaba ~30 ms por dibujo;
-// copiar sprites, ~5 ms. Claves: `e|tinta|rumbo|D` (estimada),
-// `g|tema|tinta|viejo|rumbo|D` (GPS), `l|tema|viejo|en vivo|código`
-// (lengüeta), `x|D` (símbolo de accesibilidad, encima de la insignia) y
-// `d|forma|relleno|borde|ancho` (punto); con ~26 tintas, 17
-// rumbos y 3 tamaños quedan bajo MAX_SPRITES. Insignia y lengüeta van en
-// sprites aparte a propósito: juntas serían uno por código y rumbo, y crearlos
-// al hacer zoom costaba más que la segunda copia (medido con bench:map a 4x).
+// Cada gota se pinta una vez en un sprite (canvas chico en caché) y después
+// solo se copia con drawImage: en un navegador sin GPU, rasterizar 2.000 aros
+// costaba ~30 ms por dibujo; copiar sprites, ~5 ms. El código va en la clave
+// solo cuando se escribe (de cerca, donde hay pocas a la vista); lejos bastan
+// ~26 colores, 17 rumbos y 3 tamaños. Los símbolos de acceso universal y de
+// eléctrica van en sprites aparte para no multiplicarlos.
 
 export const MAX_SPRITES = 4000;
-/** Con puntos, las del foco y las con acceso universal van como insignia del tamaño de zoom 13. */
-const FOCUS_DOT_DIAMETER = vehicleDiameterForZoom(13);
+/** Lejos y con muchas, las del foco y las con acceso universal van del tamaño de zoom 13. */
+const FAR_FOCUS_DIAMETER = vehicleDiameterForZoom(13);
 
 /** Rumbo en grados → una de 16 direcciones; null sin rumbo. */
 export function bearingBucket(bearing: number | null): number | null {
@@ -174,29 +194,27 @@ export function bearingBucket(bearing: number | null): number | null {
   return Math.round(deg / (360 / BEARING_STEPS)) % BEARING_STEPS;
 }
 
-/**
- * Clave del sprite de la insignia. La tinta ya trae el tema (inkRouteColor);
- * el GPS además lleva el tema por los anillos y la mezcla del viejo.
- */
-export function badgeSpriteKey(
-  kind: MapVehicle['kind'],
+/** Qué lleva adentro una gota de ese diámetro: el código, el medio o nada. */
+function markOf(vehicle: Pick<MapVehicle, 'code' | 'mode'>, diameter: number): string {
+  if (diameter >= CODE_MIN_DIAMETER) return vehicle.code;
+  return diameter >= PICTOGRAM_MIN_DIAMETER ? (vehicle.mode ?? 'micro') : '';
+}
+
+/** Clave del sprite de una micro: todo lo que cambia su dibujo. */
+export function vehicleSpriteKey(
+  vehicle: Pick<MapVehicle, 'kind' | 'stale' | 'code' | 'mode'>,
   ink: string,
-  stale: boolean,
   bucket: number | null,
   diameter: number,
   theme: Theme,
 ): string {
-  return kind === 'estimate' ? `e|${ink}|${bucket}|${diameter}` : `g|${theme}|${ink}|${stale}|${bucket}|${diameter}`;
-}
-
-/** Clave del sprite de la lengüeta (no depende de la línea: fondo del tema y texto). */
-export function tabSpriteKey(theme: Theme, stale: boolean, live: boolean, code: string): string {
-  return `l|${theme}|${stale}|${live}|${code}`;
+  const state = vehicle.kind === 'estimate' ? 'e' : vehicle.stale ? 'v' : 'g';
+  return `${state}|${theme}|${ink}|${bucket}|${diameter}|${markOf(vehicle, diameter)}`;
 }
 
 interface Sprite {
   image: HTMLCanvasElement;
-  /** Tamaño en px CSS y punto de anclaje (el centro de la micro; en la lengüeta, el borde de la insignia). */
+  /** Tamaño en px CSS y punto de anclaje (el centro de la micro). */
   w: number;
   h: number;
   ax: number;
@@ -206,14 +224,14 @@ interface Sprite {
 const sprites = new Map<string, Sprite>();
 let spriteScale = 1;
 
-/** Píxeles de dispositivo por px CSS del canvas de Leaflet (2 en pantallas retina). */
+/** Píxeles de dispositivo por px CSS del canvas de micros. */
 export function setSpriteScale(scale: number): void {
   if (scale === spriteScale) return;
   spriteScale = scale;
   sprites.clear();
 }
 
-/** Borra los sprites (al cargar Roboto Condensed, para rehacer las lengüetas con ella). */
+/** Borra los sprites (al cargar Roboto Condensed, para rehacer los códigos con ella). */
 export function clearSprites(): void {
   sprites.clear();
 }
@@ -233,70 +251,42 @@ function sprite(key: string, w: number, h: number, ax: number, ay: number, paint
   return cached;
 }
 
-// Tinta de cada color de línea y tema: el mapa de route-colors arma una clave
-// por llamada; aquí se pregunta miles de veces por dibujo.
-const inks: Record<Theme, Map<string, string>> = { light: new Map(), dark: new Map() };
+// Color de cada línea por tema, con y sin código adentro: el mapa de
+// route-colors arma una clave por llamada; aquí se pregunta miles de veces por
+// dibujo.
+const inks: Record<Theme, [Map<string, string>, Map<string, string>]> = { light: [new Map(), new Map()], dark: [new Map(), new Map()] };
 
-function inkOf(color: string, theme: Theme): string {
-  const byColor = inks[theme];
+function inkOf(color: string, theme: Theme, diameter: number): string {
+  const byColor = inks[theme][diameter >= CODE_MIN_DIAMETER ? 1 : 0];
   let ink = byColor.get(color);
-  if (ink === undefined) byColor.set(color, (ink = inkRouteColor(color, theme)));
+  if (ink === undefined) byColor.set(color, (ink = vehicleRouteColor(color, theme, diameter)));
   return ink;
 }
 
-let measureCtx: CanvasRenderingContext2D | null = null;
-
-function badgeSprite(item: DrawItem, diameter: number, theme: Theme): Sprite {
-  const { kind, color, stale, bearing } = item.vehicle;
-  const ink = inkOf(color, theme);
-  const bucket = bearingBucket(bearing);
-  const half = vehicleSpriteHalf(kind, diameter);
-  return sprite(badgeSpriteKey(kind, ink, stale, bucket, diameter, theme), 2 * half, 2 * half, half, half, (ctx) =>
-    paintVehicleSymbol(ctx, half, half, { kind, stale, ink, diameter, bucket, theme }),
+function vehicleSprite(vehicle: MapVehicle, bucket: number | null, diameter: number, theme: Theme): Sprite {
+  const { kind, stale, code, mode } = vehicle;
+  const ink = inkOf(vehicle.color, theme, diameter);
+  const half = vehicleSpriteHalf(diameter);
+  return sprite(vehicleSpriteKey(vehicle, ink, bucket, diameter, theme), 2 * half, 2 * half, half, half, (ctx) =>
+    paintVehicleSymbol(ctx, half, half, { kind, stale, ink, diameter, bucket, theme, code, mode }),
   );
 }
 
-/**
- * Símbolo de accesibilidad, un sprite por diámetro (clave `x|D`), que se copia
- * sobre la esquina de la insignia: aparte, así no multiplica los sprites de
- * insignia por tinta, rumbo y tamaño. Anclado en el centro de la micro.
- */
-function accessSprite(diameter: number): Sprite {
-  const { x, y, size } = accessBadgeOrigin(0, 0, diameter);
+/** Símbolo de accesibilidad: un sprite por diámetro y lado, que se copia sobre la esquina de la gota. */
+function accessSprite(diameter: number, bucket: number | null): Sprite {
+  const { x, y, size } = accessBadgeOrigin(0, 0, diameter, bucket);
   const pad = 1;
-  return sprite(`x|${diameter}`, size + 2 * pad, size + 2 * pad, pad - x, pad - y, (ctx) =>
+  return sprite(`x|${diameter}|${x < 0 ? 'i' : 'd'}`, size + 2 * pad, size + 2 * pad, pad - x, pad - y, (ctx) =>
     paintAccessSymbol(ctx, pad, pad, size),
   );
 }
 
-/**
- * Rayo de micro eléctrica, un sprite por diámetro, tema y si va sobre el de
- * accesibilidad (clave `e|D|tema|a`), como el de accesibilidad.
- */
-function electricSprite(diameter: number, theme: Theme, withAccess: boolean): Sprite {
-  const { x, y, size } = electricBadgeOrigin(0, 0, diameter, withAccess);
+/** Rayo de micro eléctrica: como el de accesibilidad, y según si va sobre él. */
+function electricSprite(diameter: number, theme: Theme, withAccess: boolean, bucket: number | null): Sprite {
+  const { x, y, size } = electricBadgeOrigin(0, 0, diameter, withAccess, bucket);
   const pad = 1;
-  return sprite(`e|${diameter}|${theme}|${withAccess ? 'a' : ''}`, size + 2 * pad, size + 2 * pad, pad - x, pad - y, (ctx) =>
+  return sprite(`r|${diameter}|${theme}|${withAccess ? 'a' : ''}|${x < 0 ? 'i' : 'd'}`, size + 2 * pad, size + 2 * pad, pad - x, pad - y, (ctx) =>
     paintElectricSymbol(ctx, pad, pad, size, theme),
-  );
-}
-
-/** Lengüeta: anclada en el borde derecho de la insignia (la estimada no lleva punto en vivo). */
-function tabSprite(vehicle: MapVehicle, theme: Theme): Sprite {
-  const gps = vehicle.kind === 'gps';
-  const stale = gps && vehicle.stale;
-  const live = gps && !vehicle.stale;
-  const key = tabSpriteKey(theme, stale, live, vehicle.code);
-  const cached = sprites.get(key);
-  if (cached) return cached;
-  measureCtx ??= document.createElement('canvas').getContext('2d')!;
-  measureCtx.font = VEHICLE_TAB_FONT;
-  const layout = vehicleTabLayout(measureCtx.measureText(vehicle.code).width, live);
-  const pad = 1;
-  const ax = pad - layout.start;
-  const ay = pad + VEHICLE_TAB_HEIGHT / 2;
-  return sprite(key, layout.width + 2 * pad, VEHICLE_TAB_HEIGHT + 2 * pad, ax, ay, (ctx) =>
-    paintVehicleTab(ctx, ax, ay, { code: vehicle.code, theme, stale, live }),
   );
 }
 
@@ -304,155 +294,116 @@ function vehicleAlpha(item: Pick<DrawItem, 'emphasis'>): number {
   return item.emphasis === 'dimmed' ? VEHICLE_STYLE.dimmedAlpha : 1;
 }
 
-/** Medio lado del sprite de un punto lejano: radio 3 (cuadrado 3,5) más el trazo y el suavizado. */
-const DOT_SPRITE_HALF = 5;
-
-/** Punto lejano como sprite: copiar miles de sprites chicos rasteriza menos que trazar miles de arcos con borde. */
-function dotSprite(style: VehicleDotStyle): Sprite {
-  const half = DOT_SPRITE_HALF;
-  return sprite(`d|${style.shape}|${style.fill}|${style.stroke}|${style.lineWidth}`, 2 * half, 2 * half, half, half, (ctx) => {
-    ctx.beginPath();
-    traceVehicleDot(ctx, style.shape, half, half);
-    ctx.fillStyle = style.fill;
-    ctx.fill();
-    ctx.lineWidth = style.lineWidth;
-    ctx.strokeStyle = style.stroke;
-    ctx.stroke();
-  });
-}
+type Project = (lat: number, lng: number) => { x: number; y: number };
 
 /**
- * Lejos: punto con la tinta (estimada), cuadrado verde lleno (GPS) o cuadrado
- * hueco ámbar (GPS viejo), copiados desde un sprite por estilo. Con miles de
- * puntos, trazarlos como arcos con borde llevaba el commit de cada redibujo
- * (uno por segundo con las estimadas) a ~70 ms a 4x; los sprites lo bajan.
- */
-function drawDots(ctx: CanvasRenderingContext2D, items: readonly DrawItem[], theme: Theme, hits: VehicleHitGrid<MapVehicle>): void {
-  let alpha = -1;
-  let s: Sprite | null = null;
-  let last: MapVehicle | null = null;
-  for (const item of items) {
-    const a = vehicleAlpha(item);
-    if (a !== alpha) ctx.globalAlpha = alpha = a;
-    const v = item.vehicle;
-    // Vienen ordenadas por color (sortForDraw): el sprite cambia pocas veces.
-    if (!s || !last || v.kind !== last.kind || v.stale !== last.stale || (v.kind === 'estimate' && v.color !== last.color)) {
-      const ink = v.kind === 'estimate' ? inkOf(v.color, theme) : '';
-      s = dotSprite(vehicleDotStyle({ kind: v.kind, stale: v.stale, ink, theme }));
-    }
-    last = v;
-    ctx.drawImage(s.image, Math.round(item.x) - s.ax, Math.round(item.y) - s.ay, s.w, s.h);
-    // El punto (Ø7) queda dentro del radio de toque: sin forma propia.
-    hits.insert(item.x, item.y, v);
-  }
-}
-
-/**
- * Estela de las micros con GPS que avanzaron desde su último reporte (posición
+ * Estela de una micro con GPS que avanzó desde su último reporte (posición
  * estimada, src/realtime/gps-ahead.ts): guiones por el trazado, del último GPS
- * a donde se dibuja la micro (paintTrail). Va antes que las insignias, que
- * quedan encima; con puntos (zoom ≤ 12) no se dibuja. Devuelve cuántas
- * estelas pintó.
+ * a donde se dibuja la micro.
  */
-export function drawTrails(
-  ctx: CanvasRenderingContext2D,
-  items: readonly DrawItem[],
-  project: (lat: number, lng: number) => { x: number; y: number },
-  diameter: number,
-  theme: Theme,
-): number {
-  const dot = trailDotDiameter(diameter);
-  let drawn = 0;
-  for (const item of items) {
-    const trail = item.vehicle.trail;
-    if (!trail || trail.length < 2) continue;
-    ctx.globalAlpha = vehicleAlpha(item);
-    paintTrail(
-      ctx,
-      () => {
-        ctx.beginPath();
-        for (let i = 0; i < trail.length - 1; i++) {
-          const p = project(trail[i][0], trail[i][1]);
-          if (i === 0) ctx.moveTo(p.x, p.y);
-          else ctx.lineTo(p.x, p.y);
-        }
-        // Termina donde se dibuja la micro (también a mitad de una interpolación).
-        ctx.lineTo(item.x, item.y);
-      },
-      dot,
-      inkOf(item.vehicle.color, theme),
-    );
-    drawn += 1;
-  }
-  ctx.globalAlpha = 1;
-  return drawn;
+function drawTrail(ctx: CanvasRenderingContext2D, item: DrawItem, project: Project, diameter: number, theme: Theme): boolean {
+  const trail = item.vehicle.trail;
+  if (!trail || trail.length < 2) return false;
+  ctx.globalAlpha = vehicleAlpha(item);
+  paintTrail(
+    ctx,
+    () => {
+      ctx.beginPath();
+      for (let i = 0; i < trail.length - 1; i++) {
+        const p = project(trail[i][0], trail[i][1]);
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      // Termina donde se dibuja la micro (también a mitad de una interpolación).
+      ctx.lineTo(item.x, item.y);
+    },
+    trailDotDiameter(diameter),
+    { dash: vehicleEdgeColor(theme), ring: inkOf(item.vehicle.color, theme, diameter) },
+  );
+  return true;
 }
 
 export interface VehicleDrawOptions {
   lod: VehicleLod;
-  /** Diámetro de las insignias a este zoom (vehicleDiameterForZoom). */
+  /** Diámetro de las gotas a este zoom (vehicleDiameterForZoom). */
   diameter: number;
   theme: Theme;
+  /** Micros de su tamaño en el cuadro anterior (fitsWhole). */
+  kept?: ReadonlySet<string>;
+  /** De lat/lng a coordenadas de capa, para las estelas; sin él no se dibujan. */
+  project?: Project;
 }
 
+export interface VehiclesDrawn {
+  /** Ids de las que van de su tamaño, para el cuadro siguiente. */
+  whole: Set<string>;
+  /** Cuántas llevan estela. */
+  trails: number;
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
 /**
- * Pinta los ítems ya recortados, proyectados y ordenados con sortForDraw. Las
- * atenuadas nunca llevan lengüeta; con puntos, las del foco y las con acceso
- * universal van como insignia Ø20.
- * Cada micro queda en `hits` (vaciada antes por quien llama) en el orden en
- * que se pinta, con lo que ocupa lo dibujado: así el toque sigue al dibujo.
+ * Pinta los ítems ya recortados, proyectados y ordenados con sortForDraw: las
+ * atenuadas abajo y, en cada mitad, las chicas antes que las de su tamaño, que
+ * así nunca quedan con el código tapado. Las estelas van debajo de todas, desde
+ * zoom 14 y solo en las de su tamaño: de lejos eran cortas y se leían como
+ * paraderos. Cada micro queda en `hits` (vaciada antes por quien llama) en el
+ * orden en que se pinta: el toque sigue al dibujo.
  */
 export function drawVehicleItems(
   ctx: CanvasRenderingContext2D,
   items: readonly DrawItem[],
   o: VehicleDrawOptions,
-  hits: VehicleHitGrid<MapVehicle>,
-): void {
+  hits: VehicleHitGrid<MapVehicle> | null,
+): VehiclesDrawn {
+  const far = o.lod === 'mini';
+  const diameter = far ? FAR_FOCUS_DIAMETER : o.diameter;
+  // Lejos y con muchas, solo compiten por el lugar las que importan ahí.
+  const candidates = far ? items.filter((item) => item.emphasis === 'focus' || item.vehicle.universalAccess) : items;
+  const whole = fitsWhole(candidates, diameter, o.kept ?? NONE);
   ctx.save();
-  const { dots, sprites: badges } = splitForLod(items, o.lod);
-  if (dots.length > 0) drawDots(ctx, dots, o.theme, hits);
-  if (badges.length > 0) {
-    drawBadges(ctx, badges, o.lod === 'dot' ? FOCUS_DOT_DIAMETER : o.diameter, o.lod === 'pill', o.theme, hits);
+  let trails = 0;
+  if (o.project && diameter >= PICTOGRAM_MIN_DIAMETER) {
+    for (const item of items) if (whole.has(item) && drawTrail(ctx, item, o.project, diameter, o.theme)) trails += 1;
+  }
+  for (const dimmed of [true, false]) {
+    for (const big of [false, true]) {
+      for (const item of items) {
+        if ((item.emphasis === 'dimmed') !== dimmed || whole.has(item) !== big) continue;
+        drawVehicle(ctx, item, big ? diameter : MINI_DIAMETER, o.theme, hits);
+      }
+    }
   }
   ctx.restore();
+  const ids = new Set<string>();
+  for (const item of whole) ids.add(item.vehicle.id);
+  return { whole: ids, trails };
 }
 
-function drawBadges(
+function drawVehicle(
   ctx: CanvasRenderingContext2D,
-  items: readonly DrawItem[],
+  item: DrawItem,
   diameter: number,
-  tabs: boolean,
   theme: Theme,
-  hits: VehicleHitGrid<MapVehicle>,
+  hits: VehicleHitGrid<MapVehicle> | null,
 ): void {
-  // Para el toque: la estimada es un círculo con su contorno; la GPS, el
-  // cuadrado que encierra su anillo (en diagonal, ~19 px a Ø26).
-  const shapes: Record<MapVehicle['kind'], HitShape> = {
-    estimate: { kind: 'circle', radius: vehicleSymbolRadius('estimate', diameter) },
-    gps: { kind: 'square', radius: vehicleSymbolRadius('gps', diameter) },
-  };
-  let alpha = -1;
-  for (const item of items) {
-    const a = vehicleAlpha(item);
-    if (a !== alpha) ctx.globalAlpha = alpha = a;
-    let tabEnd = 0;
-    if (tabs && item.emphasis !== 'dimmed') {
-      const tab = tabSprite(item.vehicle, theme);
-      ctx.drawImage(tab.image, Math.round(item.x + diameter / 2 - tab.ax), Math.round(item.y - tab.ay), tab.w, tab.h);
-      // Donde termina, desde el centro, el sprite recién copiado (sin su
-      // borde transparente de 1 px).
-      tabEnd = diameter / 2 - tab.ax + tab.w - 1;
+  const { vehicle } = item;
+  const bucket = bearingBucket(vehicle.bearing);
+  const x = Math.round(item.x);
+  const y = Math.round(item.y);
+  ctx.globalAlpha = vehicleAlpha(item);
+  const s = vehicleSprite(vehicle, bucket, diameter, theme);
+  ctx.drawImage(s.image, x - s.ax, y - s.ay, s.w, s.h);
+  if (diameter > MINI_DIAMETER) {
+    if (vehicle.universalAccess) {
+      const a = accessSprite(diameter, bucket);
+      ctx.drawImage(a.image, x - a.ax, y - a.ay, a.w, a.h);
     }
-    const s = badgeSprite(item, diameter, theme);
-    ctx.drawImage(s.image, Math.round(item.x - s.ax), Math.round(item.y - s.ay), s.w, s.h);
-    if (item.vehicle.universalAccess) {
-      const a = accessSprite(diameter);
-      ctx.drawImage(a.image, Math.round(item.x) - a.ax, Math.round(item.y) - a.ay, a.w, a.h);
+    if (vehicle.electric) {
+      const e = electricSprite(diameter, theme, vehicle.universalAccess === true, bucket);
+      ctx.drawImage(e.image, x - e.ax, y - e.ay, e.w, e.h);
     }
-    if (item.vehicle.electric) {
-      const e = electricSprite(diameter, theme, item.vehicle.universalAccess === true);
-      ctx.drawImage(e.image, Math.round(item.x) - e.ax, Math.round(item.y) - e.ay, e.w, e.h);
-    }
-    hits.insert(item.x, item.y, item.vehicle, shapes[item.vehicle.kind], tabEnd);
   }
+  hits?.insert(item.x, item.y, vehicle, vehicleSymbolRadius(diameter));
 }

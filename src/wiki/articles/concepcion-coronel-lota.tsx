@@ -15,11 +15,11 @@
 
 import { FigureRow } from '@/components/ui/figure-row';
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
   KeyValueList,
+  Lead,
   NewsPulse,
   OperatorTable,
   PendingBanner,
@@ -30,8 +30,6 @@ import {
   VerifiedBanner,
 } from './_components';
 import { MapLink } from '@/wiki/map-link';
-
-const LINK = 'underline underline-offset-2';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- Long-form wiki article: a single content component keeps chronology, citations, and copy review coherent.
 export default function ConcepcionCoronelLota() {
@@ -47,47 +45,35 @@ export default function ConcepcionCoronelLota() {
         operadores y horario de los troncales.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-12-14"
-        items={[
-          { label: 'Régimen', value: 'Res. Ex. 457 MTT (sin PE formal)' },
-          { label: 'Licitación PE', value: '80 buses · 5 ofertas admisibles' },
-          { label: 'Evaluación técnica', value: '18-dic-2026' },
-          { label: 'En el visor', value: <><MapLink route="302">302</MapLink>{' · 304 · '}<MapLink route="L2">L2</MapLink></> },
-          { label: 'Distancia', value: '~38 km a Lota' },
-          { label: 'Tarifa adulto', value: 'sin publicar' },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            El corredor une Concepción con San Pedro de la Paz, Coronel
-            (116.262 hab.) y Lota (43.535 hab.) por la <strong>Ruta 160</strong>,
-            con varias empresas privadas y sin operador único.
-          </>,
-          <>
-            No hay perímetro de exclusión formal: rige la{' '}
-            <strong>Res. Ex. 457 MTT</strong> (2012-2013), sin contrato de
-            largo plazo ni polinomio público.
-          </>,
-          <>
-            La licitación del PE (50 buses eléctricos y 30 diésel) <strong>no
-            está adjudicada</strong>: el 2-dic-2026 las cinco ofertas quedaron
-            admisibles. La evaluación técnica es el 18-dic-2026 y la económica
-            y final, hasta el 20-ene-2027.
-          </>,
-          <>
-            El visor muestra la <strong>302</strong> y la <strong>304</strong>{' '}
-            (GTFS oficial) y la <strong>L2 del Biotrén</strong>. El resto de
-            los troncales no tiene GTFS.
-          </>,
-          <>
-            El electrocorredor MOP Ruta 160 y el Biotrén L2 comparten el eje,
-            pero ninguno llega a Lota.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            snapshot="2026-12-14"
+            items={[
+              { label: 'Régimen', value: 'Res. Ex. 457 MTT (sin PE formal)' },
+              { label: 'Licitación PE', value: '80 buses · 5 ofertas admisibles' },
+              { label: 'Evaluación técnica', value: '18-dic-2026' },
+              { label: 'En el visor', value: <><MapLink route="302">302</MapLink>{' · 304 · '}<MapLink route="L2">L2</MapLink></> },
+              { label: 'Distancia', value: '~38 km a Lota' },
+              { label: 'Tarifa adulto', value: 'sin publicar' },
+            ]}
+          />
+        }
+      >
+        <p>
+          El <strong>corredor sur</strong> une Concepción con San Pedro de la Paz, Coronel (116.262 hab.) y Lota
+          (43.535 hab.) por la Ruta 160, con varias empresas privadas y sin operador único. No hay perímetro de
+          exclusión formal: rige la Res. Ex. 457 MTT (2012-2013), sin contrato de largo plazo ni polinomio público. El
+          visor muestra la 302 y la 304 (GTFS oficial) y la L2 del <a href="/wiki/biotren">Biotrén</a>; el resto de
+          los troncales no tiene GTFS.
+        </p>
+        <p>
+          La licitación del perímetro (50 buses eléctricos y 30 diésel) <strong>no está adjudicada</strong>: el
+          2-dic-2026 las cinco ofertas quedaron admisibles, con la evaluación técnica el 18-dic-2026 y la económica y
+          final hasta el 20-ene-2027. El <a href="/wiki/corredores-transporte-publico-mop-biobio">electrocorredor MOP
+          de la Ruta 160</a> y la L2 comparten el eje, pero ninguno llega a Lota.
+        </p>
+      </Lead>
 
       <NewsPulse
         items={[
@@ -127,7 +113,7 @@ export default function ConcepcionCoronelLota() {
       <Section title="Servicios y frecuencias">
         <p className="text-[12px] text-muted-foreground">
           El{' '}
-          <a href="/wiki/gtfs-gran-concepcion" className={LINK}>
+          <a href="/wiki/gtfs-gran-concepcion">
             GTFS oficial de la DTPR
           </a>{' '}
           trae solo la <strong>302</strong> y la <strong>304</strong>, Lota ↔
@@ -259,48 +245,10 @@ export default function ConcepcionCoronelLota() {
         </Sources>
       </Section>
 
-      <Section title="Cobertura del visor">
-        <div className="rounded-md border bg-card p-3">
-          <div className="text-[12px] font-medium">Lo que sí está</div>
-          <ul className="mt-1 ml-5 list-disc space-y-0.5 text-[12px]">
-            <li>
-              <strong>L2 del Biotrén</strong> (Concepción ↔ Coronel): trazado
-              y 14 estaciones desde OSM, horario del itinerario oficial de
-              EFE. Ver{' '}
-              <a href="/wiki/biotren" className={LINK}>Biotrén</a>.
-            </li>
-            <li>
-              <strong>302 y 304</strong>, rotuladas «Interurbano Lota»:
-              trazado por sentido, paraderos y programa de salidas a
-              intervalo fijo (no un itinerario). Sin llegadas en vivo.
-            </li>
-            <li>
-              Algunos servicios del PE Gran Concepción (UN23, UN24) entran a
-              San Pedro, pero no siguen a Coronel ni a Lota.
-            </li>
-          </ul>
-        </div>
-        <div className="rounded-md border bg-card p-3">
-          <div className="text-[12px] font-medium">Lo que NO está</div>
-          <p className="mt-1 text-[12px] text-muted-foreground">
-            El resto de los troncales (Res. Ex. 457), sin GTFS publicado. A
-            diferencia de Tomé, donde todos los servicios están en el feed, la
-            fragmentación deja fuera la mayor parte del corredor. Cuando se
-            adjudique el PE y la DTPR publique su programa, la sincronización
-            diaria propondrá sumarlo.
-          </p>
-        </div>
-        <Sources>
-          <SourceLink href="https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/">
-            DTPR · GTFS Gran Concepción (versión 20250228, incluye 302 y 304)
-          </SourceLink>
-        </Sources>
-      </Section>
-
       <Section title="BusPay">
         <p>
           Subtrans incluyó Coronel y Lota entre las 11 comunas del{' '}
-          <a href="/wiki/buspay" className={LINK}>BusPay</a> adjudicado el
+          <a href="/wiki/buspay">BusPay</a> adjudicado el
           28-ene-2026, pero la prensa de sep-nov 2026 sobre la marcha blanca
           (1-dic-2026) no las nombra: cobertura real por confirmar. Según la
           ficha de BusPay, Sabes tendría un centro de atención en Lota.
@@ -341,7 +289,7 @@ export default function ConcepcionCoronelLota() {
         <p>
           No entra al centro de Coronel ni llega a Lota: desde Escuadrón las micros siguen en tráfico mixto. No hay fecha de
           obra verificada. Detalle en{' '}
-          <a href="/wiki/corredores-transporte-publico-mop-biobio" className={LINK}>
+          <a href="/wiki/corredores-transporte-publico-mop-biobio">
             Corredores de Transporte Público MOP del Biobío
           </a>
           .
@@ -376,7 +324,7 @@ export default function ConcepcionCoronelLota() {
           periferia de Coronel). El Biotrén usa Conecta; la integración
           Conecta ↔ BusPay no está confirmada. La extensión a Lota está en la
           ficha{' '}
-          <a href="/wiki/biotren-extensiones-proyectos" className={LINK}>
+          <a href="/wiki/biotren-extensiones-proyectos">
             Biotrén y sus extensiones
           </a>
           . <MapLink route="L2">Ver L2 Coronel ↔ Concepción →</MapLink>
@@ -394,7 +342,7 @@ export default function ConcepcionCoronelLota() {
       <CollapsibleSection title="Régimen jurídico, licitación 2025-2026 e historia">
         <p>
           Coronel y Lota quedaron fuera de la licitación 2002 (ver{' '}
-          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>
+          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024">
             PE Gran Concepción 2024
           </a>
           ). Hoy opera un instrumento ad hoc:
@@ -536,6 +484,44 @@ export default function ConcepcionCoronelLota() {
         </Sources>
       </CollapsibleSection>
 
+      <Section title="En el visor">
+        <div className="rounded-md border bg-card p-3">
+          <div className="text-[12px] font-medium">Lo que sí está</div>
+          <ul className="mt-1 ml-5 list-disc space-y-0.5 text-[12px]">
+            <li>
+              <strong>L2 del Biotrén</strong> (Concepción ↔ Coronel): trazado
+              y 14 estaciones desde OSM, horario del itinerario oficial de
+              EFE. Ver{' '}
+              <a href="/wiki/biotren">Biotrén</a>.
+            </li>
+            <li>
+              <strong>302 y 304</strong>, rotuladas «Interurbano Lota»:
+              trazado por sentido, paraderos y programa de salidas a
+              intervalo fijo (no un itinerario). Sin llegadas en vivo.
+            </li>
+            <li>
+              Algunos servicios del PE Gran Concepción (UN23, UN24) entran a
+              San Pedro, pero no siguen a Coronel ni a Lota.
+            </li>
+          </ul>
+        </div>
+        <div className="rounded-md border bg-card p-3">
+          <div className="text-[12px] font-medium">Lo que no está</div>
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            El resto de los troncales (Res. Ex. 457), sin GTFS publicado. A
+            diferencia de Tomé, donde todos los servicios están en el feed, la
+            fragmentación deja fuera la mayor parte del corredor. Cuando se
+            adjudique el PE y la DTPR publique su programa, la sincronización
+            diaria propondrá sumarlo.
+          </p>
+        </div>
+        <Sources>
+          <SourceLink href="https://dtpr.gob.cl/pe/gran-concepcion/gtfs-2/">
+            DTPR · GTFS Gran Concepción (versión 20250228, incluye 302 y 304)
+          </SourceLink>
+        </Sources>
+      </Section>
+
       <CollapsibleSection title="Cronología">
         <Timeline
           items={[
@@ -604,7 +590,7 @@ export default function ConcepcionCoronelLota() {
         />
       </CollapsibleSection>
 
-      <CollapsibleSection title="Datos pendientes y vínculos">
+      <CollapsibleSection title="Datos pendientes">
         <ul className="ml-5 list-disc space-y-1 text-[13px]">
           <li>Número, fecha y texto íntegro de la Res. Ex. 457 MTT.</li>
           <li>Adjudicación del PE Coronel-Lota (evaluación técnica el 18-dic-2026, económica y final hasta el 20-ene-2027, decreto) y fecha de operación.</li>
@@ -615,26 +601,14 @@ export default function ConcepcionCoronelLota() {
           <li>Cobertura real de BusPay en Coronel y Lota; integración Conecta ↔ BusPay.</li>
           <li>Cronología de paros, huelgas y alzas (1997-2025).</li>
         </ul>
-        <p className="text-[12px] text-muted-foreground">
-          Cierre: Ley de Transparencia (Ley 20.285) a SUBTRANS y DTPR
-          Biobío, consulta a Contraloría, archivo de prensa y fotos de
-          carteles.
-        </p>
-        <p className="text-[13px]">
-          Ver también:{' '}
-          <a href="/wiki/seremitt-dtpr-biobio" className={LINK}>SEREMITT y DTPR</a>,{' '}
-          <a href="/wiki/perimetro-exclusion-gran-concepcion-2024" className={LINK}>PE Gran Concepción</a>,{' '}
-          <a href="/wiki/perimetro-exclusion-tome" className={LINK}>PE Tomé</a>,{' '}
-          <a href="/wiki/buspay" className={LINK}>BusPay</a>,{' '}
-          <a href="/wiki/corredores-transporte-publico-mop-biobio" className={LINK}>corredores MOP</a>,{' '}
-          <a href="/wiki/biotren" className={LINK}>Biotrén</a>,{' '}
-          <a href="/wiki/gtfs-gran-concepcion" className={LINK}>GTFS Gran Concepción</a>,{' '}
-          <a href="/wiki/concepcion-florida" className={LINK}>Concepción ↔ Florida</a> y{' '}
-          <a href="/wiki/recorridos-interurbanos" className={LINK}>recorridos interurbanos</a>.
+        <p>
+          Dónde buscarlos: Ley de Transparencia (Ley 20.285) a la SUBTRANS y a la
+          DTPR Biobío, consulta a Contraloría, archivo de prensa y fotos de los
+          carteles de horarios.
         </p>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Bibliografía y cómo contribuir">
+      <CollapsibleSection title="Bibliografía">
         <ul className="ml-5 list-disc space-y-1 text-[12px]">
           <li><SourceLink href="https://www.diarioconcepcion.cl/ciudad/2025/07/15/80-buses-nuevos-para-lota-y-coronel-las-bases-de-la-licitacion-estan-en-contraloria.html">Diario Concepción · 15-jul-2025, Bases PE Coronel-Lota / 80 buses</SourceLink></li>
           <li><SourceLink href="https://www.diarioconcepcion.cl/politica/2026/10/21/retraso-licitacion-buses-lota-coronel.html">Diario Concepción · 21-oct-2026, Retraso de la licitación</SourceLink></li>
@@ -665,14 +639,6 @@ export default function ConcepcionCoronelLota() {
             <SourceLink href="https://dprbiobio.dpr.gob.cl/">DTPR Biobío</SourceLink>
           </li>
         </ul>
-        <p className="mt-2 text-[12px]">
-          ¿Tienes la Res. Ex. 457, el expediente de la licitación o fotos de
-          carteles de horarios? Abre un pull request en{' '}
-          <SourceLink href="https://github.com/marcorojasb/conce.patagua.dev/edit/main/src/wiki/articles/concepcion-coronel-lota.tsx">
-            concepcion-coronel-lota.tsx
-          </SourceLink>
-          .
-        </p>
       </CollapsibleSection>
     </div>
   );

@@ -15,7 +15,52 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
   "urbanRoutes": 98,
   "corridors": [
     {
+      "edge": "higueras|hospital-higueras",
+      "routes": 34,
+      "codes": [
+        "02AD",
+        "02KP",
+        "02LH",
+        "10AN",
+        "10BO",
+        "10CP",
+        "10DM",
+        "10JL",
+        "10TK",
+        "11C",
+        "11EQ",
+        "13GS",
+        "14HT",
+        "16HK",
+        "16IV",
+        "20JL",
+        "20NF",
+        "20TM",
+        "20VA",
+        "20ZW",
+        "31DF",
+        "32EG",
+        "32JK",
+        "52AD",
+        "56VO",
+        "62HM",
+        "62ON",
+        "70F",
+        "70F-Y",
+        "70G",
+        "70H-Y",
+        "70I",
+        "70J",
+        "70KH",
+        "80J-Y",
+        "80JQ",
+        "80KH",
+        "80LZ"
+      ]
+    },
+    {
       "edge": "condores|higueras",
+      "routes": 33,
       "codes": [
         "02AD",
         "02KP",
@@ -57,7 +102,8 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
-      "edge": "higueras|talcahuano",
+      "edge": "hospital-higueras|talcahuano",
+      "routes": 33,
       "codes": [
         "02AD",
         "02KP",
@@ -70,6 +116,7 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "10TK",
         "11C",
         "11EQ",
+        "11FR",
         "13GS",
         "14HT",
         "16HK",
@@ -81,6 +128,7 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "20ZW",
         "31DF",
         "32EG",
+        "50SU",
         "52AD",
         "56VO",
         "70F",
@@ -97,46 +145,52 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
-      "edge": "centro|collao",
+      "edge": "centro|lorenzo-arenas",
+      "routes": 32,
       "codes": [
-        "14ZU",
-        "17OX",
-        "18PY",
-        "21QB",
-        "22JO",
-        "22KD",
-        "22RC",
-        "22SN",
+        "12QA",
+        "12RB",
         "23AQ",
-        "23BS",
-        "23CH",
-        "23EV",
-        "23LP",
-        "23NT",
-        "24MF",
-        "24TR",
+        "30MB",
+        "30NC",
+        "30QE",
+        "30RD",
+        "30ZH",
+        "31DF",
+        "32EG",
+        "32JK",
         "40BP",
         "41CR",
         "42UH",
+        "43JT",
+        "44AB",
+        "44EU",
+        "50SU",
+        "50YP",
         "52AD",
         "56VO",
+        "60XL",
+        "60YK",
+        "62HM",
+        "62ON",
+        "63KP",
+        "65DQ",
+        "65ER",
         "70F",
         "70F-Y",
         "70G",
-        "70H-Y",
         "70I",
         "70J",
         "70KH",
         "71ZI",
-        "72JW",
-        "72ZK",
-        "80TC",
+        "81SC",
         "90EJ",
         "90YX"
       ]
     },
     {
       "edge": "centro|trebol",
+      "routes": 32,
       "codes": [
         "10AN",
         "10BO",
@@ -175,32 +229,30 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
-      "edge": "centro|lorenzo-arenas",
+      "edge": "centro|collao",
+      "routes": 30,
       "codes": [
+        "14ZU",
+        "17OX",
+        "18PY",
+        "21QB",
+        "22JO",
+        "22KD",
+        "22RC",
+        "22SN",
         "23AQ",
-        "30MB",
-        "30NC",
-        "30QE",
-        "30RD",
-        "30ZH",
-        "31DF",
-        "32EG",
-        "32JK",
+        "23BS",
+        "23CH",
+        "23EV",
+        "23LP",
+        "23NT",
+        "24MF",
+        "24TR",
         "40BP",
         "41CR",
         "42UH",
-        "43JT",
-        "44AB",
-        "44EU",
-        "50YP",
         "52AD",
         "56VO",
-        "60XL",
-        "60YK",
-        "62HM",
-        "62ON",
-        "65DQ",
-        "65ER",
         "70F",
         "70F-Y",
         "70G",
@@ -208,12 +260,16 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "70J",
         "70KH",
         "71ZI",
+        "72JW",
+        "72ZK",
+        "80TC",
         "90EJ",
         "90YX"
       ]
     },
     {
       "edge": "condores|trebol",
+      "routes": 28,
       "codes": [
         "02LH",
         "10AN",
@@ -250,7 +306,41 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
+      "edge": "centro|chiguayante",
+      "routes": 26,
+      "codes": [
+        "10AN",
+        "10BO",
+        "10CP",
+        "10DM",
+        "10JL",
+        "10TK",
+        "11C",
+        "11EQ",
+        "11FR",
+        "11M",
+        "12QA",
+        "12RB",
+        "13GS",
+        "14HT",
+        "14ZU",
+        "16HK",
+        "16IV",
+        "17AW",
+        "17MC",
+        "17OX",
+        "18PY",
+        "80J-Y",
+        "80JQ",
+        "80KH",
+        "80LZ",
+        "80TC",
+        "81SC"
+      ]
+    },
+    {
       "edge": "chiguayante|leonera",
+      "routes": 24,
       "codes": [
         "10AN",
         "10BO",
@@ -280,36 +370,8 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
-      "edge": "centro|chiguayante",
-      "codes": [
-        "10AN",
-        "10BO",
-        "10CP",
-        "10DM",
-        "10JL",
-        "10TK",
-        "11C",
-        "11EQ",
-        "11FR",
-        "11M",
-        "13GS",
-        "14HT",
-        "14ZU",
-        "16HK",
-        "16IV",
-        "17AW",
-        "17MC",
-        "17OX",
-        "18PY",
-        "80J-Y",
-        "80JQ",
-        "80KH",
-        "80LZ",
-        "80TC"
-      ]
-    },
-    {
       "edge": "colon-hualpen|lorenzo-arenas",
+      "routes": 19,
       "codes": [
         "12QA",
         "30MB",
@@ -332,36 +394,13 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "70I",
         "70J",
         "81SC",
-        "90EJ"
-      ]
-    },
-    {
-      "edge": "centro|san-pedro",
-      "codes": [
-        "20JL",
-        "20NF",
-        "20TM",
-        "20VA",
-        "20ZW",
-        "21QB",
-        "22JO",
-        "22KD",
-        "22RC",
-        "22SN",
-        "22XE",
-        "23BS",
-        "23CH",
-        "23EV",
-        "23LP",
-        "23NT",
-        "24MF",
-        "24TR",
-        "40GN",
-        "63IG"
+        "90EJ",
+        "90YX"
       ]
     },
     {
       "edge": "diagonal|san-pedro",
+      "routes": 19,
       "codes": [
         "20JL",
         "20NF",
@@ -385,7 +424,142 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
+      "edge": "llacolen|san-pedro",
+      "routes": 19,
+      "codes": [
+        "20JL",
+        "20NF",
+        "20TM",
+        "20VA",
+        "20ZW",
+        "21QB",
+        "22JO",
+        "22KD",
+        "22RC",
+        "22SN",
+        "22XE",
+        "23BS",
+        "23EV",
+        "23LP",
+        "23NT",
+        "24MF",
+        "24TR",
+        "40GN",
+        "63IG"
+      ]
+    },
+    {
+      "edge": "centro|llacolen",
+      "routes": 18,
+      "codes": [
+        "20JL",
+        "20NF",
+        "20TM",
+        "20VA",
+        "20ZW",
+        "21QB",
+        "22JO",
+        "22KD",
+        "22RC",
+        "22SN",
+        "22XE",
+        "23BS",
+        "23EV",
+        "23LP",
+        "23NT",
+        "24MF",
+        "24TR",
+        "40GN",
+        "63IG"
+      ]
+    },
+    {
+      "edge": "collao|los-fresnos",
+      "routes": 16,
+      "codes": [
+        "17OX",
+        "22KD",
+        "22SN",
+        "23EV",
+        "23LP",
+        "24MF",
+        "24TR",
+        "40BP",
+        "56VO",
+        "70F",
+        "70F-Y",
+        "70H-Y",
+        "70J",
+        "70KH",
+        "71ZI",
+        "72JW",
+        "90YX"
+      ]
+    },
+    {
+      "edge": "san-vicente|talcahuano",
+      "routes": 14,
+      "codes": [
+        "02AD",
+        "02KP",
+        "02LH",
+        "10AN",
+        "10BO",
+        "10CP",
+        "14HT",
+        "31DF",
+        "32EG",
+        "50SU",
+        "70F-Y",
+        "80J-Y",
+        "80JQ",
+        "80KH",
+        "80LZ"
+      ]
+    },
+    {
+      "edge": "hualpencillo|parque-empresarial",
+      "routes": 13,
+      "codes": [
+        "02AD",
+        "02KP",
+        "02LH",
+        "12QA",
+        "12RB",
+        "30MB",
+        "30NC",
+        "30QE",
+        "30RD",
+        "30ZH",
+        "41CR",
+        "41QV",
+        "42FW",
+        "42UH",
+        "71ZI",
+        "81SC"
+      ]
+    },
+    {
+      "edge": "camino-penco|centro",
+      "routes": 12,
+      "codes": [
+        "17AW",
+        "17MC",
+        "30MB",
+        "30NC",
+        "30QE",
+        "30RD",
+        "30ZH",
+        "31DF",
+        "32EG",
+        "32JK",
+        "50YP",
+        "62HM"
+      ]
+    },
+    {
       "edge": "colon-hualpen|condores",
+      "routes": 12,
       "codes": [
         "02AD",
         "02KP",
@@ -407,43 +581,8 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
-      "edge": "san-vicente|talcahuano",
-      "codes": [
-        "02AD",
-        "02KP",
-        "02LH",
-        "10AN",
-        "10BO",
-        "10CP",
-        "14HT",
-        "31DF",
-        "32EG",
-        "50SU",
-        "80J-Y",
-        "80JQ",
-        "80KH",
-        "80LZ"
-      ]
-    },
-    {
-      "edge": "camino-penco|centro",
-      "codes": [
-        "17AW",
-        "17MC",
-        "30MB",
-        "30NC",
-        "30QE",
-        "30RD",
-        "30ZH",
-        "31DF",
-        "32EG",
-        "32JK",
-        "50YP",
-        "62HM"
-      ]
-    },
-    {
       "edge": "camino-penco|penco",
+      "routes": 11,
       "codes": [
         "17AW",
         "17MC",
@@ -456,37 +595,11 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "32EG",
         "32JK",
         "62HM"
-      ]
-    },
-    {
-      "edge": "lirquen|penco",
-      "codes": [
-        "30MB",
-        "30NC",
-        "30QE",
-        "30RD",
-        "30ZH",
-        "31DF",
-        "32EG",
-        "32JK",
-        "62HM"
-      ]
-    },
-    {
-      "edge": "collao|nonguen",
-      "codes": [
-        "17OX",
-        "70F",
-        "70F-Y",
-        "70H-Y",
-        "70J",
-        "70KH",
-        "71ZI",
-        "72JW"
       ]
     },
     {
       "edge": "diagonal|michaihue",
+      "routes": 8,
       "codes": [
         "20JL",
         "20VA",
@@ -500,6 +613,7 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
     },
     {
       "edge": "hualpencillo|lorenzo-arenas",
+      "routes": 8,
       "codes": [
         "12RB",
         "30MB",
@@ -508,11 +622,92 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
         "30RD",
         "30ZH",
         "41CR",
+        "43JT",
+        "44AB",
+        "44EU",
         "71ZI"
       ]
     },
     {
+      "edge": "lirquen|penco",
+      "routes": 8,
+      "codes": [
+        "30MB",
+        "30NC",
+        "30QE",
+        "30RD",
+        "30ZH",
+        "31DF",
+        "32EG",
+        "32JK"
+      ]
+    },
+    {
+      "edge": "aeropuerto|trebol",
+      "routes": 7,
+      "codes": [
+        "30ZH",
+        "44AB",
+        "44EU",
+        "60ZM",
+        "63IG",
+        "B02"
+      ]
+    },
+    {
+      "edge": "diagonal|san-pedro-costa",
+      "routes": 7,
+      "codes": [
+        "20NF",
+        "20TM",
+        "20ZW",
+        "22JO",
+        "22RC",
+        "23CH",
+        "23NT"
+      ]
+    },
+    {
+      "edge": "los-fresnos|nonguen",
+      "routes": 7,
+      "codes": [
+        "17OX",
+        "70F",
+        "70F-Y",
+        "70H-Y",
+        "70J",
+        "70KH",
+        "71ZI",
+        "72JW"
+      ]
+    },
+    {
+      "edge": "barrio-norte|centro",
+      "routes": 6,
+      "codes": [
+        "43JT",
+        "60ZM",
+        "62ON",
+        "63FH",
+        "63KP",
+        "63LB"
+      ]
+    },
+    {
+      "edge": "candelaria|diagonal",
+      "routes": 6,
+      "codes": [
+        "21QB",
+        "22XE",
+        "23AQ",
+        "24MF",
+        "24TR",
+        "40GN"
+      ]
+    },
+    {
       "edge": "collao|palomares",
+      "routes": 6,
       "codes": [
         "18PY",
         "22RC",
@@ -525,6 +720,7 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
     },
     {
       "edge": "colon-hualpen|hualpencillo",
+      "routes": 6,
       "codes": [
         "12QA",
         "40BP",
@@ -536,30 +732,8 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
-      "edge": "diagonal|san-pedro-costa",
-      "codes": [
-        "20NF",
-        "20TM",
-        "20ZW",
-        "22JO",
-        "22RC",
-        "23CH",
-        "23NT"
-      ]
-    },
-    {
-      "edge": "aeropuerto|trebol",
-      "codes": [
-        "30ZH",
-        "44AB",
-        "44EU",
-        "60ZM",
-        "63IG",
-        "B02"
-      ]
-    },
-    {
       "edge": "michaihue|san-pedro-costa",
+      "routes": 6,
       "codes": [
         "20TM",
         "20ZW",
@@ -569,9 +743,69 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
+      "edge": "centro|santa-sabina",
+      "routes": 5,
+      "codes": [
+        "60XL",
+        "60YK",
+        "63FH",
+        "65DQ",
+        "65ER"
+      ]
+    },
+    {
+      "edge": "condores|hospital-higueras",
+      "routes": 5,
+      "codes": [
+        "11FR",
+        "30MB",
+        "30NC",
+        "30QE",
+        "30RD",
+        "30ZH",
+        "50SU",
+        "50YP"
+      ]
+    },
+    {
+      "edge": "boca-sur|michaihue",
+      "routes": 4,
+      "codes": [
+        "20JL",
+        "20TM",
+        "20VA",
+        "20ZW"
+      ]
+    },
+    {
+      "edge": "hospital-higueras|parque-empresarial",
+      "routes": 4,
+      "codes": [
+        "30MB",
+        "30NC",
+        "30QE",
+        "30RD",
+        "30ZH",
+        "81SC"
+      ]
+    },
+    {
+      "edge": "hospital-higueras|san-vicente",
+      "routes": 4,
+      "codes": [
+        "02C-Y",
+        "32JK",
+        "50YP",
+        "62HM",
+        "62ON"
+      ]
+    },
+    {
       "edge": "hualqui|leonera",
+      "routes": 4,
       "codes": [
         "18PY",
+        "80J-Y",
         "80JQ",
         "80KH",
         "81SC"
@@ -579,6 +813,7 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
     },
     {
       "edge": "lorenzo-arenas|trebol",
+      "routes": 4,
       "codes": [
         "30QE",
         "30ZH",
@@ -587,13 +822,195 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       ]
     },
     {
+      "edge": "santa-sabina|trebol",
+      "routes": 4,
+      "codes": [
+        "60XL",
+        "60YK",
+        "60ZM",
+        "63IG"
+      ]
+    },
+    {
+      "edge": "aeropuerto|centro",
+      "routes": 3,
+      "codes": [
+        "44AB",
+        "44EU",
+        "63LB"
+      ]
+    },
+    {
+      "edge": "barrio-norte|santa-sabina",
+      "routes": 3,
+      "codes": [
+        "43JT",
+        "60ZM",
+        "63IG"
+      ]
+    },
+    {
+      "edge": "cerro-verde|penco",
+      "routes": 3,
+      "codes": [
+        "17AW",
+        "17MC",
+        "62HM"
+      ]
+    },
+    {
+      "edge": "chiguayante|lorenzo-arenas",
+      "routes": 3,
+      "codes": [
+        "12QA",
+        "12RB",
+        "81SC"
+      ]
+    },
+    {
+      "edge": "lomas-coloradas|san-pedro-costa",
+      "routes": 3,
+      "codes": [
+        "20NF",
+        "22RC",
+        "23CH"
+      ]
+    },
+    {
+      "edge": "bicentenario|centro",
+      "routes": 2,
+      "codes": [
+        "23CH",
+        "24TR"
+      ]
+    },
+    {
+      "edge": "bicentenario|san-pedro",
+      "routes": 2,
+      "codes": [
+        "23CH",
+        "24TR"
+      ]
+    },
+    {
+      "edge": "centro|lonco",
+      "routes": 2,
+      "codes": [
+        "72JW",
+        "72ZK"
+      ]
+    },
+    {
+      "edge": "colon-hualpen|trebol",
+      "routes": 2,
+      "codes": [
+        "40GN",
+        "41QV"
+      ]
+    },
+    {
+      "edge": "parque-empresarial|talcahuano",
+      "routes": 2,
+      "codes": [
+        "12QA",
+        "12RB"
+      ]
+    },
+    {
+      "edge": "aeropuerto|santa-sabina",
+      "routes": 1,
+      "codes": [
+        "60ZM"
+      ]
+    },
+    {
+      "edge": "candelaria|juan-pablo-ii",
+      "routes": 1,
+      "codes": [
+        "23AQ"
+      ]
+    },
+    {
+      "edge": "centro|hualpencillo",
+      "routes": 1,
+      "codes": [
+        "65FS"
+      ]
+    },
+    {
+      "edge": "centro|palomares",
+      "routes": 1,
+      "codes": [
+        "72ZK"
+      ]
+    },
+    {
+      "edge": "cerro-verde|lirquen",
+      "routes": 1,
+      "codes": [
+        "62HM"
+      ]
+    },
+    {
+      "edge": "condores|hualpencillo",
+      "routes": 1,
+      "codes": [
+        "02AD"
+      ]
+    },
+    {
+      "edge": "higueras|trebol",
+      "routes": 1,
+      "codes": [
+        "11EQ"
+      ]
+    },
+    {
       "edge": "hualpencillo|lenga",
+      "routes": 1,
       "codes": [
         "71ZI"
       ]
     },
     {
+      "edge": "hualpencillo|trebol",
+      "routes": 1,
+      "codes": [
+        "42FW"
+      ]
+    },
+    {
+      "edge": "juan-pablo-ii|lorenzo-arenas",
+      "routes": 1,
+      "codes": [
+        "23AQ"
+      ]
+    },
+    {
+      "edge": "km-10|palomares",
+      "routes": 1,
+      "codes": [
+        "70G",
+        "70I"
+      ]
+    },
+    {
+      "edge": "lenga|parque-empresarial",
+      "routes": 1,
+      "codes": [
+        "71ZI"
+      ]
+    },
+    {
+      "edge": "san-vicente|tumbes",
+      "routes": 1,
+      "codes": [
+        "10CP"
+      ]
+    },
+    {
       "edge": "talcahuano|tumbes",
+      "routes": 1,
       "codes": [
         "10TK"
       ]
@@ -610,8 +1027,10 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
           "santa-juana",
           "patagual",
           "san-pedro",
+          "juan-pablo-ii",
           "lorenzo-arenas",
-          "centro"
+          "centro",
+          "barrio-norte"
         ]
       ],
       "termini": [
@@ -636,9 +1055,11 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
           "lomas-coloradas",
           "san-pedro-costa",
           "diagonal",
+          "juan-pablo-ii",
           "lorenzo-arenas",
           "centro",
-          "collao"
+          "collao",
+          "palomares"
         ]
       ],
       "termini": [
@@ -674,13 +1095,8 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
           "node": "tome",
           "codes": [
             "401",
+            "401Y",
             "421"
-          ]
-        },
-        {
-          "node": "lirquen",
-          "codes": [
-            "401Y"
           ]
         },
         {
@@ -690,6 +1106,64 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
           ]
         }
       ]
+    }
+  ],
+  "interchanges": [
+    {
+      "node": "centro",
+      "station": "Concepción"
+    },
+    {
+      "node": "lorenzo-arenas",
+      "station": "Lorenzo Arenas"
+    },
+    {
+      "node": "colon-hualpen",
+      "station": "UTF Santa María"
+    },
+    {
+      "node": "condores",
+      "station": "Los Cóndores"
+    },
+    {
+      "node": "higueras",
+      "station": "Higueras"
+    },
+    {
+      "node": "talcahuano",
+      "station": "Mercado de Talcahuano"
+    },
+    {
+      "node": "chiguayante",
+      "station": "Chiguayante"
+    },
+    {
+      "node": "leonera",
+      "station": "La Leonera"
+    },
+    {
+      "node": "hualqui",
+      "station": "Hualqui"
+    },
+    {
+      "node": "san-pedro",
+      "station": "Juan Pablo II"
+    },
+    {
+      "node": "diagonal",
+      "station": "Diagonal Bío-Bío"
+    },
+    {
+      "node": "san-pedro-costa",
+      "station": "Costa Mar"
+    },
+    {
+      "node": "lomas-coloradas",
+      "station": "Lomas Coloradas"
+    },
+    {
+      "node": "coronel",
+      "station": "Coronel"
     }
   ],
   "biotren": {
@@ -723,5 +1197,55 @@ export const NETWORK_DIAGRAM: NetworkDiagramData = {
       "Laguna Quiñenco",
       "Coronel"
     ]
-  }
+  },
+  "bridges": [
+    {
+      "id": "industrial",
+      "codes": []
+    },
+    {
+      "id": "juan-pablo-ii",
+      "codes": [
+        "201",
+        "302",
+        "304",
+        "23AQ"
+      ]
+    },
+    {
+      "id": "ferroviario",
+      "codes": []
+    },
+    {
+      "id": "llacolen",
+      "codes": [
+        "20JL",
+        "20NF",
+        "20TM",
+        "20VA",
+        "20ZW",
+        "21QB",
+        "22JO",
+        "22KD",
+        "22RC",
+        "22SN",
+        "22XE",
+        "23BS",
+        "23EV",
+        "23LP",
+        "23NT",
+        "24MF",
+        "24TR",
+        "40GN",
+        "63IG"
+      ]
+    },
+    {
+      "id": "bicentenario",
+      "codes": [
+        "23CH",
+        "24TR"
+      ]
+    }
+  ]
 };

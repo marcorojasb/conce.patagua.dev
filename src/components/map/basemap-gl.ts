@@ -3,16 +3,17 @@
 // la tierra del fondo. Leaflet sigue mandando en gestos, zoom y capas: el mapa
 // GL no es interactivo y solo copia el encuadre.
 //
-// El puente es propio y sigue la misma receta que L.Canvas, donde se dibujan
-// recorridos, paraderos y micros, para que el fondo y lo de encima se muevan
-// igual en cada cuadro:
-// - Mientras dura un gesto (pellizco, rueda, flyTo) el canvas GL no se vuelve
-//   a dibujar en cada cuadro: se escala y traslada por CSS con la misma cuenta
-//   que Leaflet aplica a sus canvas, en el mismo evento y el mismo cuadro.
-// - Cada tanto, y siempre al terminar, se redibuja de una vez: se reubica el
-//   contenedor, se mueve la cámara y MapLibre dibuja en el acto (redraw), todo
-//   en la misma tarea. El navegador nunca pinta el contenedor nuevo con el
-//   dibujo viejo ni al revés.
+// El puente es propio y se mueve en el mismo evento y el mismo cuadro que los
+// canvas de recorridos, paraderos y micros (live-zoom.ts), para que el fondo y
+// lo de encima vayan juntos:
+// - Mientras dura un zoom (pellizco, botones, flyTo) se redibuja en cada
+//   cuadro, si el aparato alcanza (FramePace). Si no, se redibuja cada tanto y
+//   entremedio se escala y traslada por CSS con la misma cuenta de los canvas.
+// - Al arrastrar se mueve con el mapa y se redibuja cada PAN_RENDER_MS, para
+//   llenar los bordes.
+// - Cada dibujo es de una vez: se reubica el contenedor, se mueve la cámara y
+//   MapLibre dibuja en el acto (redraw), todo en la misma tarea. El navegador
+//   nunca pinta el contenedor nuevo con el dibujo viejo ni al revés.
 // Con @maplibre/maplibre-gl-leaflet, que se usaba antes, la cámara GL saltaba
 // en cada evento pero MapLibre dibujaba uno o más cuadros después, mientras
 // las capas de Leaflet ya estaban escaladas: en el celular, al pellizcar, las
@@ -29,6 +30,7 @@
 // Distancia al paradero y Áreas verdes entran igual: sus zonas son una fuente más del estilo.
 
 import L from 'leaflet';
+import { basemapPace } from '@/components/map/live-zoom';
 import { Map as GlMap, setWorkerUrl, type VectorTileSource } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { FeatureCollection } from 'geojson';
@@ -39,11 +41,11 @@ import type { Theme } from '@/types/transport';
 setWorkerUrl(workerUrl);
 
 /**
- * Durante un gesto el fondo se redibuja a lo más cada esto; entremedio se
- * mueve por CSS con el resto del mapa (le sobra un 10 % por lado). 200 ms es
- * lo mismo que espera Leaflet para pedir teselas al arrastrar.
+ * Al arrastrar, el fondo se redibuja a lo más cada esto; entremedio se mueve
+ * con el resto del mapa (le sobra un 10 % por lado). 200 ms es lo mismo que
+ * espera Leaflet para pedir teselas al arrastrar.
  */
-const GESTURE_RENDER_MS = 200;
+const PAN_RENDER_MS = 200;
 /** Lo que sobra por lado, como el padding de L.Canvas. */
 const PADDING = 0.1;
 /** Con 3x el canvas pesa el doble que con 2x y en pantalla no se nota. */
@@ -53,7 +55,6 @@ const TRAFFIC_CHECK_MS = 60_000;
 
 /** Lo que usa esta capa de las tripas de L.Map (no está en los tipos públicos). */
 interface MapInternals {
-  _animatingZoom?: boolean;
   _getNewPixelOrigin(center: L.LatLng, zoom: number): L.Point;
 }
 
@@ -148,9 +149,9 @@ class BasemapGlLayer extends L.Layer {
 
   getEvents(): Record<string, L.LeafletEventHandlerFn> {
     return {
+      zoomstart: () => basemapPace.begin(performance.now()),
       move: this.onViewChange,
       zoom: this.onViewChange,
-      zoomanim: this.onZoomAnim as L.LeafletEventHandlerFn,
       // moveend llega tras zoomend y tras viewreset: un solo dibujo al final.
       moveend: this.draw,
       resize: this.draw,
@@ -202,22 +203,23 @@ class BasemapGlLayer extends L.Layer {
     this.gl?.getSource<VectorTileSource>(TRAFFIC_SOURCE)?.setTiles([next]);
   };
 
-  /** Pellizco, arrastre o cuadro de flyTo: el canvas sigue por CSS y se redibuja cada tanto. */
+  /** Un cuadro de zoom o de arrastre. */
   private readonly onViewChange = () => {
     const map = this._map;
-    if (!map || (map as unknown as MapInternals)._animatingZoom) return;
+    if (!map) return;
+    const zooming = map.getZoom() !== this.drawnZoom;
+    if (zooming && basemapPace.ready(performance.now())) {
+      this.draw();
+      return;
+    }
     this.follow(map.getCenter(), map.getZoom());
     // Siempre en una tarea aparte: al cerrar un zoom llega moveend en la misma
     // tarea y dibuja una sola vez.
     if (!this.timer) {
-      const wait = Math.max(0, GESTURE_RENDER_MS - (performance.now() - this.lastDraw));
+      const now = performance.now();
+      const wait = zooming ? basemapPace.wait(now) : Math.max(0, PAN_RENDER_MS - (now - this.lastDraw));
       this.timer = window.setTimeout(this.draw, wait);
     }
-  };
-
-  /** Zoom animado (botones, rueda, doble toque, fin del pellizco): transición CSS hacia el destino. */
-  private readonly onZoomAnim = (e: L.ZoomAnimEvent) => {
-    this.follow(e.center, e.zoom);
   };
 
   /** Escala y traslada el canvas ya dibujado para que calce con el encuadre (center, zoom). */
@@ -238,24 +240,28 @@ class BasemapGlLayer extends L.Layer {
     const map = this._map;
     const gl = this.gl;
     const container = this.container;
-    // Durante la transición CSS del zoom manda la transición; moveend la cierra.
-    if (!map || !gl || !container || (map as unknown as MapInternals)._animatingZoom) return;
-    this.lastDraw = performance.now();
+    if (!map || !gl || !container) return;
+    const start = performance.now();
+    this.lastDraw = start;
     const size = this.sizeContainer(map);
+    const pad = size.subtract(map.getSize()).divideBy(2);
+    const topLeft = map.containerPointToLayerPoint(pad.multiplyBy(-1)).round();
+    L.DomUtil.setPosition(container, topLeft);
+    // Al cerrar un zoom, el último cuadro ya lo dibujó como queda.
+    const origin = topLeft.add(map.getPixelOrigin());
+    if (map.getZoom() === this.drawnZoom && origin.equals(this.drawnOrigin) && size.equals(this.drawnSize)) return;
     if (!size.equals(this.drawnSize)) {
       this.drawnSize = size;
       gl.resize();
     }
-    const pad = size.subtract(map.getSize()).divideBy(2);
-    const topLeft = map.containerPointToLayerPoint(pad.multiplyBy(-1)).round();
-    L.DomUtil.setPosition(container, topLeft);
     // El centro del contenedor, no el del mapa: así el redondeo de topLeft no corre el dibujo.
     const center = map.layerPointToLatLng(topLeft.add(size.divideBy(2)));
     const zoom = map.getZoom();
     gl.jumpTo({ center: [center.lng, center.lat], zoom: zoom - 1 });
     gl.redraw();
-    this.drawnOrigin = topLeft.add(map.getPixelOrigin());
+    this.drawnOrigin = origin;
     this.drawnZoom = zoom;
+    basemapPace.drew(start, performance.now());
   };
 
   /** El contenedor cubre el mapa más PADDING por lado, en píxeles enteros. */

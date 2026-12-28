@@ -21,15 +21,26 @@
 // (src/data/fleets.ts) sus salidas se ralean hasta caber, y la 201 usa todos
 // los días la lista del operador, en feriado la de los festivos (ver
 // src/realtime/schedule-index.ts). Donde el GPS midió cada cuánto pasan
-// (/api/frequency), las salidas de los días de ese tipo van a ese intervalo
-// (src/lib/measured-departures.ts).
+// (/api/frequency), las salidas de los días de ese tipo van a ese intervalo y
+// con la duración del viaje que midió; los sentidos de micro que el GPS nunca
+// midió (la 302 y la 304, que la fuente no sigue) van con el programa
+// corregido por lo que el GPS mide en el resto de la red
+// (src/lib/measured-departures.ts). Entre la salida y la llegada, cada micro
+// avanza tramo a tramo al ritmo medido en la última hora (/api/speeds,
+// src/realtime/estimate-advance.ts); sin velocidades al día, pareja.
 
 import { useEffect, useSyncExternalStore } from 'react';
+import { knownFleetOfRoute } from '@/data/fleets';
 import { OPERATOR_TIMETABLES } from '@/data/operator-timetables';
 import { ROUTES_BY_ID } from '@/data/routes';
 import { WEEKDAYS_OF_DAY_TYPE, withMeasuredFrequency } from '@/lib/measured-departures';
+import { measuredDirectionWindow } from '@/lib/measured-edges';
+import type { BusSpeeds } from '@/lib/bus-speeds';
 import { simulationCounts, type SimulationCounting } from '@/lib/micros-meta';
+import { gtfsStopPlace } from '@/lib/stop-index';
+import { distanceAtTime, timeProfile } from '@/realtime/estimate-advance';
 import type { MeasuredFrequency } from '@/realtime/frequency';
+import { usableSpeeds } from '@/realtime/gps-ahead';
 import { capToKnownFleets, loadHolidaySchedules, loadScheduleIndex } from '@/realtime/schedule-index';
 import { computeActiveVehicles, type SimulationRouteInput } from '@/realtime/simulated-vehicles';
 import type { RouteSchedule, SimulatedVehicle } from '@/types/transport';
@@ -43,9 +54,19 @@ export interface SimulationStatus {
   count: number;
   /** Las mismas, por recorrido. */
   byRoute: ReadonlyMap<string, number>;
+  /** De esas, las que no salen con lo medido en su sentido (`simulationCounts`). */
+  unmeasured: number;
+  unmeasuredByRoute: ReadonlyMap<string, number>;
 }
 
-const IDLE_STATUS: SimulationStatus = { loading: false, error: null, count: 0, byRoute: new Map() };
+const IDLE_STATUS: SimulationStatus = {
+  loading: false,
+  error: null,
+  count: 0,
+  byRoute: new Map(),
+  unmeasured: 0,
+  unmeasuredByRoute: new Map(),
+};
 
 function sameCounts(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
   if (a.size !== b.size) return false;
@@ -55,6 +76,7 @@ function sameCounts(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, numbe
 
 let vehicles: SimulatedVehicle[] = [];
 let status = IDLE_STATUS;
+let currentSpeeds: BusSpeeds | null = null;
 let schedules: SimulationSchedules | null = null;
 let schedulePromise: Promise<SimulationSchedules> | null = null;
 const vehicleListeners = new Set<(vehicles: SimulatedVehicle[]) => void>();
@@ -65,6 +87,8 @@ export interface SimulationSchedules {
   schedules: Record<string, RouteSchedule>;
   /** Las claves que salen al intervalo medido por el GPS en los días de la medición (withMeasuredSchedules). */
   measured?: ReadonlySet<string>;
+  /** Las claves sin medición propia que salen con el programa corregido por la red (withMeasuredSchedules). */
+  corrected?: ReadonlySet<string>;
   /** Lo que vale en un feriado (holidaySchedulesOf: el domingo en Transapp, la lista de los festivos en la 201; el Biotrén según EFE), raleado igual. */
   holidaySchedules: Record<string, RouteSchedule>;
 }
@@ -93,6 +117,19 @@ function measuredKeyOf(scheduleKey: string): string | null {
   return route ? `${route.code}${scheduleKey.slice(hash)}` : null;
 }
 
+/**
+ * Entra a la corrección de la red (y la recibe) un sentido de micro con el
+ * programa de la DTPR tal cual: no los de una flota conocida, que ya se
+ * ralean a sus buses, ni los que tienen lista del operador.
+ */
+function correctsWithNetwork(scheduleKey: string): boolean {
+  if (OPERATOR_KEYS.has(scheduleKey)) return false;
+  const hash = scheduleKey.lastIndexOf('#');
+  if (hash <= 0) return false;
+  const routeId = scheduleKey.slice(0, hash);
+  return ROUTES_BY_ID.get(routeId)?.type === 'micro' && knownFleetOfRoute(routeId) == null;
+}
+
 const measuredCache = new WeakMap<SimulationSchedules, WeakMap<MeasuredFrequency, SimulationSchedules>>();
 
 /**
@@ -106,15 +143,29 @@ export function withMeasuredSchedules(loaded: SimulationSchedules, frequency: Me
   if (!byFrequency) measuredCache.set(loaded, (byFrequency = new WeakMap()));
   let out = byFrequency.get(frequency);
   if (!out) {
-    const schedules = withMeasuredFrequency(loaded.schedules, frequency, measuredKeyOf, WEEKDAYS_OF_DAY_TYPE[frequency.dayType], OPERATOR_KEYS);
-    const holidaySchedules =
+    const windowOf = (code: string): [number, number] | null => {
+      const window = measuredDirectionWindow(frequency, code, gtfsStopPlace);
+      return window ? [window.firstSeen, window.lastSeen] : null;
+    };
+    const weekdays = withMeasuredFrequency(
+      loaded.schedules,
+      frequency,
+      measuredKeyOf,
+      WEEKDAYS_OF_DAY_TYPE[frequency.dayType],
+      OPERATOR_KEYS,
+      correctsWithNetwork,
+      windowOf,
+    );
+    const holidays =
       frequency.dayType === 2
-        ? withMeasuredFrequency(loaded.holidaySchedules, frequency, measuredKeyOf, [0, 1, 2, 3, 4, 5, 6], OPERATOR_KEYS)
-        : loaded.holidaySchedules;
-    const measured = new Set<string>();
-    for (const key of Object.keys(schedules)) if (schedules[key] !== loaded.schedules[key]) measured.add(key);
-    for (const key of Object.keys(holidaySchedules)) if (holidaySchedules[key] !== loaded.holidaySchedules[key]) measured.add(key);
-    out = { schedules, holidaySchedules, measured };
+        ? withMeasuredFrequency(loaded.holidaySchedules, frequency, measuredKeyOf, [0, 1, 2, 3, 4, 5, 6], OPERATOR_KEYS, correctsWithNetwork, windowOf)
+        : null;
+    out = {
+      schedules: weekdays.schedules,
+      holidaySchedules: holidays?.schedules ?? loaded.holidaySchedules,
+      measured: new Set([...weekdays.measured, ...(holidays?.measured ?? [])]),
+      corrected: new Set([...weekdays.corrected, ...(holidays?.corrected ?? [])]),
+    };
     byFrequency.set(frequency, out);
   }
   return out;
@@ -125,7 +176,9 @@ function setStatus(next: SimulationStatus): void {
     next.loading === status.loading &&
     next.error === status.error &&
     next.count === status.count &&
-    sameCounts(next.byRoute, status.byRoute)
+    next.unmeasured === status.unmeasured &&
+    sameCounts(next.byRoute, status.byRoute) &&
+    sameCounts(next.unmeasuredByRoute, status.unmeasuredByRoute)
   ) {
     return;
   }
@@ -173,6 +226,17 @@ interface Options {
   frequency?: MeasuredFrequency | null;
   /** Qué sentidos calcular en cada tic (map-vehicle-feed.ts: los sin GPS); sin ella, todos. */
   filter?: (route: SimulationRouteInput) => boolean;
+  /** Velocidades de la última hora por tramo (useBusSpeeds): el ritmo con que avanzan; sin ellas, parejo. */
+  speeds?: BusSpeeds | null;
+}
+
+/** Cómo avanza un sentido con estas velocidades: por tramos si tiene alguno medido; si no, null (parejo). */
+function advanceWith(speeds: BusSpeeds | null): ((route: SimulationRouteInput) => ((elapsed: number) => number) | null) | undefined {
+  if (!speeds) return undefined;
+  return (route) => {
+    const profile = route.direction ? timeProfile(route.direction, speeds) : null;
+    return profile ? (elapsed) => distanceAtTime(profile, elapsed) : null;
+  };
 }
 
 /**
@@ -180,7 +244,11 @@ interface Options {
  * vez. Con la pestaña oculta no calcula: al volver a la vista calcula en el
  * acto y retoma el tic.
  */
-export function useSimulationControl({ enabled, routes, counting, retryKey = 0, frequency = null, filter }: Options): void {
+export function useSimulationControl({ enabled, routes, counting, retryKey = 0, frequency = null, filter, speeds = null }: Options): void {
+  // Las velocidades cambian cada 5 min: el tic las lee sin volver a empezar.
+  useEffect(() => {
+    currentSpeeds = speeds;
+  }, [speeds]);
   useEffect(() => {
     if (!enabled) {
       publish([], counting);
@@ -191,9 +259,14 @@ export function useSimulationControl({ enabled, routes, counting, retryKey = 0, 
     const tick = () => {
       if (schedules) {
         const current = withMeasuredSchedules(schedules, frequency);
-        const active = computeActiveVehicles(new Date(), filter ? routes.filter(filter) : routes, current.schedules, current.holidaySchedules);
+        const now = new Date();
+        const advance = advanceWith(usableSpeeds(currentSpeeds, now.getTime()));
+        const active = computeActiveVehicles(now, filter ? routes.filter(filter) : routes, current.schedules, current.holidaySchedules, advance);
         // La medición es del tipo de día de servicio de ahora: de madrugada, el de ayer, que es el que corre.
-        if (current.measured?.size) for (const vehicle of active) if (current.measured.has(vehicle.scheduleId)) vehicle.measured = true;
+        for (const vehicle of active) {
+          if (current.measured?.has(vehicle.scheduleId)) vehicle.estimate = 'measured';
+          else if (current.corrected?.has(vehicle.scheduleId)) vehicle.estimate = 'corrected';
+        }
         publish(active, counting);
       }
     };

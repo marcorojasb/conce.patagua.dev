@@ -12,6 +12,7 @@ import { buildApproach } from '@/lib/nearby-approach';
 import { liveStopCode, onlyUntrackedLines } from '@/realtime/live-arrivals';
 import { mapVehicleFeed, simulates } from '@/realtime/map-vehicle-feed';
 import { serviceMoment, useMeasuredFrequency } from '@/realtime/frequency';
+import { useBusSpeeds } from '@/realtime/segment-speeds';
 import { buildSimulationRoutes } from '@/realtime/simulated-vehicles';
 import { useSimulationControl } from '@/realtime/use-simulated-vehicles';
 import type { MapFocus, MicrosMode, Selection, SimulationScope } from '@/types/ui-contracts';
@@ -84,6 +85,8 @@ export function useVehicleSources({
   const onRetrySchedule = useCallback(() => setScheduleRetryKey((k) => k + 1), []);
   // Cada cuánto pasan según el GPS: las estimadas de los sentidos sin GPS salen a ese intervalo.
   const frequency = useMeasuredFrequency(micros === 'on' ? serviceMoment(new Date()).dayType : null);
+  // Y avanzan al ritmo de la última hora por tramo (la misma foto que usan las micros con GPS).
+  const speeds = useBusSpeeds(micros === 'on');
   // Solo los sentidos sin GPS (simulates): con GPS, el mapa dibuja las del GPS.
   useSimulationControl({
     enabled: micros === 'on',
@@ -92,6 +95,7 @@ export function useVehicleSources({
     retryKey: scheduleRetryKey,
     frequency,
     filter: simulates,
+    speeds,
   });
 
   // GPS: los mismos recorridos que la simulación (en "Toda la red", todos),

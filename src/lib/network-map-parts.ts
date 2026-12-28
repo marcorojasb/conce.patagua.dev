@@ -3,7 +3,6 @@
 // puntos del afiche. Lo usan scripts/build-network-map.ts y su prueba; el
 // wiki lee solo el resultado (network-map.generated.ts).
 
-import { MIN_CORRIDOR_ROUTES } from '../data/network-diagram-layout.ts';
 import { BUNDLE_RADIUS_KM, CENTRO_FLOW_CELL, CENTRO_FLOW_RADIUS, CENTRO_INSET, CENTRO_ZONE, FLOW_CELL, FLOW_RADIUS_KM, MAP_GRAPH, MAP_LENS, MAP_STRAIGHTEN } from '../data/network-map-layout.ts';
 import { PIPE_TIERS } from '../brand/network-diagram.ts';
 import { bundleLines, corridorGraph, densify, insetProjector, lensLength, lensProjector, simplifyPoints, smoothAlong, smoothPoints, type LatLng, type Point } from './network-map-flow.ts';
@@ -15,6 +14,12 @@ export interface MapRouteInput {
 }
 
 const isInterurban = (r: MapRouteInput) => r.network?.startsWith('Interurbano') === true;
+/**
+ * Se dibuja toda calle por donde va al menos un recorrido urbano (fina si son
+ * pocos), como los tramos del esquemático: con un mínimo mayor, un recorrido
+ * quedaba a pedazos donde la calle siguiente tenía uno menos.
+ */
+const MIN_CORRIDOR_ROUTES = 1;
 /**
  * Saca las vueltas cortas de un trazado (una manzana en el terminal, un
  * retorno): si el trazado vuelve a pasar a menos de `near` puntos de donde
@@ -118,7 +123,8 @@ interface PartsStyle {
 function partsFor(routes: readonly MapRouteInput[], project: (p: LatLng) => Point, style: PartsStyle) {
   const urban = routes.filter((r) => !isInterurban(r));
   const k = style.straighten;
-  const traces = urban.flatMap((r) => r.directions.map((d) => ({ code: r.code, points: d.path.map(project) })));
+  // Cada sentido cuenta aparte: el ancho de una calle es cuántos la hacen hacia el lado que más tiene.
+  const traces = urban.flatMap((r) => r.directions.map((d, i) => ({ code: `${r.code}#${i}`, points: d.path.map(project) })));
   // Enderezado: los trazados de un mismo corredor se juntan en una línea y se simplifican.
   // Se suaviza igual a todos (sin Douglas-Peucker por trazado, que elige vértices
   // distintos en cada uno y deja bordes con dientes donde se superponen).

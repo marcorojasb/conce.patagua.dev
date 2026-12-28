@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import type { LiveArrivalsSnapshot } from '@/hooks/use-live-arrivals';
 import type { LayerLoadStatus, LayerStatusControls } from '@/lib/layer-load-status';
 import type { FareKind } from '@/lib/fares';
+import type { RouteMode } from '@/lib/route-labels';
 import type { JourneyOrder } from '@/lib/journey-order';
 import type { JourneyClock, PlannerWhen } from '@/lib/journey-when';
 import type { Journey, JourneyPlan } from '@/lib/journeys';
@@ -141,11 +142,25 @@ export interface FloatingInfoPanelProps {
    * antes de la "×"; se ocultan con la hoja asomada. Usan `SHEET_TOOL`.
    */
   headerTools?: ReactNode;
+  /** El ícono delante del título (las herramientas: el mismo de su botón en la columna del mapa). */
+  titleIcon?: ReactNode;
+  /**
+   * Hasta dos acciones al lado del título (`TitleActions`) y no en su fila: en una
+   * ficha con pestañas, la fila de acciones más las pestañas dejaban el contenido
+   * bajo el borde del teléfono.
+   */
+  titleActions?: ReactNode;
   /**
    * Qué hay en la primera línea del eyebrow: texto (16 px, por defecto) o la
    * insignia de una línea (30 px). Los íconos se centran en esa línea.
    */
   eyebrowLine?: 'text' | 'badge';
+  /**
+   * El dato de ahora en un renglón (la próxima llegada, si la línea anda): solo
+   * con la hoja asomada en el teléfono, donde el contenido no se ve. A media
+   * altura lo dice el contenido y no se repite.
+   */
+  summary?: ReactNode;
   children: ReactNode;
   className?: string;
   contentClassName?: string;
@@ -173,6 +188,8 @@ export interface MapVehicle {
   color: string;
   /** Letrero del sentido ("30E", "L1"). */
   code: string;
+  /** Medio de su línea: el pictograma que lleva a media distancia (por omisión, micro urbana). */
+  mode?: RouteMode;
   /** Solo GPS: posición con más de GPS_STALE_AFTER_MS. Siempre false en estimadas. */
   stale: boolean;
   /** Solo GPS: bus con acceso universal según la fuente; lleva el símbolo de accesibilidad a todo zoom. */
@@ -218,16 +235,15 @@ export interface VehicleFeed {
 }
 
 /**
- * Forma y rótulo de cada tipo de micro, compartidos por el canvas, la leyenda
- * y la interfaz. Lo dibuja map-paint.ts (los colores salen de MAP_THEME):
- * estimada = círculo plano con aro blanco (la insignia de siempre); GPS =
- * cuadrado con anillo verde separado y sombra; GPS viejo = cuadrado
- * desteñido con flecha hueca y anillo ámbar cortado.
+ * Forma y rótulo de cada tipo de micro, compartidos por el canvas, la leyenda y
+ * la interfaz. La dibuja vehicle-symbol.ts: siempre la misma gota del color de
+ * su línea con la punta hacia donde va; llena con GPS, hueca la estimada y
+ * desteñida con un punto ámbar la del dato viejo.
  */
 export const VEHICLE_STYLE = {
-  estimate: { shape: 'circle', label: 'Micro estimada' },
-  gps: { shape: 'square', label: 'Micro con GPS en vivo' },
-  gpsStale: { shape: 'square-hollow-arrow', label: 'GPS de hace más de 2 min' },
+  estimate: { shape: 'hollow', label: 'Micro estimada' },
+  gps: { shape: 'filled', label: 'Micro con GPS en vivo' },
+  gpsStale: { shape: 'faded-dot', label: 'GPS de hace más de 2 min' },
   /** Estela punteada desde el último GPS: la micro avanzó a la velocidad medida del tramo (gps-ahead.ts). */
   gpsAhead: { shape: 'dotted-trail', label: 'avance estimado' },
   dimmedAlpha: 0.25,
@@ -338,6 +354,8 @@ export interface GpsLineStatus {
   vehicles: number;
   /** Estimadas que el mapa dibuja de la línea (sentidos sin GPS). */
   estimated?: number;
+  /** De esas, las que no salen con lo medido en su sentido («sin medición»). */
+  unmeasured?: number;
   /** 'no-gps' con micros listadas cuyo GPS pasó de 5 min: edad de la señal más reciente. */
   lastSignalAgeMs?: number;
 }
@@ -353,6 +371,11 @@ export interface GpsModeView {
   vehicles: number;
   /** Estimadas que dibuja el mapa (sentidos sin GPS y líneas que la fuente no sigue). */
   estimated: number;
+  /**
+   * De esas, las que no salen con lo medido en su sentido (programa corregido
+   * por la red, programa, itinerario o lista del operador).
+   */
+  unmeasured: number;
   stale: number;
   /** El GPS no está para nadie (la fuente no responde o el recolector no lo recibe): todo va estimado. */
   sourceDown: boolean;
@@ -360,14 +383,26 @@ export interface GpsModeView {
 
 // ── Controles sobre el mapa (dueño: C; los usa A) ───────────────────────────
 
+/** Las puertas del mapa vacío (src/components/start-points.tsx). */
+export interface StartActions {
+  /** Abre la barra de recorridos; sin ella, la barra ya está a la vista. */
+  onOpenLines?: () => void;
+  onShowStops: () => void;
+  onOpenPlanner: () => void;
+  /** Las micros de toda la red; sin ella, ya están puestas. */
+  onShowAll?: () => void;
+  onSelectRoute: (id: string) => void;
+  onSelectStop: (id: string) => void;
+}
+
 export interface MicrosControlProps {
   mode: MicrosMode;
   onModeChange: (mode: MicrosMode) => void;
   scope: SimulationScope;
   onScopeChange: (scope: SimulationScope) => void;
   gps: GpsModeView;
-  /** "Elegir líneas": abre la lista de recorridos. */
-  onOpenLines: () => void;
+  /** Por dónde partir mientras no hay líneas en el mapa; sin ella (una ficha o la tarjeta de inicio a la vista), la barra no va. */
+  start?: StartActions;
   /**
    * Solo la fila de las cifras, sin el resto ni los avisos: en un teléfono
    * con una ficha abierta queda poco mapa a la vista.
@@ -435,7 +470,7 @@ export interface MapLayerControlProps {
 
 export interface WelcomeCardProps {
   onSearch: () => void;
-  onShowStops: () => void;
+  start: StartActions;
   onDismiss: () => void;
 }
 
@@ -443,6 +478,8 @@ export interface WelcomeCardProps {
 
 export interface SidebarProps {
   open: boolean;
+  /** En el teléfono: un diálogo sobre el mapa (App deja inerte lo de atrás). */
+  modal: boolean;
   onClose: () => void;
   routes: readonly Route[];
   /** En el mapa (sin aplicar el filtro de horario), en orden de agregado. */
@@ -457,6 +494,8 @@ export interface SidebarProps {
   selectedRouteId: string | null;
   onSelectRoute: (id: string) => void;
   onSelectStop: (id: string) => void;
+  /** «+N paraderos»: el buscador del visor con lo escrito. */
+  onSearchAll: (query: string) => void;
   onlyOperatingNow: boolean;
   onToggleOnlyOperatingNow: () => void;
   onOpenPlanner: () => void;
@@ -474,6 +513,10 @@ export interface HeaderProps {
   onSelectPlace: (place: { kind: 'poi' | 'terminal'; id: string }) => void;
   commandOpen: boolean;
   onCommandOpenChange: (open: boolean) => void;
+  /** Lo que el buscador trae escrito al abrirse desde «+N paraderos» de la barra (otro objeto cada vez). */
+  commandSeed: { query: string } | null;
+  /** Con la barra abierta como diálogo en el teléfono. */
+  inert?: boolean;
 }
 
 export interface RouteDetailSheetProps {
@@ -640,8 +683,8 @@ export interface FloatingToolsPanelProps {
   tool: ToolId;
   chrome: SurfaceChrome;
   planner: PlannerPanelProps;
-  /** "Mostrar N recorridos": los agrega y deja el panel abierto (aviso con Deshacer). */
-  onShowOperatorRoutes: (operator: string) => void;
+  /** La casilla de un operador: pone o quita del mapa todos sus recorridos y deja el panel abierto (aviso con Deshacer). */
+  onSetOperatorVisible: (operator: string, visible: boolean) => void;
   onSelectRoute: (id: string) => void;
   visibleRouteIds: readonly string[];
   theme: Theme;

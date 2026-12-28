@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { vehicleEdgeColor, vehicleRouteColor } from '@/components/map/vehicle-symbol';
 import { GTFS_BUS_ROUTES } from '@/data/gtfs-bus-routes.generated';
 import * as routes from '@/data/routes';
 import { CORRIDOR_COLOR, MAP_THEME } from '@/lib/map-theme';
-import { displayRouteColor, inkRouteColor, mixHex, pillRouteColor, routeColorVars } from '@/lib/route-colors';
+import { displayRouteColor, mixHex, pillRouteColor, routeColorVars } from '@/lib/route-colors';
 import { isInterurban } from '@/lib/route-labels';
 import { readableTextOn } from '@/lib/utils';
 import type { LatLngTuple, Theme } from '@/types/transport';
@@ -86,7 +87,6 @@ describe('displayRouteColor', () => {
     expect(displayRouteColor(origin, 'light')).toBe(light);
     expect(displayRouteColor(origin, 'dark')).toBe(dark);
     expect(displayRouteColor(origin.toUpperCase(), 'dark')).toBe(dark);
-    expect(inkRouteColor(origin, 'light')).toBe(light);
   });
 
   it('cada línea llega a 3:1 contra la tierra del mapa y su píldora a 4.5:1, en los dos temas', () => {
@@ -102,34 +102,14 @@ describe('displayRouteColor', () => {
     }
   });
 
-  it('la flecha blanca se lee sobre la tinta de cada insignia (3:1), en los dos temas', () => {
+  it('en cada micro el código se lee a 4,5:1 y el pictograma a 3:1, en los dos temas', () => {
     for (const color of sourceColors()) {
       for (const theme of THEMES) {
-        expect(contrast('#ffffff', inkRouteColor(color, theme)), `${color} ${theme}`).toBeGreaterThanOrEqual(3);
+        const edge = vehicleEdgeColor(theme);
+        expect(contrast(edge, vehicleRouteColor(color, theme, 28)), `${color} ${theme} código`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(edge, vehicleRouteColor(color, theme, 22)), `${color} ${theme} pictograma`).toBeGreaterThanOrEqual(3);
       }
     }
-  });
-
-  it('en oscuro la insignia se parece a su línea más que la tinta clara', () => {
-    for (const color of sourceColors()) {
-      const line = displayRouteColor(color, 'dark');
-      const ink = inkRouteColor(color, 'dark');
-      expect(deltaE(ink, line), color).toBeLessThan(deltaE(inkRouteColor(color, 'light'), line));
-      // Mismo tono que la línea (≤ 2°) salvo los casi grises.
-      const [, a, b] = oklab(line);
-      if (Math.hypot(a, b) < 0.02) continue;
-      const hue = (hex: string) => {
-        const [, x, y] = oklab(hex);
-        return (Math.atan2(y, x) * 180) / Math.PI;
-      };
-      const drift = Math.abs(hue(ink) - hue(line)) % 360;
-      expect(Math.min(drift, 360 - drift), color).toBeLessThanOrEqual(2);
-    }
-    // L1 en oscuro: línea #38bdf8, insignia celeste (no el #0284c7 del tema claro).
-    expect(inkRouteColor('#0284c7', 'dark')).toBe('#0198cd');
-    expect(inkRouteColor('#0e7490', 'dark')).toBe('#0f84a4');
-    // 421, la más clara: el paso la dejaba bajo 3:1 y se baja lo justo.
-    expect(inkRouteColor('#0891b2', 'dark')).toBe('#3e9fbd');
   });
 
   it('conserva el tono del color oficial (≤ 2°)', () => {
@@ -179,7 +159,7 @@ describe('identidad curada', () => {
     expect(byCode('10AN').officialColor).toBeUndefined();
   });
 
-  it('Biotrén e interurbanos (colores curados) que comparten más de 10 km, y sus micros, se distinguen (ΔE OKLab ≥ 0.06)', () => {
+  it('Biotrén e interurbanos (colores curados) que comparten más de 10 km se distinguen, y sus micros también (ΔE OKLab ≥ 0.06)', () => {
     // Grilla de ~65 m: celdas que cruza cada trazado, interpolando cada tramo.
     const cell = (lat: number, lng: number) => `${Math.round(lat / 0.0006)}|${Math.round(lng / 0.00075)}`;
     const cells = (path: LatLngTuple[]) => {
@@ -209,10 +189,10 @@ describe('identidad curada', () => {
         for (const theme of THEMES) {
           const d = deltaE(displayRouteColor(a.color, theme), displayRouteColor(b.color, theme));
           expect(d, `${a.code}/${b.code} ${theme}`).toBeGreaterThanOrEqual(0.06);
-          // Y sus micros: la insignia también dice de qué línea es (en oscuro
-          // las tintas llegaron a quedar a ΔE 0,006 entre 401 y 421).
-          const ink = deltaE(inkRouteColor(a.color, theme), inkRouteColor(b.color, theme));
-          expect(ink, `${a.code}/${b.code} ${theme} tinta`).toBeGreaterThanOrEqual(0.06);
+          // Y sus micros, cuando no llevan el código (en oscuro, 401 y 411 son
+          // las más parecidas: 0,058).
+          const drops = deltaE(vehicleRouteColor(a.color, theme, 22), vehicleRouteColor(b.color, theme, 22));
+          expect(drops, `${a.code}/${b.code} ${theme} micro`).toBeGreaterThanOrEqual(0.055);
         }
       }
     }

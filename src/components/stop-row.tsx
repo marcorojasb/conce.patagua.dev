@@ -75,9 +75,9 @@ export function StopRowContent({
       <Pictogram kind={KIND_PICTOGRAM[kind]} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="min-w-0">
-          <span className="block truncate text-cuerpo font-medium leading-5">{name}</span>
+          <span className="block break-words text-balance text-cuerpo font-medium leading-5">{name}</span>
           {(code != null || meters != null) && (
-            <span className="block truncate text-detalle leading-4 tabular-nums text-muted-foreground">
+            <span className="block text-detalle leading-4 tabular-nums text-muted-foreground">
               {code && <span className="font-mono">{code}</span>}
               {code && meters != null && ' · '}
               {meters != null && walkLabel(meters)}

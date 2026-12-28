@@ -7,8 +7,10 @@
 //
 // Los enlaces del PDF apuntan a https://conce.patagua.dev (no al servidor
 // local) y los que van a otra parte del manual saltan a esa parte dentro del
-// PDF. Las fechas del archivo son las de la edición, no las de la corrida: el
-// mismo manual da el mismo PDF y el workflow no sube copias iguales.
+// PDF. Las fechas del archivo son las de la edición, no las de la corrida, y
+// los nombres de las celdas de las tablas no dependen de la corrida
+// (scripts/lib/pdf-pin.ts): el mismo manual da el mismo PDF y el workflow no
+// sube copias iguales.
 //
 // Usa Inter y JetBrains Mono de Google Fonts (como index.html): hace falta red.
 //
@@ -18,6 +20,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { pinPdfDates, pinStructureIds } from './lib/pdf-pin.ts';
 import { startDevServer } from './lib/smoke-harness.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -27,20 +30,6 @@ const PORT = 5187;
 
 const outArg = process.argv.indexOf('--out');
 const OUT = outArg > 0 ? path.resolve(process.argv[outArg + 1]) : path.join(ROOT, 'public/brand/manual-sistema-grafico.pdf');
-
-/**
- * Chromium escribe la hora de la corrida en /CreationDate y /ModDate. Se
- * cambian por la fecha de la edición con el mismo largo, para no mover la
- * tabla de posiciones (xref) del PDF.
- */
-function pinPdfDates(pdf: Buffer, editionIso: string): Buffer {
-  const stamp = `D:${editionIso.replaceAll('-', '')}000000`;
-  const text = pdf.toString('latin1');
-  const pinned = text.replace(/\/(CreationDate|ModDate) \(D:(\d{14})([^)]*)\)/g, (_, key: string, _date: string, zone: string) => {
-    return `/${key} (${stamp}${zone.replace(/[0-9]/g, '0')})`;
-  });
-  return Buffer.from(pinned, 'latin1');
-}
 
 async function main(): Promise<void> {
   const server = startDevServer(PORT);
@@ -83,7 +72,7 @@ async function main(): Promise<void> {
 
     const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true, outline: true, tagged: true });
     mkdirSync(path.dirname(OUT), { recursive: true });
-    writeFileSync(OUT, pinPdfDates(pdf, edition));
+    writeFileSync(OUT, pinStructureIds(pinPdfDates(pdf, edition)));
     console.log(`${path.relative(ROOT, OUT)}: ${(pdf.length / 1024).toFixed(0)} KB, edición ${edition}`);
   } catch (err) {
     console.error(server.output());

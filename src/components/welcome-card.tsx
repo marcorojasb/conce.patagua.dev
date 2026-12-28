@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { SEARCH_MODIFIER_KEY } from '@/lib/platform';
 import type { WelcomeCardProps } from '@/types/ui-contracts';
-import { Pictogram } from '@/components/brand/pictogram';
+import { StartPoints } from '@/components/start-points';
 
 // Si la tarjeta de inicio está a la vista. Se guarda en localStorage
 // ('conce.welcome' = 'hidden') para no volver a mostrarla tras el primer uso;
@@ -54,11 +54,11 @@ export function useWelcomeCard(): { visible: boolean; requested: boolean; hide: 
 }
 
 /**
- * Tarjeta de inicio: qué es el visor en un renglón y las dos formas de
- * empezar (buscar, o ver los paraderos con sus llegadas en vivo). No explica
+ * Tarjeta de inicio: qué es el visor en un renglón y por dónde
+ * empezar: buscar, o una de las puertas del mapa vacío (StartPoints). No explica
  * la interfaz ni da cifras: los controles se nombran solos.
  */
-export function WelcomeCard({ onSearch, onShowStops, onDismiss }: WelcomeCardProps) {
+export function WelcomeCard({ onSearch, start, onDismiss }: WelcomeCardProps) {
   const dismiss = () => {
     // La tarjeta se desmonta con el botón pulsado: el foco pasa al mapa.
     document.querySelector<HTMLElement>('.leaflet-container')?.focus();
@@ -81,7 +81,7 @@ export function WelcomeCard({ onSearch, onShowStops, onDismiss }: WelcomeCardPro
         </Button>
       </div>
 
-      <div className="mt-2 grid gap-1.5 sm:mt-2.5">
+      <div className="mt-2 flex flex-col sm:mt-2.5">
         <Button type="button" variant="outline" size="sm" className="h-auto min-h-10 justify-start gap-2 whitespace-normal py-1.5 text-left md:min-h-8" onClick={onSearch}>
           <Search className="size-3.5 shrink-0" />
           Buscar recorrido o paradero
@@ -90,11 +90,8 @@ export function WelcomeCard({ onSearch, onShowStops, onDismiss }: WelcomeCardPro
             <Kbd>K</Kbd>
           </span>
         </Button>
-        <Button type="button" variant="outline" size="sm" className="h-auto min-h-10 justify-start gap-2 whitespace-normal py-1.5 text-left md:min-h-8" onClick={onShowStops}>
-          <Pictogram kind="en-vivo" className="size-3.5 shrink-0 text-live" />
-          Ver paraderos y llegadas en vivo
-        </Button>
       </div>
+      <StartPoints actions={start} className="-mx-1 mt-1.5" />
     </section>
   );
 }

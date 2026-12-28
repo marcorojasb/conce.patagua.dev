@@ -26,6 +26,10 @@
 //   un GPS sin señal y no sale.
 // - Una lista vacía es una respuesta válida ("sin GPS ahora"), no una falla:
 //   hay líneas que a ratos no transmiten (401/411/421 en Tomé).
+// - La foto de toda la red del recolector (GET /api/network-vehicles, por el
+//   binding de worker/velocidad.ts) sale con esta misma forma y las mismas
+//   validaciones (readNetworkVehicles): el visor la pide primero cuando sus
+//   sentidos no caben en una llamada y aquí consulta solo los que falten.
 
 import { SourceRejected, fetchSource, isRecord, jsonResponse, sourceBraked, sourceId } from './_transapp.js';
 
@@ -82,6 +86,12 @@ interface CachedEntry {
 type ServicePayload =
   | { status: 'ok'; fetchedAt: number; vehicles: Vehicle[] }
   | { status: 'unavailable' | 'rate_limited' };
+
+/** Lo que responde /api/route-vehicles, y /api/network-vehicles con la misma forma. */
+export interface RouteVehiclesBody {
+  fetchedAt: number;
+  services: Record<string, ServicePayload>;
+}
 
 const cache = new Map<string, CachedEntry>();
 const inFlight = new Map<string, Promise<CachedEntry>>();
@@ -231,4 +241,59 @@ export async function GET(request: Request): Promise<Response> {
     services[pair] = payloads[i];
   });
   return jsonResponse({ fetchedAt: Date.now(), services }, 200, CDN_SECONDS);
+}
+
+// ── La foto de toda la red del recolector ──────────────────────────────────
+
+/**
+ * Un sentido de la foto respondido hace más que esto no sale (el recolector
+ * ya los quita a los 3 min): el visor lo consulta aquí.
+ */
+const NETWORK_MAX_AGE_MS = 3 * 60_000;
+/** Más que esto en la foto es un dato roto: ~380 sentidos en la red, ~40 micros en el que más tiene. */
+const MAX_NETWORK_SERVICES = 1_000;
+const MAX_NETWORK_VEHICLES = 300;
+/** `resourceId` de la fuente para el bus con acceso universal (el recolector dice solo si lo es). */
+const UNIVERSAL_ACCESS_RESOURCE_ID = 31;
+
+function readNetworkVehicle(raw: unknown, fetchedAt: number): Vehicle | null {
+  if (!isRecord(raw)) return null;
+  const lat = finiteNumber(raw.lat);
+  const lng = finiteNumber(raw.lng);
+  if (lat == null || lng == null || (lat === 0 && lng === 0)) return null;
+  if (lat < REGION.minLat || lat > REGION.maxLat || lng < REGION.minLng || lng > REGION.maxLng) return null;
+  const reportedAt = typeof raw.reportedAt === 'number' && Number.isFinite(raw.reportedAt) ? raw.reportedAt : null;
+  return {
+    plate: readPlate(raw.plate),
+    lat,
+    lng,
+    bearing: readBearing(raw.bearing),
+    reportedAt: reportedAt != null && reportedAt > 0 && reportedAt <= fetchedAt + FUTURE_TOLERANCE_MS ? reportedAt : null,
+    resourceId: raw.universal === true ? UNIVERSAL_ACCESS_RESOURCE_ID : null,
+    isElectric: typeof raw.electric === 'boolean' ? raw.electric : null,
+  };
+}
+
+/**
+ * La foto del recolector (GET /vehicles: `{at, services: {"24F:R": {at,
+ * vehicles: [{plate, lat, lng, bearing, reportedAt, electric, universal}]}}}`)
+ * con la forma de /api/route-vehicles: cada sentido con la hora en que le
+ * respondió la fuente al recolector, y de cada micro lo mismo que sale aquí.
+ * Null si la foto no es de ahora (más de 3 min corrida).
+ */
+export function readNetworkVehicles(raw: unknown, now = Date.now()): RouteVehiclesBody | null {
+  if (!isRecord(raw) || !isRecord(raw.services)) return null;
+  const at = typeof raw.at === 'number' && Number.isFinite(raw.at) ? raw.at : null;
+  if (at == null || Math.abs(now - at) > NETWORK_MAX_AGE_MS) return null;
+  const services: Record<string, ServicePayload> = {};
+  let count = 0;
+  for (const [pair, value] of Object.entries(raw.services)) {
+    if (count >= MAX_NETWORK_SERVICES) break;
+    if (!PAIR.test(pair) || !isRecord(value) || !Array.isArray(value.vehicles) || value.vehicles.length > MAX_NETWORK_VEHICLES) continue;
+    const fetchedAt = typeof value.at === 'number' && Number.isFinite(value.at) ? value.at : null;
+    if (fetchedAt == null || fetchedAt > at + FUTURE_TOLERANCE_MS || at - fetchedAt > NETWORK_MAX_AGE_MS) continue;
+    services[pair] = { status: 'ok', fetchedAt, vehicles: value.vehicles.flatMap((v) => readNetworkVehicle(v, fetchedAt) ?? []) };
+    count++;
+  }
+  return { fetchedAt: at, services };
 }

@@ -110,6 +110,10 @@ export interface RouteStyle {
 }
 
 const FOCUS: RouteStyle = { casing: { weight: 10, opacity: 0.7 }, line: { weight: 6, opacity: 1 }, stopOpacity: 1 };
+// Desde lejos, con la línea entera en un teléfono, a 6 px las vueltas de un
+// barrio se juntan en una mancha: se dibuja más delgada.
+const FOCUS_FAR: RouteStyle = { ...FOCUS, casing: { weight: 7, opacity: 0.7 }, line: { weight: 4, opacity: 1 } };
+const FOCUS_FULL_ZOOM = 12;
 const DIMMED: RouteStyle = { casing: { weight: 7, opacity: 0.08 }, line: { weight: 4, opacity: 0.16 }, stopOpacity: 0.25 };
 // En estado normal el borde va más marcado en oscuro (casi negro a 0,5): con
 // el claro de 0,35 las líneas se fundían con las calles del mapa oscuro.
@@ -125,8 +129,11 @@ const CONTEXT: Record<Theme, RouteStyle> = {
   dark: { casing: { weight: 4, opacity: MAP_THEME.dark.casingAlpha }, line: { weight: 2, opacity: 0.9 }, stopOpacity: 0 },
 };
 
-export function routeStyleFor(state: Pick<NetworkEntryState, 'focus' | 'dim' | 'context'>, theme: Theme): RouteStyle {
-  if (state.focus) return FOCUS;
+/** Si a este zoom la línea en foco se dibuja delgada. */
+export const isFarZoom = (zoom: number) => zoom < FOCUS_FULL_ZOOM;
+
+export function routeStyleFor(state: Pick<NetworkEntryState, 'focus' | 'dim' | 'context'>, theme: Theme, far = false): RouteStyle {
+  if (state.focus) return far ? FOCUS_FAR : FOCUS;
   if (state.context) return CONTEXT[theme];
   return state.dim ? DIMMED : NORMAL[theme];
 }
@@ -136,9 +143,14 @@ export function casingColor(theme: Theme): string {
   return MAP_THEME[theme].casing;
 }
 
-/** Zoom desde el que se dibujan las paradas: antes las de foco, así se ve dónde para. */
+/**
+ * Zoom desde el que se dibujan las paradas de una micro. A 13 quedan a ~16 px
+ * unas de otras (la mediana de las líneas es 250 m); más lejos los puntos se
+ * tocan y tapan la línea, también la que está en foco: de esa se ven las
+ * cabeceras con su nombre (line-ends-layer.tsx).
+ */
 export const NETWORK_STOPS_MIN_ZOOM = 13;
-export const FOCUS_STOPS_MIN_ZOOM = 11;
+export const FOCUS_STOPS_MIN_ZOOM = NETWORK_STOPS_MIN_ZOOM;
 /** Las estaciones del Biotrén son pocas y espaciadas: se ven desde lejos aunque no haya foco. */
 export const STATION_STOPS_MIN_ZOOM = 11;
 

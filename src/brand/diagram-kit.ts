@@ -7,14 +7,19 @@ import { BOTTOM, DIAGRAM_SIZE, DIAGRAM_UNIT, TOP, type LabelSide } from '../data
 import { displayRouteColor } from '../lib/route-colors.ts';
 import { readableTextOn } from '../lib/utils.ts';
 import { BRAND_COLORS } from './isotipo.ts';
-import { isotipoParts, logotipoLayout, type BrandTone } from './logo.ts';
+import { logotipoLayout, shapesSvg, type BrandTone } from './logo.ts';
 import { SHARE_MAP_COLORS } from './share-card.ts';
-import { WORDMARK_CONCE, WORDMARK_DOMAIN } from './wordmark.ts';
 
 export const U = DIAGRAM_UNIT;
 export const { width: W, height: H } = DIAGRAM_SIZE;
 export const SANS = 'Inter, ui-sans-serif, system-ui, sans-serif';
 export const MONO = '"JetBrains Mono", ui-monospace, monospace';
+/** Letra de los títulos: la de los títulos del visor (`font-display`) y del logotipo. El texto sigue en Inter. */
+export const DISPLAY = '"Roboto Condensed", "Arial Narrow", Inter, ui-sans-serif, sans-serif';
+/** Títulos del afiche y de cada bloque de la leyenda: Roboto Condensed 700, como los títulos del visor. */
+export const TITLE_FONT = { weight: 700, family: DISPLAY } as const;
+/** Radio de las esquinas de tarjetas y recuadros: el de las tarjetas del visor (`--radius`, 6 px). */
+export const CARD_RADIUS = 6;
 
 // --- Tema: papel u oscuro ------------------------------------------------------
 
@@ -38,8 +43,9 @@ export interface DiagramPalette {
   /** Tubos de las micros urbanas: relleno y borde. */
   pipeFill: string;
   pipeEdge: string;
-  /** Versión del logotipo en la cabecera. */
+  /** Versión del logotipo en la cabecera: a color, la de fondo claro u oscuro. */
   logo: BrandTone;
+  logoDark: boolean;
 }
 
 /**
@@ -57,7 +63,8 @@ export const DIAGRAM_PALETTES: Record<DiagramTheme, DiagramPalette> = {
     waterLabel: SHARE_MAP_COLORS.waterLabel,
     pipeFill: '#d4d4d8',
     pipeEdge: '#71717a',
-    logo: 'positivo',
+    logo: 'color',
+    logoDark: false,
   },
   dark: {
     ink: BRAND_COLORS.papel,
@@ -68,7 +75,8 @@ export const DIAGRAM_PALETTES: Record<DiagramTheme, DiagramPalette> = {
     waterLabel: '#9fb2bf',
     pipeFill: '#52525b',
     pipeEdge: '#a1a1aa',
-    logo: 'negativo',
+    logo: 'color',
+    logoDark: true,
   },
 };
 
@@ -136,7 +144,8 @@ export interface Segment {
 
 /**
  * Línea paralela a una serie de segmentos, cada uno corrido `offset` puntos a
- * su izquierda: las esquinas se juntan en la intersección; si dos segmentos
+ * su izquierda: las esquinas se juntan en la intersección (en bisel si la
+ * vuelta es tan cerrada que la esquina saldría en punta); si dos segmentos
  * seguidos van en la misma dirección con distinto corrimiento, la línea da un
  * salto que tapa el disco del lugar.
  */
@@ -161,7 +170,11 @@ export function offsetPolyline(segments: Segment[]): Array<[number, number]> {
       continue;
     }
     const t = ((q.a[0] - p.a[0]) * q.d[1] - (q.a[1] - p.a[1]) * q.d[0]) / cross;
-    out.push([p.a[0] + p.d[0] * t, p.a[1] + p.d[1] * t]);
+    const corner: [number, number] = [p.a[0] + p.d[0] * t, p.a[1] + p.d[1] * t];
+    // En una vuelta cerrada la esquina se iría lejos (una punta): se corta en bisel.
+    const reach = Math.max(Math.abs(segments[i - 1].offset), Math.abs(segments[i].offset));
+    if (Math.hypot(corner[0] - p.b[0], corner[1] - p.b[1]) > 2 * reach + 0.5) out.push(p.b, q.a);
+    else out.push(corner);
   }
   out.push(shifted[shifted.length - 1].b);
   return out;
@@ -223,6 +236,25 @@ export function textWidth(text: string, size: number, weight = 400): number {
     else em += 0.56;
   }
   return em * size * (weight >= 600 ? 1.05 : 1);
+}
+
+/**
+ * Parte un texto en renglones de hasta `maxWidth` puntos, entre palabras; una
+ * «y» o una «a» suelta al final de un renglón pasa al siguiente si cabe ahí.
+ */
+export function wrapText(content: string, size: number, maxWidth: number, weight = 400): string {
+  const lines: string[][] = [];
+  for (const word of content.split(' ')) {
+    const line = lines[lines.length - 1];
+    if (line && textWidth([...line, word].join(' '), size, weight) <= maxWidth) line.push(word);
+    else lines.push([word]);
+  }
+  for (let i = 0; i < lines.length - 1; i++) {
+    const last = lines[i][lines[i].length - 1];
+    const fits = textWidth([last, ...lines[i + 1]].join(' '), size, weight) <= maxWidth;
+    if (lines[i].length > 1 && (last === 'y' || last === 'a') && fits) lines[i + 1].unshift(lines[i].pop()!);
+  }
+  return lines.map((l) => l.join(' ')).join('\n');
 }
 
 export interface TextOptions {
@@ -308,24 +340,16 @@ export function badge(x: number, y: number, code: string, color: string, size = 
 /** Cabecera del afiche: título, subtítulo y la marca con «Visor ciudadano». */
 export function posterHeader(title: string, subtitle: string): string {
   const x0 = 3 * U;
-  const tone = DIAGRAM_PALETTES[theme].logo;
-  const l = logotipoLayout({ tone, domain: true });
+  const p = DIAGRAM_PALETTES[theme];
+  const l = logotipoLayout({ tone: p.logo, dark: p.logoDark, domain: true });
   const h = 30;
   const sc = h / l.height;
   const lx = W - x0 - l.width * sc;
   const ly = 30;
-  const iso = isotipoParts(tone)
-    .map((p) => `<path fill="${p.fill}" d="${p.d}"/>`)
-    .join('');
-  const logo =
-    `<g transform="translate(${fmt(lx)} ${fmt(ly - l.top * sc)}) scale(${fmt(sc)})">` +
-    `<g transform="translate(${fmt(l.iso.x)} ${fmt(l.iso.y)}) scale(${fmt(l.iso.scale)})">${iso}</g>` +
-    `<path fill="${l.ink}" transform="translate(${fmt(l.textX)} 0)" d="${WORDMARK_CONCE.d}"/>` +
-    `<path fill="${l.muted}" transform="translate(${fmt(l.textX + WORDMARK_CONCE.width)} 0)" d="${WORDMARK_DOMAIN.d}"/>` +
-    '</g>';
+  const logo = `<g transform="translate(${fmt(lx)} ${fmt(ly)}) scale(${fmt(sc)})">${shapesSvg(l.shapes)}</g>`;
   return (
     `<rect width="${W}" height="${fmt(TOP * U)}" fill="${PAPER}"/>` +
-    text(x0, 54, title, { size: 36, weight: 700 }) +
+    text(x0, 54, title, { size: 36, ...TITLE_FONT }) +
     text(x0, 128, subtitle, { size: 19, fill: MUTED }) +
     logo +
     text(W - x0, ly + h + 26, 'Visor ciudadano', { size: 18, fill: MUTED, anchor: 'end' })

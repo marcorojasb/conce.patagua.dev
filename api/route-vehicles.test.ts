@@ -389,3 +389,57 @@ describe('api/route-vehicles', () => {
     expect(logged.join('\n')).not.toContain(secret);
   });
 });
+
+describe('readNetworkVehicles: la foto de toda la red del recolector', () => {
+  const AT = Date.parse('2026-12-23T12:00:00Z');
+
+  it('da la forma de /api/route-vehicles, con las mismas validaciones y el acceso universal como ícono 31', async () => {
+    const { readNetworkVehicles } = await import('./route-vehicles');
+    const body = readNetworkVehicles(
+      {
+        at: AT,
+        services: {
+          '24F:R': {
+            at: AT - 20_000,
+            vehicles: [
+              { plate: 'PRUE10', lat: -36.8298, lng: -73.055, bearing: 239, reportedAt: AT - 45_000, electric: false, universal: true },
+              { plate: 'prue 11', lat: -36.83, lng: -73.06, bearing: 400, reportedAt: AT + 5 * 60_000, electric: null, universal: null },
+              { plate: 'PRUE12', lat: 0, lng: 0, reportedAt: AT },
+              { plate: 'PRUE13', lat: -33.45, lng: -70.66, reportedAt: AT },
+              'nada',
+            ],
+          },
+          '401I:I': { at: AT - 50_000, vehicles: [] },
+          // Viejo, con otro nombre, sin lista o del futuro: fuera.
+          '30Q:I': { at: AT - 4 * 60_000, vehicles: [] },
+          nada: { at: AT, vehicles: [] },
+          '10B:I': { at: AT, vehicles: 'x' },
+          '10B:R': { at: AT + 5 * 60_000, vehicles: [] },
+        },
+      },
+      AT + 5_000,
+    );
+    expect(body).toEqual({
+      fetchedAt: AT,
+      services: {
+        '24F:R': {
+          status: 'ok',
+          fetchedAt: AT - 20_000,
+          vehicles: [
+            { plate: 'PRUE10', lat: -36.8298, lng: -73.055, bearing: 239, reportedAt: AT - 45_000, resourceId: 31, isElectric: false },
+            { plate: 'PRUE11', lat: -36.83, lng: -73.06, bearing: null, reportedAt: null, resourceId: null, isElectric: null },
+          ],
+        },
+        '401I:I': { status: 'ok', fetchedAt: AT - 50_000, vehicles: [] },
+      },
+    });
+  });
+
+  it('una foto que no es de ahora o sin sentidos legibles no sirve; una sin sentidos sí («nada consultado»)', async () => {
+    const { readNetworkVehicles } = await import('./route-vehicles');
+    expect(readNetworkVehicles({ at: AT - 4 * 60_000, services: {} }, AT)).toBeNull();
+    expect(readNetworkVehicles({ services: {} }, AT)).toBeNull();
+    expect(readNetworkVehicles({ at: AT, services: [] }, AT)).toBeNull();
+    expect(readNetworkVehicles({ at: AT, services: {} }, AT)).toEqual({ fetchedAt: AT, services: {} });
+  });
+});

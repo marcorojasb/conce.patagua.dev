@@ -9,20 +9,18 @@
 // Outcome: deterministic, retina-sharp, no UI leakage, no extra deps.
 //
 // Líneas y micros van con el color de pantalla del tema en que se dibuja el
-// PNG (displayRouteColor, inkRouteColor), el mismo del mapa: el `route_color`
-// oficial crudo no se lee sobre las teselas. Las micros son siempre estimadas
-// según el programa (el PNG no lleva GPS) y se pintan con la insignia del mapa
-// (map-paint.ts: círculo con aro blanco y flecha), o con su punto en una
-// imagen chica; la leyenda muestra la misma de las dos que se dibujó. Las
-// ciclovías van con el color y el trazo de su capa. Lugares y Educación
+// PNG (displayRouteColor y vehicleRouteColor), el mismo del mapa: el
+// `route_color` oficial crudo no se lee sobre las teselas. Las micros son
+// siempre estimadas según el programa (el PNG no lleva GPS) y se pintan como en
+// el mapa (vehicle-symbol.ts: la gota hueca), más chicas en una imagen chica,
+// igual que en la leyenda. Las ciclovías van con el color y el trazo de su capa. Lugares y Educación
 // comparten colores a propósito (map-theme.ts): como en el mapa, los separa la
 // forma (el lugar es un pin con aro y pictograma, el establecimiento un punto).
 
-import { paintVehicleDot, paintVehicleSymbol } from '@/components/map/map-paint';
+import { paintVehicleSymbol, vehicleRouteColor, vehicleSpriteHalf } from '@/components/map/vehicle-symbol';
 import {
   COVERAGE_OPACITY,
   COVERAGE_STEP_DEG,
-  MAP_SAMPLE_INK,
   MAP_THEME,
   POI_COLOR,
   SCHOOL_COLOR,
@@ -30,7 +28,7 @@ import {
   type SeverityLevel,
 } from '@/lib/map-theme';
 import { MAP_LAYER_BY_KEY } from '@/lib/map-layers';
-import { displayRouteColor, inkRouteColor } from '@/lib/route-colors';
+import { displayRouteColor } from '@/lib/route-colors';
 import type { PoiCategory } from '@/types/transport';
 
 const TILE_SIZE = 256;
@@ -145,10 +143,10 @@ export interface WallpaperFrameOptions {
 
 const COVERAGE_HALF_STEP = COVERAGE_STEP_DEG / 2;
 
-// Insignia de micro: Ø18 en una imagen de 1280 px (el mapa la pinta de Ø20 a
-// zoom 13). Más chica que 10 px no se lee y va el punto del mapa de lejos.
-const VEHICLE_BADGE_DIAMETER = 18;
-const VEHICLE_BADGE_MIN_PX = 10;
+// Micro: la gota del mapa, de Ø18 (la de zoom 13) en una imagen de 1280 px, y
+// nunca más chica que 8 px: en la vista previa no se vería.
+const VEHICLE_DIAMETER = 18;
+const VEHICLE_MIN_PX = 8;
 // Pin de lugar a escala de línea (como paraderos y establecimientos): con
 // 14 px el pictograma (8 px) todavía se reconoce y no tapa la red.
 const POI_PIN_DIAMETER = 14;
@@ -280,7 +278,7 @@ export function buildWallpaperLegend(
     // Lo mismo que dice el panel: son estimaciones según el programa, no
     // posiciones GPS. Corto para que "(no GPS)" quepa también en la vista previa.
     const noun = input.vehiclesCount === 1 ? 'micro estimada' : 'micros estimadas';
-    items.push({ label: `${input.vehiclesCount} ${noun} (no GPS)`, color: MAP_SAMPLE_INK, kind: 'vehicle' });
+    items.push({ label: `${input.vehiclesCount} ${noun} (no GPS)`, color: c.sample, kind: 'vehicle' });
   }
   if (input.paraderos) items.push({ label: MAP_LAYER_BY_KEY.paraderos.label, color: ink, kind: 'dot' });
   if (input.terminales) items.push({ label: MAP_LAYER_BY_KEY.terminals.label, color: ink, kind: 'square' });
@@ -591,34 +589,18 @@ export async function buildWallpaper(cfg: WallpaperConfig): Promise<Blob> {
     }
   }
 
-  // Micros estimadas: la insignia del mapa (aro blanco y flecha) a escala de
-  // la imagen. En una imagen chica (la vista previa) no se leería: van como
-  // el punto redondo del mapa de lejos, que tampoco se confunde con un GPS.
-  // La leyenda usa la misma decisión.
-  const vehicleScale = Math.min(width, height) / 1280;
-  const vehicleBadges = VEHICLE_BADGE_DIAMETER * vehicleScale >= VEHICLE_BADGE_MIN_PX;
+  // Micros estimadas: la gota hueca del mapa, a escala de la imagen.
+  const vehicleDiameter = Math.max(VEHICLE_MIN_PX, (VEHICLE_DIAMETER * Math.min(width, height)) / 1280);
   if (vehicles && vehicles.length > 0) {
-    const reach = vehicleBadges ? (VEHICLE_BADGE_DIAMETER / 2 + 1) * vehicleScale : 5;
+    const reach = vehicleSpriteHalf(vehicleDiameter);
     for (const v of vehicles) {
       const [x, y] = toCanvas(v.lat, v.lng);
       if (x < -reach || x > width + reach || y < -reach || y > height + reach) continue;
-      const ink = inkRouteColor(v.color, renderTheme);
-      if (!vehicleBadges) {
-        paintVehicleDot(ctx, x, y, { kind: 'estimate', stale: false, ink, theme: renderTheme });
-        continue;
-      }
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(vehicleScale, vehicleScale);
-      paintVehicleSymbol(ctx, 0, 0, {
-        kind: 'estimate',
-        stale: false,
-        ink,
-        diameter: VEHICLE_BADGE_DIAMETER,
+      paintVehicle(ctx, x, y, vehicleDiameter, {
+        ink: vehicleRouteColor(v.color, renderTheme, vehicleDiameter),
         bucket: Number.isFinite(v.bearing) ? Math.round((((v.bearing % 360) + 360) % 360) / 22.5) % 16 : null,
         theme: renderTheme,
       });
-      ctx.restore();
     }
   }
 
@@ -701,7 +683,6 @@ export async function buildWallpaper(cfg: WallpaperConfig): Promise<Blob> {
       renderTheme,
       padX,
       padY,
-      vehicleBadges,
     });
   }
 
@@ -775,6 +756,21 @@ function drawScaleBar(
   ctx.restore();
 }
 
+/** Una micro estimada de `diameter` px: se pinta a Ø18 y se escala, así filo y contorno crecen con la imagen. */
+function paintVehicle(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  diameter: number,
+  o: { ink: string; bucket: number | null; theme: WallpaperTheme },
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(diameter / VEHICLE_DIAMETER, diameter / VEHICLE_DIAMETER);
+  paintVehicleSymbol(ctx, 0, 0, { kind: 'estimate', stale: false, diameter: VEHICLE_DIAMETER, ...o });
+  ctx.restore();
+}
+
 function drawLegend(
   ctx: CanvasRenderingContext2D,
   items: WallpaperLegendItem[],
@@ -785,8 +781,6 @@ function drawLegend(
     renderTheme: WallpaperTheme;
     padX: number;
     padY: number;
-    /** La misma decisión de la imagen: insignia o, en una imagen chica, punto. */
-    vehicleBadges: boolean;
   },
 ) {
   const fontSize = Math.round(11 * opts.lineScale);
@@ -827,23 +821,7 @@ function drawLegend(
     } else if (item.kind === 'square' || item.kind === 'polygon') {
       ctx.fillRect(iconX, iconY - 5 * opts.lineScale, 10 * opts.lineScale, 10 * opts.lineScale);
     } else if (item.kind === 'vehicle') {
-      // Lo mismo que se dibujó en la imagen (insignia o punto), con la tinta de ejemplo.
-      ctx.save();
-      ctx.translate(iconX + 7 * opts.lineScale, iconY);
-      ctx.scale(opts.lineScale, opts.lineScale);
-      if (opts.vehicleBadges) {
-        paintVehicleSymbol(ctx, 0, 0, {
-          kind: 'estimate',
-          stale: false,
-          ink: item.color,
-          diameter: 14,
-          bucket: 2,
-          theme: opts.renderTheme,
-        });
-      } else {
-        paintVehicleDot(ctx, 0, 0, { kind: 'estimate', stale: false, ink: item.color, theme: opts.renderTheme });
-      }
-      ctx.restore();
+      paintVehicle(ctx, iconX + 7 * opts.lineScale, iconY, 14 * opts.lineScale, { ink: item.color, bucket: 2, theme: opts.renderTheme });
     } else if (item.kind === 'poi') {
       // El pin de hospital (el primero de la leyenda del mapa), del tamaño de la imagen.
       paintPoiPin(ctx, iconX + 7 * opts.lineScale, iconY, 'hospital', POI_PIN_DIAMETER * opts.lineScale, opts.renderTheme);

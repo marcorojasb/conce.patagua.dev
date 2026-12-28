@@ -19,13 +19,13 @@ import { useCurrentTheme } from '@/hooks/use-theme';
 import { MONTH_ABBREVIATIONS } from '@/lib/chile-time';
 import { RURAL_COLOR } from '@/lib/map-theme';
 import { formatClp, formatRuralDays, ruralStateChips } from '@/lib/rural-schedule';
-import { DiagramCard } from '@/wiki/diagram-card';
+import { DiagramFiles, DiagramThumb } from '@/wiki/diagram-card';
 import { MapLink } from '@/wiki/map-link';
 import {
-  ArticleSummary,
   CollapsibleSection,
   DataTable,
   FactStrip,
+  Lead,
   PendingBanner,
   Section,
   ServiceCode,
@@ -107,49 +107,42 @@ export default function ServiciosRuralesSubsidiados() {
         desde mayo de 2026.
       </VerifiedBanner>
 
-      <FactStrip
-        snapshot="2026-12-07"
-        items={[
-          { label: 'Servicios en bus', value: String(RURAL_SERVICES.length) },
-          { label: 'Rutas', value: String(RURAL_SERVICES.reduce((n, s) => n + s.routes.length, 0)) },
-          { label: 'Tarifa adulto', value: 'hasta $1.500' },
-          { label: 'GTFS', value: 'No hay' },
-          { label: 'Mapa', value: <MapLink rural="CTR0402">Capa del visor</MapLink> },
-        ]}
-      />
-
-      <ArticleSummary
-        bullets={[
-          <>
-            La provincia tiene siete buses rurales que el MTT subsidia con la{' '}
-            <a href="/wiki/subsidio-ley-20378" className="underline underline-offset-2">Ley 20.378</a>:
-            cinco de conectividad rural (CTR), uno de zona aislada (CTA) y el
-            contrato de Florida, que suma el nocturno a Concepción.
-          </>,
-          <>
-            Corren pocas veces: de una salida por semana a seis por día. En los
-            festivos corren como el día de la semana que es, al revés que la{' '}
-            <a href="/wiki/ruta-201-santa-juana" className="underline underline-offset-2">201</a>.
-          </>,
-          <>
-            Gratis para estudiantes de básica, menores de 7 años, adultos
-            mayores y personas con discapacidad; media y superior pagan el 33 %.
-            Es más que la rebaja urbana, donde el adulto mayor paga la mitad.
-          </>,
-          <>
-            Ninguno está en el GTFS ni en datos abiertos. Las bases nombran
-            localidades, no paraderos: en el visor van como capa aparte, con
-            trazado aproximado.
-          </>,
-        ]}
-      />
+      <Lead
+        infobox={
+          <FactStrip
+            image={<DiagramThumb view="rurales" />}
+            snapshot="2026-12-07"
+            items={[
+              { label: 'Servicios en bus', value: String(RURAL_SERVICES.length) },
+              { label: 'Rutas', value: String(RURAL_SERVICES.reduce((n, s) => n + s.routes.length, 0)) },
+              { label: 'Tarifa adulto', value: 'hasta $1.500' },
+              { label: 'GTFS', value: 'No hay' },
+              { label: 'Mapa', value: <MapLink rural="CTR0402">Capa del visor</MapLink> },
+            ]}
+          />
+        }
+      >
+        <p>
+          Los <strong>buses rurales subsidiados</strong> de la provincia son siete servicios que el MTT subsidia con
+          la <a href="/wiki/subsidio-ley-20378">Ley 20.378</a>: cinco de conectividad rural (CTR), uno de zona aislada
+          (CTA) y el contrato de <a href="/wiki/concepcion-florida">Florida</a>, que suma el nocturno a Concepción.
+          Corren pocas veces, de una salida por semana a seis por día, y en los festivos corren como el día de la
+          semana que es, al revés que la <a href="/wiki/ruta-201-santa-juana">201</a>.
+        </p>
+        <p>
+          Son gratis para estudiantes de básica, menores de 7 años, adultos mayores y personas con discapacidad; los
+          de media y superior pagan el 33 %. Es más que la rebaja urbana, donde el adulto mayor paga la mitad. Ninguno
+          está en el GTFS ni en datos abiertos: las bases nombran localidades, no paraderos, así que en el visor van
+          como capa aparte, con trazado aproximado.
+        </p>
+      </Lead>
 
       <Section title="Los siete servicios">
         <DataTable columns={['Servicio', 'Días', { label: 'Tarifa máx.', numeric: true }, 'Operador', 'Estado']}>
           {RURAL_SERVICES.map((service) => (
             <tr key={service.code}>
               <td className="min-w-[10rem] px-3 py-2">
-                <a href={`#${service.code.toLowerCase()}`} className="underline underline-offset-2">
+                <a href={`#${service.code.toLowerCase()}`}>
                   {service.code}
                 </a>{' '}
                 {service.name}
@@ -180,16 +173,15 @@ export default function ServiciosRuralesSubsidiados() {
       <Section title="Plano esquemático">
         <p>
           Los siete servicios en un afiche de la provincia, con las localidades
-          que une cada uno en el orden de sus bases. El Biotrén, las micros
-          urbanas y los interurbanos están en el{' '}
-          <a href="/wiki/plano-red-gran-concepcion" className="underline underline-offset-2">
+          que une cada uno en el orden de sus bases. El <a href="/wiki/biotren">Biotrén</a>, las{' '}
+          <a href="/wiki/micros-urbanas-gran-concepcion">micros urbanas</a> y los{' '}
+          <a href="/wiki/recorridos-interurbanos">interurbanos</a> están en el{' '}
+          <a href="/wiki/plano-red-gran-concepcion">
             plano de la red
           </a>
           .
         </p>
-        <div className="max-w-[260px]">
-          <DiagramCard view="rurales" caption={false} />
-        </div>
+        <DiagramFiles view="rurales" />
       </Section>
 
       <Section title="Fichas">
@@ -209,14 +201,14 @@ export default function ServiciosRuralesSubsidiados() {
           La capa <strong>Buses rurales subsidiados</strong> (grupo Transporte)
           dibuja cada ruta con una línea fina punteada y marca las localidades
           que nombran las bases. El CTR0201 y el CTR0222 usan la ruta de bus que
-          colaboradores de OpenStreetMap ya mapearon con ese código. Los demás
+          colaboradores de <a href="/wiki/openstreetmap-fuente-visor">OpenStreetMap</a> ya mapearon con ese código. Los demás
           unen las localidades por el camino más corto de OSM: es un dibujo
           aproximado, no el recorrido oficial, y no marca paraderos. Las
           localidades que no se pudieron ubicar en OSM salen en la ficha pero no
           en el dibujo.
         </p>
         <p>
-          No entran al planificador ni a las micros estimadas del mapa: con una
+          No entran al <a href="/wiki/como-calcula-el-planificador">planificador</a> ni a las micros estimadas del mapa: con una
           salida al día y sin paradero fijo darían viajes que no se pueden
           tomar. Eso cambia cuando se sepa dónde paran.
         </p>
