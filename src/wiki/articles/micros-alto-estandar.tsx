@@ -43,6 +43,7 @@ const SRC = {
   dtprFicha: { href: 'https://dtpr.gob.cl/wp-content/uploads/2026/06/Ficha-Biobio-2026-vdef.pdf', label: 'DTPR · jun-2026' },
   sabes: { href: 'https://sabes.cl/2026/12/05/confirman-fecha-para-nuevo-recorrido-de-micros-en-concepcion/', label: 'Sabes · 5-dic-2026' },
   sabes15: { href: 'https://sabes.cl/2026/12/15/como-funcionara-el-nuevo-recorrido-de-buses-las-galaxias-en-concepcion', label: 'Sabes · 15-dic-2026' },
+  sabes16: { href: 'https://sabes.cl/2026/12/16/cuantos-buses-electricos-hay-en-el-gran-concepcion', label: 'Sabes · 16-dic-2026' },
   dcElectricos: { href: 'https://www.diarioconcepcion.cl/ciudad/2026/12/13/biobio-red-carga-electrica-electromovilidad.html', label: 'Diario Concepción · 13-dic-2026' },
   conceahora: { href: 'https://www.conceahora.cl/2026/09/11/concepcion/gran-concepcion-renovara-su-transporte-publico-con-casi-200-buses-electricos-y-diesel/', label: 'ConceAhora · 11-sep-2026' },
   wikipedia: { href: 'https://es.wikipedia.org/wiki/Per%C3%ADmetro_de_Exclusi%C3%B3n_del_Gran_Concepci%C3%B3n', label: 'Wikipedia' },
@@ -113,7 +114,11 @@ interface LineRow {
 /** Líneas con micros de alto estándar anunciadas, compradas o vistas por el GPS. */
 const LINE_ROWS: LineRow[] = [
   { lines: ['22'], operator: 'Buses San Pedro', announced: 'Sin anuncio encontrado' },
-  { lines: ['30'], operator: 'Ruta Las Playas', announced: <>16 eléctricas desde 2025 y 4 más anunciadas en nov-2025 (<Cite source={SRC.udecNov} />)</> },
+  {
+    lines: ['30'],
+    operator: 'Ruta Las Playas',
+    announced: <>16 eléctricas desde 2025 y 4 más anunciadas en nov-2025 (<Cite source={SRC.udecNov} />); las 20 andan en dic-2026 (<Cite source={SRC.sabes16} />)</>,
+  },
   { lines: ['42'], operator: 'Buses Hualpencillo', announced: <>Parte de las 29 diésel del 1-oct-2025 (<Cite source={SRC.subtrans} />)</> },
   { lines: ['B02'], operator: 'Biobús', announced: 'Parte de las 29 diésel del 1-oct-2025' },
   { lines: ['201'], operator: 'Santa Juana', announced: <>6 de sus 23 buses, la 201 AU (<Cite source={SRC.dtprFicha} />)</> },
@@ -125,7 +130,11 @@ const LINE_ROWS: LineRow[] = [
   { lines: ['62'], operator: 'Mi Expreso', announced: 'Sin anuncio encontrado' },
   { lines: ['63'], operator: 'Rengo Lientur', announced: 'Sin anuncio encontrado' },
   { lines: ['70'], operator: 'Las Bahías', announced: 'Sin anuncio encontrado' },
-  { lines: ['80'], operator: 'Las Galaxias', announced: <>15 eléctricas llegadas el 27-oct-2026, de 22 compradas (<Cite source={SRC.gore} />)</> },
+  {
+    lines: ['80'],
+    operator: 'Las Galaxias',
+    announced: <>15 eléctricas llegadas el 27-oct-2026, de 22 compradas (<Cite source={SRC.gore} />); 8 andan en dic-2026 (<Cite source={SRC.sabes16} />)</>,
+  },
   { lines: ['20'], operator: 'Nueva Llacolén', announced: '8 eléctricas para el primer semestre de 2026, sin confirmar' },
   { lines: ['50'], operator: 'Buses Campanil y Denavi Sur', announced: <>8 nuevas de Buses Campanil para la 50 SU (<Cite source={SRC.sabes} />)</> },
   { lines: ['17'], operator: 'Expresos Chiguayante', announced: 'Al menos 1 Zhongtong diésel en 2027' },
@@ -326,7 +335,7 @@ export default function MicrosAltoEstandar() {
         Este artículo trata de la flota nueva. La red de micros urbanas va en <a href="/wiki/micros-urbanas-gran-concepcion">Las micros urbanas del Gran Concepción</a>.
       </Hatnote>
       <VerifiedBanner>
-        <strong>Anuncios cotejados con prensa regional y documentos de la DTPR hasta el 8-dic-2026.</strong>{' '}
+        <strong>Anuncios cotejados con prensa regional y documentos de la DTPR hasta el 28-dic-2026.</strong>{' '}
         La cuenta por línea es la del GPS del visor
         {count.live ? `, al día (${countDate})` : `, del ${countDate}`}.
         Wifi, aire y cargadores no se pueden contar por micro: salen de cada anuncio.
@@ -335,7 +344,7 @@ export default function MicrosAltoEstandar() {
       <Lead
         infobox={
           <FactStrip
-            snapshot="2026-12-08"
+            snapshot="2026-12-28"
             items={[
               { label: 'Alto estándar, según la Seremi', value: '«poco más de 80» (sep-2026)' },
               {
@@ -373,7 +382,7 @@ export default function MicrosAltoEstandar() {
           las compra cada empresa, casi siempre con Renueva tu Micro, que paga el Gobierno Regional;
           la <a href="/wiki/ruta-201-santa-juana">201 de Santa Juana</a> sí es licitada.
           La <a href="/wiki/recorrido-80tc-las-galaxias">80 TC</a>, anunciada con 8 eléctricas, anda sobre todo con
-          las micros de siempre de la línea 80: 6 eléctricas de 55 micros vistas del 17 al 20-dic-2026.
+          las micros de siempre de la línea 80: 8 eléctricas de 80 micros vistas del 17 al 27-dic-2026.
         </p>
         <p>
           Viene mucho más: unas 200 micros nuevas anunciadas desde fines de 2026, 14 eléctricas más de Las Galaxias,
