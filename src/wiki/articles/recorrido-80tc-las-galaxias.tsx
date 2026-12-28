@@ -6,8 +6,9 @@
 // prensa del 15-dic-2026 (acto de partida con el seremi). La app lo publicó
 // en su GTFS el 17-dic-2026 (80T de ida, 80C de regreso) y el visor lo dibuja
 // desde el 20-dic-2026. Micros vistas: llegadas que guardó el recolector del
-// 17-dic (11:45) al 20-dic-2026 (12:40); eléctrica, según el modelo de cada
-// micro en el Registro Nacional, como en el resto del visor.
+// 17-dic (11:45) al 27-dic-2026; eléctrica, según el modelo de cada micro en
+// el Registro Nacional, como en el resto del visor (revisado el 28-dic: el
+// registro ya tenía micros que el 20-dic aún no figuraban como eléctricas).
 
 import {
   CollapsibleSection,
@@ -33,15 +34,23 @@ const SRC = {
   rnt: { href: 'https://apps.mtt.cl/consultaweb/', label: 'MTT, consulta del Registro Nacional de Transporte Público' },
 };
 
-// Micros distintas que la app mostró en la 80T o la 80C cada día, y cuántas
-// eléctricas. El 17-dic desde las 11:45 y el 20-dic hasta las 12:40.
+// Micros distintas que la app mostró en la 80T o la 80C cada día (de 00:00 a
+// 24:00 de Chile), y cuántas eléctricas. El 17-dic desde las 11:45.
 const SEEN = [
-  { day: '17-dic', note: 'desde las 11:45', buses: 24, electric: 3 },
-  { day: '18-dic', buses: 32, electric: 4 },
-  { day: '19-dic', buses: 25, electric: 3 },
-  { day: '20-dic', note: 'hasta las 12:40', buses: 12, electric: 3 },
+  { day: '17-dic', note: 'desde las 11:45', buses: 24, electric: 4 },
+  { day: '18-dic', buses: 32, electric: 5 },
+  { day: '19-dic', buses: 25, electric: 5 },
+  { day: '20-dic', buses: 21, electric: 6 },
+  { day: '21-dic', buses: 24, electric: 7 },
+  { day: '22-dic', buses: 23, electric: 7 },
+  { day: '23-dic', buses: 30, electric: 8 },
+  { day: '24-dic', buses: 32, electric: 3 },
+  { day: '25-dic', note: 'feriado', buses: 18, electric: 6 },
+  { day: '26-dic', buses: 28, electric: 6 },
+  { day: '27-dic', buses: 19, electric: 5 },
 ];
-const SEEN_TOTAL = { buses: 55, electric: 6 };
+/** Micros distintas en todos esos días; las eléctricas son las 8 de la línea 80 en el Registro Nacional. */
+const SEEN_TOTAL = { buses: 80, electric: 8 };
 
 // Lo que dibuja el visor con el GTFS de la app, junto a la ficha de la DTPR.
 const DIRECTIONS = [
@@ -102,7 +111,7 @@ export default function Recorrido80TcLasGalaxias() {
               { label: 'Cada', value: '20 min' },
               { label: 'Salidas', value: '05:30 a 20:30, desde Valle La Piedra' },
               { label: 'Micros anunciadas', value: '8 eléctricas Yutong' },
-              { label: 'Micros vistas, 17 al 20-dic', value: `${SEEN_TOTAL.buses}, de ellas ${SEEN_TOTAL.electric} eléctricas` },
+              { label: 'Micros vistas, 17 al 27-dic', value: `${SEEN_TOTAL.buses}, de ellas ${SEEN_TOTAL.electric} eléctricas` },
               { label: 'En el mapa', value: <a href="/?route=80TC">desde el 20-dic-2026</a> },
               { label: 'Largo', value: '25,1 km de ida · 25,3 km de regreso' },
               { label: 'Pasaje adulto', value: <a href="/wiki/buspay">$580, el urbano</a> },
@@ -115,7 +124,7 @@ export default function Recorrido80TcLasGalaxias() {
           y es el primer recorrido directo de la zona al Terminal Collao y la UBB. Es una variante de la línea 80 y no
           anunciaron un pasaje distinto. Se anunció con 8 <a href="/wiki/micros-alto-estandar">eléctricas</a>, pero
           anda sobre todo con las micros de siempre de la línea 80: del 17 al
-          20-dic, {SEEN_TOTAL.electric} de {SEEN_TOTAL.buses} micros vistas eran eléctricas.
+          27-dic, {SEEN_TOTAL.electric} de {SEEN_TOTAL.buses} micros vistas eran eléctricas.
         </p>
       </Lead>
 
@@ -141,9 +150,10 @@ export default function Recorrido80TcLasGalaxias() {
           La ficha de la DTPR le asigna 9 buses.
         </p>
         <p>
-          La app la muestra desde el 17-dic. Hasta el 20-dic la hicieron {SEEN_TOTAL.buses} micros
-          distintas: {SEEN_TOTAL.electric} eléctricas y las demás de la flota de
-          siempre. Las eléctricas también hacen los otros recorridos de la 80.
+          La app la muestra desde el 17-dic. Hasta el 27-dic la hicieron {SEEN_TOTAL.buses} micros
+          distintas: {SEEN_TOTAL.electric} eléctricas, las mismas 8 que el Registro Nacional marca como
+          eléctricas en toda la línea 80, y las demás de la flota de siempre. Las eléctricas también
+          hacen los otros recorridos de la 80.
         </p>
         <DataTable columns={['Día', 'Micros vistas', 'Eléctricas']} fitsPhone>
           {SEEN.map((row) => (

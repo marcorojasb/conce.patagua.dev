@@ -176,7 +176,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'El recorrido nuevo de Las Galaxias, con micros eléctricas: de Valle La Piedra, en Chiguayante, a Palomares y San Guillermo por el centro y Collao. Calles, horario, en el mapa desde el 20-dic y qué micros la hacen.',
     section: 'urbanos',
-    updated: '2026-12-20',
+    updated: '2026-12-28',
     keywords: ['80TC', '80T', '80C', 'Las Galaxias', 'eléctricas', 'buses eléctricos', 'Yutong', 'Chiguayante', 'Palomares', 'San Guillermo', 'Collao', 'UBB'],
     Component: lazy(() => import('./articles/recorrido-80tc-las-galaxias')),
   },
@@ -197,7 +197,7 @@ export const ARTICLES: ArticleMeta[] = [
     summary:
       'Las micros nuevas con piso bajo, rampa, aire y cargadores: cuántas con acceso universal ve el GPS en cada línea, qué recorridos las tienen la mayoría de los días, qué trae cada tanda, cómo se pagó y la flota micro por micro, con patente, modelo y año.',
     section: 'urbanos',
-    updated: '2026-12-20',
+    updated: '2026-12-28',
     keywords: ['acceso universal', 'silla de ruedas', 'estándar red', 'eléctricas', 'buses eléctricos', 'piso bajo', 'wifi', 'aire acondicionado', 'patente', 'flota', 'modelo', 'año', 'Renueva tu Micro', 'registro nacional'],
     Component: lazy(() => import('./articles/micros-alto-estandar')),
   },

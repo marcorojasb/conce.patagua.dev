@@ -5,6 +5,8 @@
 // licitación (anexo 4 «Información por servicio») y de los decretos de
 // adjudicación que publica la Consulta de licitaciones de la DTPR
 // (apps.dtpr.cl/ConsultaLicitaciones, en PDF con texto). Leídos el 2026-12-07.
+// La licitación nacional del 21-dic-2026 (D.Ex. 5796/2026, 53 servicios) trae
+// de la provincia solo CTR0201 y CTR0238: su anexo 4, leído el 2026-12-28.
 //
 // Lo que las bases dicen y lo que no:
 // - el recorrido es una lista de localidades, sin calles, coordenadas ni
@@ -447,11 +449,21 @@ export const RURAL_SERVICES: readonly RuralService[] = [
       chips: ['etapa 2: 86,94 % del subsidio'],
     },
     status: 'awarded',
+    stateChips: ['relicitado: ofertas hasta el 20 ene 2027'],
     history: [
       { when: '2021-04-01', title: 'Contrato anterior', chips: ['otra persona natural'], doc: { label: 'D.Ex. 1150/2021', documentId: 18985381, date: '2021-04-01' } },
       { when: '2024', title: 'Licitación desierta' },
+      {
+        when: '2026-12-21',
+        title: 'Nueva licitación',
+        chips: ['inicio referencial 13 mar 2027', 'sin 17:45 ni 17:00; 21:15 pasa a 21:30', 'tope $2.365.000 al mes', 'ofertas hasta el 20 ene 2027'],
+        doc: { label: 'D.Ex. 5796/2026, anexo 4', documentId: 23438034, date: '2026-12-21' },
+      },
     ],
-    documents: [{ label: 'D.Ex. 1150/2021', documentId: 18985381, date: '2021-04-01' }],
+    documents: [
+      { label: 'D.Ex. 1150/2021', documentId: 18985381, date: '2021-04-01' },
+      { label: 'D.Ex. 5796/2026, anexo 4', documentId: 23438034, date: '2026-12-21' },
+    ],
   },
   {
     code: 'CTR0222',
@@ -673,7 +685,7 @@ export const RURAL_SERVICES: readonly RuralService[] = [
       until: '2026-04-30',
     },
     status: 'unknown',
-    stateChips: ['operador de hoy sin acto publicado'],
+    stateChips: ['operador de hoy sin acto publicado', 'tercer llamado: ofertas hasta el 20 ene 2027'],
     history: [
       { when: '2026-02-11', title: 'Primer llamado desierto', doc: { label: 'D.Ex. 457/2026', documentId: 22797151, date: '2026-02-11' } },
       {
@@ -683,11 +695,18 @@ export const RURAL_SERVICES: readonly RuralService[] = [
         doc: { label: 'D.Ex. 734/2026', documentId: 22844382, date: '2026-02-25' },
       },
       { when: '2026-05-04', title: 'Segundo llamado desierto', doc: { label: 'D.Ex. 1865/2026', documentId: 22950300, date: '2026-05-04' } },
+      {
+        when: '2026-12-21',
+        title: 'Tercer llamado',
+        chips: ['mismas rutas y horarios', 'pasajes $10 a $20 más altos', 'tope $7.745.000 al mes', 'inicio referencial 11 may 2027', 'ofertas hasta el 20 ene 2027'],
+        doc: { label: 'D.Ex. 5796/2026, anexo 4', documentId: 23438038, date: '2026-12-21' },
+      },
     ],
     documents: [
       { label: 'D.Ex. 734/2026', documentId: 22844382, date: '2026-02-25' },
       { label: 'D.Ex. 457/2026', documentId: 22797151, date: '2026-02-11' },
       { label: 'D.Ex. 1865/2026', documentId: 22950300, date: '2026-05-04' },
+      { label: 'D.Ex. 5796/2026, anexo 4', documentId: 23438038, date: '2026-12-21' },
     ],
   },
 ];

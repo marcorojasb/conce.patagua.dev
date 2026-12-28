@@ -81,6 +81,7 @@ describe('rural schedule', () => {
     expect(ruralStateChips(RURAL_SERVICE_BY_CODE.get('CTR0238')!, now)).toEqual([
       { text: 'Contrato terminado · 30 abr 2026', tone: 'warn' },
       { text: 'operador de hoy sin acto publicado', tone: 'warn' },
+      { text: 'tercer llamado: ofertas hasta el 20 ene 2027', tone: 'warn' },
     ]);
   });
 });
