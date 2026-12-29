@@ -1,18 +1,12 @@
-// Qué recorridos pasan entre dos lugares clave del plano esquemático de la red
-// (/wiki/plano-red-gran-concepcion). Para cada sentido de cada recorrido se
-// anota en qué orden pasa por cada lugar; dos lugares seguidos en esa lista
-// son un tramo que el recorrido hace, salvo que entre uno y otro dé una vuelta
-// larga (más de 1,6 veces la distancia en línea recta más 1,5 km): eso es un
-// recorrido que se mete a un barrio y sale por otro lado, no un corredor. Lo
-// usan scripts/build-network-diagram.ts y su prueba; el visor y el wiki leen
-// solo el resultado (network-diagram.generated.ts).
+// Lugares clave del plano esquemático de la red (/wiki/plano-red-gran-concepcion)
+// y por cuáles pasa cada recorrido, en orden: con eso se deciden las
+// combinaciones con el Biotrén (diagramInterchanges). Los tramos y anchos del
+// plano ya no salen de aquí sino del esqueleto (network-diagram-data.ts).
 //
 // Un lugar es un punto con radio, un área (el damero del centro, con su borde
 // real) o un puente (se pasa por él cuando el trazado va por su tablero, como
 // cuenta src/lib/bridge-crossings.ts). Cada recorrido llega hasta el lugar más
-// cerca de donde termina de verdad, aunque no entre a su radio. El ancho de un
-// tramo es cuántos sentidos de recorrido lo hacen hacia cada lado (el mayor de
-// los dos): uno de ida y vuelta cuenta uno, como uno que solo va.
+// cerca de donde termina de verdad, aunque no entre a su radio.
 
 import { pathCrossesBridge } from './bridge-crossings.ts';
 
@@ -35,8 +29,6 @@ export interface DiagramRouteInput {
 }
 
 const SAMPLE_M = 25;
-const DETOUR_FACTOR = 1.6;
-const DETOUR_SLACK_M = 1500;
 /** Hasta dónde se estira la punta de un recorrido para llegar al lugar más cerca de donde termina. */
 const END_REACH_M = 3000;
 const M_PER_DEG = 111_320;
@@ -188,49 +180,6 @@ export function routeSequence(path: ReadonlyArray<DiagramLatLng>, places: Readon
   return visits;
 }
 
-/** Clave de un tramo, igual en los dos sentidos. */
-export function edgeKey(a: string, b: string): string {
-  return a < b ? `${a}|${b}` : `${b}|${a}`;
-}
-
-export interface CorridorUse {
-  /** Códigos de los recorridos que hacen el tramo en algún sentido. */
-  codes: Set<string>;
-  /** Sentidos de recorrido («código#sentido») que lo hacen del primer lugar de la clave al segundo, y al revés. */
-  forward: Set<string>;
-  backward: Set<string>;
-}
-
-/** Por tramo (clave de edgeKey), quiénes lo hacen y en qué sentido. */
-export function corridorEdges(routes: ReadonlyArray<DiagramRouteInput>, places: ReadonlyArray<DiagramPlace>): Map<string, CorridorUse> {
-  const byId = new Map(places.map((p) => [p.id, p]));
-  const edges = new Map<string, CorridorUse>();
-  for (const route of routes) {
-    route.directions.forEach((direction, d) => {
-      const visits = routeSequence(direction.path, places);
-      for (let i = 1; i < visits.length; i++) {
-        const a = byId.get(visits[i - 1].id)!;
-        const b = byId.get(visits[i].id)!;
-        if (visits[i].at - visits[i - 1].at > meters(a.at, b.at) * DETOUR_FACTOR + DETOUR_SLACK_M) continue;
-        const key = edgeKey(a.id, b.id);
-        let use = edges.get(key);
-        if (!use) edges.set(key, (use = { codes: new Set(), forward: new Set(), backward: new Set() }));
-        use.codes.add(route.code);
-        (a.id < b.id ? use.forward : use.backward).add(`${route.code}#${d}`);
-      }
-    });
-  }
-  return edges;
-}
-
-/** Recorridos de un tramo para su ancho: los sentidos que lo hacen hacia el lado que más tiene. */
-export const corridorCount = (use: CorridorUse): number => Math.max(use.forward.size, use.backward.size);
-
-/** Lugares por los que pasa un recorrido en sus dos sentidos, en el orden de cada uno. */
-export function routePlaces(route: DiagramRouteInput, places: ReadonlyArray<DiagramPlace>): string[][] {
-  return route.directions.map((d) => routeSequence(d.path, places).map((v) => v.id));
-}
-
 export interface DiagramNetworkRoute extends DiagramRouteInput {
   /** Red del GTFS: las urbanas son «GTFS Gran Concepción», los interurbanos «Interurbano …». */
   network?: string;
@@ -239,14 +188,6 @@ export interface DiagramNetworkRoute extends DiagramRouteInput {
 export interface DiagramStation {
   name: string;
   at: DiagramLatLng;
-}
-
-const isInterurban = (route: DiagramNetworkRoute) => route.network?.startsWith('Interurbano') === true;
-
-/** Una lista de lugares contenida en otra, al derecho o al revés. */
-function containedIn(inner: readonly string[], outer: readonly string[]): boolean {
-  const a = inner.join('>');
-  return outer.join('>').includes(a) || [...outer].reverse().join('>').includes(a);
 }
 
 /** Hasta cuántos metros de un lugar puede estar su estación para combinar. */
@@ -283,45 +224,4 @@ export function diagramInterchanges(
     out.push({ node: place.id, station: nearest.name });
   }
   return out;
-}
-
-/**
- * Lo que dibuja el plano, salvo el trazado: tramos de micros urbanas con
- * cuántos recorridos los hacen por sentido y, por red interurbana, los
- * lugares por donde pasan sus recorridos (el sentido que toca más lugares; los
- * que caben en otro no se repiten) y dónde termina cada código: el lugar de su
- * punta más lejos del centro.
- */
-export function networkDiagramParts(routes: ReadonlyArray<DiagramNetworkRoute>, places: ReadonlyArray<DiagramPlace>, options: { center: string }) {
-  const urban = routes.filter((r) => !isInterurban(r));
-  const edges = corridorEdges(urban, places);
-  const corridors = [...edges]
-    .map(([edge, use]) => ({ edge, routes: corridorCount(use), codes: [...use.codes].sort() }))
-    .filter((c) => c.routes > 0)
-    .sort((a, b) => b.routes - a.routes || a.edge.localeCompare(b.edge));
-
-  const center = places.find((p) => p.id === options.center);
-  if (!center) throw new Error(`Plano: falta el lugar del centro ${options.center}`);
-  const byId = new Map(places.map((p) => [p.id, p]));
-  type Network = { codes: string[]; paths: string[][]; termini: Map<string, string[]> };
-  const networks = new Map<string, Network>();
-  for (const route of routes.filter(isInterurban)) {
-    const net: Network = networks.get(route.network!) ?? { codes: [], paths: [], termini: new Map() };
-    networks.set(route.network!, net);
-    net.codes.push(route.code);
-    const path = routePlaces(route, places).reduce((best, p) => (p.length > best.length ? p : best), [] as string[]);
-    if (path.length < 2) throw new Error(`El interurbano ${route.code} no pasa por dos lugares del plano`);
-    // El término es la punta lejos del centro de Concepción.
-    const away = (id: string) => meters(byId.get(id)!.at, center.at);
-    const far = away(path[0]) >= away(path[path.length - 1]) ? path[0] : path[path.length - 1];
-    net.termini.set(far, [...(net.termini.get(far) ?? []), route.code]);
-    net.paths.push(path);
-  }
-  const interurban = [...networks].map(([network, net]) => ({
-    network,
-    codes: net.codes,
-    paths: net.paths.filter((p, i) => !net.paths.some((q, j) => j !== i && containedIn(p, q) && (q.length > p.length || j < i))),
-    termini: [...net.termini].map(([node, codes]) => ({ node, codes })),
-  }));
-  return { corridors, interurban, urbanRoutes: urban.length };
 }

@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  corridorCount,
-  corridorEdges,
-  diagramInterchanges,
-  edgeKey,
-  networkDiagramParts,
-  placeSequence,
-  routeSequence,
-  type DiagramLatLng,
-  type DiagramPlace,
-} from './network-diagram-edges';
+import { diagramInterchanges, placeSequence, routeSequence, type DiagramLatLng, type DiagramPlace } from './network-diagram-edges';
 
 // Tres lugares en línea de oeste a este, a ~1,8 km uno de otro, y uno al norte.
 const PLACES: DiagramPlace[] = [
@@ -63,68 +53,6 @@ describe('routeSequence', () => {
   it('no la estira si termina a mitad de camino entre dos lugares', () => {
     // A ~710 m de c y ~1,1 km de b: no termina claramente en c.
     expect(ids(routeSequence(straight(-73.1, -73.068).path, PLACES))).toEqual(['a', 'b']);
-  });
-});
-
-describe('corridorEdges', () => {
-  it('junta los dos sentidos de un tramo en una sola clave', () => {
-    const edges = corridorEdges(
-      [
-        { code: '10AN', directions: [straight(-73.1, -73.06)] },
-        { code: '20JL', directions: [straight(-73.06, -73.08)] },
-      ],
-      PLACES,
-    );
-    expect(edgeKey('c', 'b')).toBe('b|c');
-    expect([...edges.get('b|c')!.codes].sort()).toEqual(['10AN', '20JL']);
-    expect([...edges.get('a|b')!.codes]).toEqual(['10AN']);
-  });
-
-  it('cuenta por sentido: la ida y la vuelta de un recorrido son uno, aunque vengan con dos códigos', () => {
-    const edges = corridorEdges(
-      [
-        { code: '10', directions: [straight(-73.1, -73.08), straight(-73.08, -73.1)] },
-        { code: '70A', directions: [straight(-73.1, -73.08)] },
-        { code: '70A-Y', directions: [straight(-73.08, -73.1)] },
-      ],
-      PLACES,
-    );
-    expect(edges.get('a|b')!.codes.size).toBe(3);
-    expect(corridorCount(edges.get('a|b')!)).toBe(2);
-  });
-
-  it('no cuenta como tramo una vuelta larga entre dos lugares', () => {
-    // De a sube al norte 5 km, vuelve y recién llega a b: se mete a un barrio, no hace el corredor a–b.
-    const detour = { path: [[-36.8, -73.1], [-36.755, -73.1], [-36.755, -73.08], [-36.79, -73.08], [-36.8, -73.08]] as DiagramLatLng[] };
-    const edges = corridorEdges([{ code: '30Z', directions: [detour] }], PLACES.filter((p) => p.id !== 'n'));
-    expect(edges.has('a|b')).toBe(false);
-  });
-});
-
-describe('networkDiagramParts', () => {
-  const routes = [
-    ...['01', '02', '03', '04'].map((code) => ({ code, network: 'GTFS Gran Concepción', directions: [straight(-73.1, -73.06)] })),
-    { code: '05', network: 'GTFS Gran Concepción', directions: [straight(-73.08, -73.06)] },
-    { code: '401', network: 'Interurbano Tomé', directions: [straight(-73.1, -73.06), straight(-73.06, -73.1)] },
-    { code: '401Y', network: 'Interurbano Tomé', directions: [straight(-73.1, -73.08)] },
-  ];
-
-  it('dibuja todo tramo urbano con al menos un recorrido, y los interurbanos aparte', () => {
-    const parts = networkDiagramParts(routes, PLACES, { center: 'a' });
-    expect(parts.urbanRoutes).toBe(5);
-    expect(parts.corridors).toEqual([
-      { edge: 'b|c', routes: 5, codes: ['01', '02', '03', '04', '05'] },
-      { edge: 'a|b', routes: 4, codes: ['01', '02', '03', '04'] },
-    ]);
-    expect(parts.interurban).toHaveLength(1);
-    expect(parts.interurban[0].codes).toEqual(['401', '401Y']);
-    // El trazado de la 401Y cabe en el de la 401: no se repite.
-    expect(parts.interurban[0].paths).toEqual([['a', 'b', 'c']]);
-    // Cada código termina en su punta lejos del centro.
-    expect(parts.interurban[0].termini).toEqual([
-      { node: 'c', codes: ['401'] },
-      { node: 'b', codes: ['401Y'] },
-    ]);
   });
 });
 

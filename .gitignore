@@ -30,3 +30,6 @@ conce-patagua-dev/
 
 # Borradores de avisos para redes (scripts/rrss/avisos.ts)
 rrss-salida/
+
+# Python (scripts/diagram-layout)
+__pycache__/
